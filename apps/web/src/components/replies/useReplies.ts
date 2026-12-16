@@ -1,18 +1,22 @@
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import {
-  emptyReplies,
+  gmailSendingReady,
+  LAZOS_CONFIG_FILE_NAME,
+  parseLazosConfig,
   parseRepliesFile,
   type RepliesFile,
   type ReplyResolution,
-  resolveReply,
   serializeRepliesFile,
 } from "@t3tools/shared/replies";
+import { Atom } from "effect/reactivity";
 import { useEffect, useRef, useState } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
+import { lazosReplies } from "~/state/lazosReplies";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -26,11 +30,11 @@ export type RepliesLoad =
   | { readonly state: "unreadable"; readonly path: string }
   | { readonly state: "ready"; readonly file: RepliesFile; readonly path: string };
 
-async function readReplies(
+async function readText(
   environmentId: EnvironmentId,
   root: string,
   fileName: string,
-): Promise<RepliesFile | null | "failed"> {
+): Promise<string | null | "failed"> {
   const result = await executeAtomQuery(
     appAtomRegistry,
     projectEnvironment.readFile({
@@ -41,20 +45,30 @@ async function readReplies(
     { refresh: true, reportDefect: false, reportFailure: false },
   );
   if (result._tag !== "Success") return "failed";
-  if (result.value.exists === false) return emptyReplies();
+  if (result.value.exists === false) return "";
   if (result.value.truncated) return null;
-  return parseRepliesFile(result.value.contents);
+  return result.value.contents;
 }
 
 interface Loaded {
   readonly key: string;
   readonly file: RepliesFile | null;
   readonly text: string;
+  readonly sendingReady: boolean;
 }
+
+export interface ResolveOutcome {
+  readonly saved: boolean;
+  /** Why the server left a reply as it was, one line each. */
+  readonly refused: ReadonlyArray<string>;
+}
+
+const NOT_PERMITTED = Atom.make(false).pipe(Atom.withLabel("web-replies-resolve:none"));
 
 /**
  * Replies live as one JSON file on the primary machine (`<base>/lazos/replies.json`), which agents
- * fill through the server's replies tools. The page reads it and records the user's decisions.
+ * fill through the server's replies tools. The page polls it, with the LazOS config beside it, and
+ * records the user's decisions through the server, which also writes the file as it sends.
  */
 export function useReplies() {
   const environmentId = usePrimaryEnvironmentId();
@@ -67,7 +81,10 @@ export function useReplies() {
   const fileName = repliesPath === null ? "" : repliesPath.slice((root?.length ?? 0) + 1);
   const key = environmentId !== null && root !== null ? `${environmentId}\n${root}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
+  const resolveCommand = useAtomCommand(lazosReplies.resolve, { reportFailure: false });
+  const canResolve = useAtomValue(
+    environmentId === null ? NOT_PERMITTED : lazosReplies.resolve.permissionAtom(environmentId),
+  );
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- agents and other devices change the file outside this client, so it is polled.
@@ -81,12 +98,20 @@ export function useReplies() {
       if (hidden && Date.now() - lastRead < HIDDEN_REFRESH_MS) return;
       lastRead = Date.now();
       await queue.current;
-      const file = await readReplies(environmentId, root, fileName);
-      if (cancelled || file === "failed") return;
+      const [contents, config] = await Promise.all([
+        readText(environmentId, root, fileName),
+        readText(environmentId, root, LAZOS_CONFIG_FILE_NAME),
+      ]);
+      if (cancelled || contents === "failed") return;
+      const file = contents === null ? null : parseRepliesFile(contents);
+      const sendingReady =
+        typeof config === "string" && gmailSendingReady(parseLazosConfig(config));
       // An unchanged file keeps the same object, so the page does not re-render.
       const text = file === null ? "" : serializeRepliesFile(file);
       setLoaded((current) =>
-        current?.key === readKey && current.text === text ? current : { key: readKey, file, text },
+        current?.key === readKey && current.text === text && current.sendingReady === sendingReady
+          ? current
+          : { key: readKey, file, text, sendingReady },
       );
     };
     void refresh();
@@ -107,31 +132,34 @@ export function useReplies() {
           ? { state: "unreadable", path }
           : { state: "ready", file: loaded.file, path };
 
-  /** Applies the same decision to each reply, on top of the file as it is on disk now. */
-  const resolve = (ids: ReadonlyArray<string>, resolution: ReplyResolution): Promise<boolean> => {
-    if (environmentId === null || root === null || key === null) return Promise.resolve(false);
+  /** Applies the same decision to each reply on the server, then shows its answer at once. */
+  const resolve = (
+    ids: ReadonlyArray<string>,
+    resolution: ReplyResolution,
+  ): Promise<ResolveOutcome> => {
+    if (environmentId === null || key === null)
+      return Promise.resolve({ saved: false, refused: [] });
     const run = queue.current.then(async () => {
-      const onDisk = await readReplies(environmentId, root, fileName);
-      if (onDisk === null || onDisk === "failed") return false;
-      const now = new Date().toISOString();
-      const replies = { ...onDisk.replies };
-      for (const id of ids) {
-        const reply = replies[id];
-        const next = reply === undefined ? null : resolveReply(reply, resolution, now);
-        if (next !== null && typeof next !== "string") replies[id] = next;
-      }
-      const next = { ...onDisk, replies };
-      const text = serializeRepliesFile(next);
-      setLoaded({ key, file: next, text });
-      const result = await writeFile({
-        environmentId,
-        input: { cwd: root, relativePath: fileName, contents: text },
+      const result = await resolveCommand({ environmentId, input: { ids, resolution } });
+      if (result._tag !== "Success") return { saved: false, refused: [] };
+      const { replies, refused } = result.value;
+      setLoaded((current) => {
+        if (current?.key !== key || current.file === null) return current;
+        const file = {
+          ...current.file,
+          replies: {
+            ...current.file.replies,
+            ...Object.fromEntries(replies.map((reply) => [reply.id, reply])),
+          },
+        };
+        return { ...current, file, text: serializeRepliesFile(file) };
       });
-      return result._tag === "Success";
+      return { saved: true, refused };
     });
-    queue.current = run.catch(() => false);
+    queue.current = run.catch(() => undefined);
     return run;
   };
 
-  return { load, resolve };
+  const sendingReady = loaded?.key === key && loaded.sendingReady;
+  return { load, resolve, canResolve, sendingReady };
 }

@@ -1,3 +1,5 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   inView,
   REPLY_VIEWS,
@@ -7,6 +9,7 @@ import {
   repliesWithStatus,
   viewCounts,
 } from "@t3tools/shared/replies";
+import { useNavigate } from "@tanstack/react-router";
 import { select, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronDownIcon, MailIcon } from "lucide-react";
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -17,6 +20,8 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "~/timestampFormat";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -40,7 +45,9 @@ const isEditable = (target: EventTarget | null) =>
 export function RepliesPage() {
   const gt = useGT();
   const m = useMessages();
-  const { load, resolve } = useReplies();
+  const { load, resolve, canResolve, sendingReady } = useReplies();
+  const navigate = useNavigate();
+  const environmentId = usePrimaryEnvironmentId();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const now = `${useNowMinute()}:00.000Z`;
   const [view, setView] = useState<ReplyView>("all");
@@ -53,14 +60,37 @@ export function RepliesPage() {
   const counts = viewCounts(open);
   const items = open.filter((reply) => inView(reply, view));
   const fyi = open.filter((reply) => inView(reply, "fyi"));
+  const outbox =
+    load.state === "ready"
+      ? (["sending", "approved", "failed"] as const).flatMap((status) =>
+          repliesWithStatus(load.file, status, now),
+        )
+      : [];
   const current =
     view === "fyi" ? null : (items.find((reply) => reply.id === selectedId) ?? items[0] ?? null);
   const draftOf = (reply: Reply) => (editing?.id === reply.id ? editing.text : reply.draft);
 
   const save = async (ids: ReadonlyArray<string>, resolution: ReplyResolution) => {
-    if (await resolve(ids, resolution)) return true;
-    toastManager.add({ type: "error", title: gt`Couldn't save to Replies. Try again.` });
-    return false;
+    const { saved, refused } = await resolve(ids, resolution);
+    if (!saved)
+      toastManager.add({ type: "error", title: gt`Couldn't save to Replies. Try again.` });
+    else if (refused.length > 0)
+      toastManager.add({
+        type: "warning",
+        title: gt`Replies didn't change that.`,
+        description: refused.join("\n"),
+      });
+    return saved && refused.length === 0;
+  };
+
+  const openThread = (threadId: string) => {
+    if (environmentId === null) return;
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(
+        scopeThreadRef(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+      ),
+    });
   };
 
   /** Keeps an unsaved draft edit when the user moves on. */
@@ -115,7 +145,7 @@ export function RepliesPage() {
     decide(
       reply,
       { action: "approve", draft: draftOf(reply) },
-      gt`Approved. Sending arrives in the next build.`,
+      sendingReady && reply.source === "gmail" ? gt`Approved. Sending now.` : gt`Approved.`,
     );
   const dismiss = (reply: Reply) => decide(reply, { action: "dismiss" }, gt`Dismissed.`);
   const snooze = (reply: Reply, at: Date) => {
@@ -160,7 +190,8 @@ export function RepliesPage() {
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isCommandPaletteOpen() || isEditable(event.target) || current === null) return;
+    if (isCommandPaletteOpen() || isEditable(event.target) || current === null || !canResolve)
+      return;
     if (
       event.target instanceof Element &&
       event.target.closest("[role=dialog],[role=alertdialog],[role=menu]") !== null
@@ -242,6 +273,24 @@ export function RepliesPage() {
                 aria-label={m(VIEW_LABELS[view])}
                 className="flex w-80 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-1.5"
               >
+                {outbox.length > 0 ? (
+                  <div className="mb-1 flex flex-col gap-0.5 border-b pb-1.5">
+                    <h2 className="px-3 pt-1 text-xs font-medium text-muted-foreground">
+                      <T>Sending</T>
+                    </h2>
+                    {outbox.map((reply) => (
+                      <SendingRow
+                        key={reply.id}
+                        reply={reply}
+                        sendingReady={sendingReady}
+                        disabled={!canResolve}
+                        onOpenThread={openThread}
+                        onRetry={() => void save([reply.id], { action: "retry" })}
+                        onReopen={() => void save([reply.id], { action: "reopen" })}
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 {items.length === 0 && (view !== "all" || fyi.length === 0) ? (
                   <p className="p-3 text-sm text-muted-foreground">
                     <T>Nothing here.</T>
@@ -298,7 +347,12 @@ export function RepliesPage() {
                         </div>
                       ))}
                       <div>
-                        <Button variant="outline" size="sm" onClick={() => void markAllRead()}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!canResolve}
+                          onClick={() => void markAllRead()}
+                        >
                           <T>Mark all read</T>
                         </Button>
                       </div>
@@ -312,6 +366,7 @@ export function RepliesPage() {
                     reply={current}
                     draft={draftOf(current)}
                     editing={editing?.id === current.id}
+                    disabled={!canResolve}
                     draftBox={draftBox}
                     time={formatDayAwareTimestamp(
                       current.receivedAt,
@@ -417,10 +472,69 @@ function ReplyRow({
   );
 }
 
+function SendingRow({
+  reply,
+  sendingReady,
+  disabled,
+  onOpenThread,
+  onRetry,
+  onReopen,
+}: {
+  reply: Reply;
+  sendingReady: boolean;
+  disabled: boolean;
+  onOpenThread: (threadId: string) => void;
+  onRetry: () => void;
+  onReopen: () => void;
+}) {
+  const gt = useGT();
+  const failed = reply.status === "failed";
+  const threadId = reply.status === "sending" ? reply.sendThreadId : undefined;
+  const status = failed
+    ? (reply.failReason ?? gt`Sending failed.`)
+    : reply.status === "sending"
+      ? gt`Sending…`
+      : reply.source !== "gmail"
+        ? gt`Approved. Sending from Slack isn't available yet.`
+        : sendingReady
+          ? gt`Sending…`
+          : gt`Gmail sending isn't set up. Ask an agent to run lazos_gmail_setup.`;
+  return (
+    <div className="flex flex-col gap-1 rounded-md px-3 py-2">
+      <span className="truncate text-sm font-medium">{reply.from.name}</span>
+      <span
+        className={cn("text-xs", failed ? "text-destructive-foreground" : "text-muted-foreground")}
+      >
+        {status}
+      </span>
+      {threadId !== undefined || reply.status !== "sending" ? (
+        <span className="flex flex-wrap gap-1">
+          {threadId !== undefined ? (
+            <Button size="xs" variant="outline" onClick={() => onOpenThread(threadId)}>
+              <T>Open thread</T>
+            </Button>
+          ) : null}
+          {failed ? (
+            <Button size="xs" variant="outline" disabled={disabled} onClick={onRetry}>
+              <T>Retry</T>
+            </Button>
+          ) : null}
+          {reply.status !== "sending" ? (
+            <Button size="xs" variant="outline" disabled={disabled} onClick={onReopen}>
+              <T>Reopen</T>
+            </Button>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function ReplyFocus({
   reply,
   draft,
   editing,
+  disabled,
   draftBox,
   time,
   laterOpen,
@@ -437,6 +551,7 @@ function ReplyFocus({
   reply: Reply;
   draft: string;
   editing: boolean;
+  disabled: boolean;
   draftBox: RefObject<HTMLTextAreaElement | null>;
   time: string;
   laterOpen: boolean;
@@ -515,16 +630,16 @@ function ReplyFocus({
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
-          <Button size="sm" onClick={onSend}>
+          <Button size="sm" disabled={disabled} onClick={onSend}>
             <T>Send</T>
             <Kbd>↵</Kbd>
           </Button>
-          <Button size="sm" variant="outline" onClick={onToggleEdit}>
+          <Button size="sm" variant="outline" disabled={disabled} onClick={onToggleEdit}>
             {editing ? <T>Done editing</T> : <T>Edit</T>}
             <Kbd>E</Kbd>
           </Button>
           <Menu open={laterOpen} onOpenChange={onLaterOpenChange}>
-            <MenuTrigger render={<Button size="sm" variant="outline" />}>
+            <MenuTrigger render={<Button size="sm" variant="outline" disabled={disabled} />}>
               <T>Later</T>
               <Kbd>H</Kbd>
             </MenuTrigger>
@@ -537,12 +652,16 @@ function ReplyFocus({
               ))}
             </MenuPopup>
           </Menu>
-          <Button size="sm" variant="outline" onClick={onDismiss}>
+          <Button size="sm" variant="outline" disabled={disabled} onClick={onDismiss}>
             <T>Dismiss</T>
             <Kbd>D</Kbd>
           </Button>
           <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-            <Checkbox checked={reply.remindIfNoReply} onCheckedChange={onRemindChange} />
+            <Checkbox
+              checked={reply.remindIfNoReply}
+              disabled={disabled}
+              onCheckedChange={onRemindChange}
+            />
             <T>Remind me if no reply</T>
           </label>
         </div>

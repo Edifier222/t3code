@@ -15132,10 +15132,15 @@
   ],
   "095a31bac63ac346": "スレッドのプルリクエストを更新できません",
   "bfe86dae8670dabe": "Couldn't save to Replies. Try again.",
-  "0d00670c43e4f1b9": "Approved. Sending arrives in the next build.",
+  "f922628c797fdeba": "Replies では変更されませんでした。",
+  "45b3cafd2d42cba2": "承認しました。今すぐ送信します。",
+  "16c952133b1fd8d6": "承認しました。",
   "f04e202b4ad900f8": "Dismissed.",
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
+  "c05c4feb6d01de5f": "送信に失敗しました。",
+  "1d5b424e67b907f8": "承認しました。Slack からの送信はまだ利用できません。",
+  "07d6ecaaf8f36a0d": "Gmail からの送信が設定されていません。エージェントに lazos_gmail_setup の実行を依頼してください。",
   "cfca550297ae46ce": "Later today",
   "3f8372f692b21db1": [
     "to ",
@@ -15154,6 +15159,7 @@
   "c4ebc24c7dd7c9e0": "You're all caught up",
   "11db544ef7df86d4": "New messages addressed to you show up here with a reply already drafted.",
   "905e6651c45e6db5": "Replies",
+  "99e7972964805ccd": "送信中",
   "623b864c6d3073ee": "Nothing here.",
   "8cfc2e0f2ea778b0": [
     {
@@ -15175,6 +15181,7 @@
     },
     ". Fix or move it, and Replies load again."
   ],
+  "182049c015041be2": "再度開く",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
   "f5b66c481aa3e4df": "編集",
