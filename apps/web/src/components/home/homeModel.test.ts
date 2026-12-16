@@ -221,6 +221,25 @@ describe("needsYouItems", () => {
     expect(items.map((item) => item.kind)).toEqual(["drafts"]);
     expect(needsYouCount(items)).toBe(2);
   });
+
+  it("holds Brain proposals until the person reviews them, counting each", () => {
+    const proposal = (id: string, proposedAt: string) => ({
+      id,
+      proposedAt,
+      proposedBy: "thread-1",
+      why: "From a signature",
+      change: { type: "fact", entityId: "person:a", text: "Leads ops" } as const,
+    });
+    const items = needsYouItems(
+      sources({
+        brainProposals: [proposal("p1", "2026-12-16T08:00:00.000Z"), proposal("p2", NOW)],
+      }),
+      new Set(["brain-proposals"]),
+    );
+    expect(items.map((item) => [item.kind, item.at])).toEqual([["brain-proposals", NOW]]);
+    expect(needsYouCount(items)).toBe(2);
+    expect(needsYouItems(sources({ brainProposals: [] }), new Set())).toEqual([]);
+  });
 });
 
 describe("promotion suggestions", () => {

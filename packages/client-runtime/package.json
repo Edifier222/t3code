@@ -445,6 +445,10 @@
       "types": "./src/state/sharedSettings.ts",
       "default": "./src/state/sharedSettings.ts"
     },
+    "./state/lazosBrain": {
+      "types": "./src/state/lazosBrain.ts",
+      "default": "./src/state/lazosBrain.ts"
+    },
     "./state/lazosReplies": {
       "types": "./src/state/lazosReplies.ts",
       "default": "./src/state/lazosReplies.ts"

@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BrainIcon,
   ChartNoAxesColumnIcon,
   HouseIcon,
   KanbanSquareIcon,
@@ -294,6 +295,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/replies" });
   };
+  const handleBrainClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/brain" });
+  };
 
   const handleUsageClick = () => {
     if (isMobile) {
@@ -341,6 +346,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Replies`}
             onClick={handleRepliesClick}
           />
+          <SidebarUtilityItem icon={<BrainIcon />} label={gt`Brain`} onClick={handleBrainClick} />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}

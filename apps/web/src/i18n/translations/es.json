@@ -6805,6 +6805,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Abrir inicio",
   "d041d045edf63d38": "Open replies",
+  "f95bb3ac1d20f208": "Abrir Brain",
   "b4392fee984e1c1e": "Reanudar todos los agentes",
   "c2efca6e73c88f04": "Pausar todos los agentes",
   "f2676acbe5103049": "No se pudieron reanudar los agentes.",
@@ -9679,6 +9680,88 @@
   "e28620d739dabd57": "To do",
   "9f6c523d5c8281ea": "In progress",
   "e2409a74e480d0c1": "Blocked",
+  "e45a67114a55a984": "No se pudo aprobar el cambio.",
+  "8a3f182c99f6a5ec": "No se pudo rechazar.",
+  "5d66a427e1740aa6": "No se pudo llenar el Brain.",
+  "8a91332adb8df39f": [
+    "Se añadieron ",
+    ["created"],
+    " personas y se actualizaron ",
+    ["updated"],
+    " desde about-me.md."
+  ],
+  "8895c1df424717f6": "Buscar personas, proyectos, tickets…",
+  "88a51167a0522a33": "Buscar en el Brain",
+  "d813e71f55fbfa8f": "Filtrar por tipo",
+  "47370a660d15ee4d": "Entradas del Brain",
+  "65bb94fb08f3dcdd": ["Propuesto por ", ["by"], " ", ["age"], ""],
+  "5a4151ce22d40fed": "El cambio, en JSON",
+  "6dd604f9e1101570": "Brain",
+  "3cf4bbf3e982400f": "Llenar desde about-me",
+  "f9a8b1bf30faadad": "El Brain vive en tu Mac",
+  "0ce4ddc67deb7372": "Conéctate al entorno principal para buscar y revisar.",
+  "c75a5651befacad4": [
+    "Esperando tu revisión (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "acbab5dcf3b3ebff": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en la cola de revisión no se puede leer. Corrige o borra el archivo."
+  ],
+  "f94c30aa4e1f21d8": "El Brain está vacío. Llénalo desde about-me.md o aprueba lo que propongan los agentes.",
+  "3ea37df9df7f85aa": "Sin resultados.",
+  "208fdb662fea11e7": [
+    "También conocido como ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "df599d5d28354057": "Hechos",
+  "7a4e36ebc7e9e4a6": "No hay hechos vigentes.",
+  "45963b0b722c113a": "Ya no es cierto",
+  "481a537c0bd13df9": "Respuestas vinculadas",
+  "0425a05ae638c197": "Vinculado por las mismas claves",
+  "fc9bb161e52fc7bb": [
+    "desde ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "656c74665027e5d7": [
+    "Por qué: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9c7092e8019b9a80": "No es un cambio válido. Revisa el JSON y sus campos.",
+  "f1e5c1be1ac92361": "Aprobar",
+  "f5b66c481aa3e4df": "Editar",
+  "fea38bf1df9d2d73": "Cancelar edición",
+  "b8cdfff5c128f754": "Rechazar",
+  "2124921b6f998846": "Nada de lo que propone un agente cambia el Brain hasta que lo apruebes. Las propuestas rechazadas se guardan en la carpeta _rejected del Brain.",
+  "21f49a72dcc0ba5d": "Persona",
+  "6ba55917851a7e87": "Conversación",
+  "fbc55888464890ff": "Ticket",
+  "841625b37b9fd535": "Organización",
+  "61a91e133ba3a9e6": "Todo",
+  "9322350663ff1535": "Personas",
+  "80a62c26057abdc1": "Conversaciones",
+  "d7386067ee1c71be": "Tickets",
+  "aaefec5f6a03d075": "Organizaciones",
+  "e10990c7a3bea951": ["Nuevo: ", ["kind"], ": ", ["title"], ""],
+  "35b956f24b3828d9": ["Nuevo hecho sobre ", ["entity"], ": ", ["text"], ""],
+  "a4193eba1c22b8ad": ["Añadir a ", ["entity"], ": ", ["items"], ""],
+  "7f283d588bb926c5": ["Fusionar ", ["from"], " en ", ["into"], ""],
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
@@ -12276,7 +12359,6 @@
       "v": "v"
     }
   ],
-  "b8cdfff5c128f754": "Rechazar",
   "826346d0d6895dd7": "Añadir equipo",
   "60886391b6fa0380": "La clave de esta solicitud no coincide. Recházala.",
   "53d86c6c1d6bd54c": "Añádelo solo si el equipo muestra este código.",
@@ -13194,6 +13276,17 @@
     ]
   ],
   "5c6fcdd066a05648": ["Se ejecutará de nuevo tras el reinicio del límite de uso ", ["resetAt"]],
+  "04e089ce24112062": "Brain",
+  "7fcfff94b4b3333c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 cambio del Brain espera tu revisión",
+        "other": [["count"], " cambios del Brain esperan tu revisión"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13242,6 +13335,7 @@
   "80406083dc14234b": "Abrir Respuestas",
   "9ee20f324c48d602": "Abrir tablero",
   "df91c0394c6d91d3": "Abrir tareas programadas",
+  "e39a57514be028e9": "Revisar",
   "ed9036bba5a2e75b": "Abrir uso",
   "2803195059fa2d83": "Trabajo",
   "55c16b90d148827c": "Ejecuciones",
@@ -16112,7 +16206,6 @@
     },
     " updates that need no reply"
   ],
-  "e39a57514be028e9": "Revisar",
   "5aafd9f4db9f6ff6": "Updates that need no reply",
   "01e0499110394de2": "Mark all read",
   "0d2dfa1662d21396": "Loading replies…",
@@ -16134,7 +16227,6 @@
   "b4dfaa60acf1a1e4": "Añadir contexto",
   "1dd685bc62a854a1": "Guardar como borrador de Slack",
   "9d8961c835b8c32c": "Done editing",
-  "f5b66c481aa3e4df": "Editar",
   "11abf926b7c35e41": "Later",
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
@@ -18719,7 +18811,6 @@
   "8e73b883d41d4102": "Desactivado",
   "f6a91589456cca50": "Aprobado",
   "c92657bb7f2293ff": "Necesita aprobación",
-  "f1e5c1be1ac92361": "Aprobar",
   "fcb5f3c4d4753326": "Esta conexión no puede aprobar comandos. Usa un cliente que pueda usar el terminal.",
   "8e312c92e9aaa529": "Elige un proyecto para gestionar su nombre, icono, checkouts y acciones.",
   "1fc8349c3ff7e61a": "Tus proyectos",

@@ -6741,6 +6741,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Öppna Hem",
   "d041d045edf63d38": "Open replies",
+  "f95bb3ac1d20f208": "Öppna Brain",
   "b4392fee984e1c1e": "Återuppta alla agenter",
   "c2efca6e73c88f04": "Pausa alla agenter",
   "f2676acbe5103049": "Det gick inte att återuppta agenterna.",
@@ -9627,6 +9628,88 @@
   "e28620d739dabd57": "To do",
   "9f6c523d5c8281ea": "In progress",
   "e2409a74e480d0c1": "Blocked",
+  "e45a67114a55a984": "Det gick inte att godkänna ändringen.",
+  "8a3f182c99f6a5ec": "Det gick inte att avvisa.",
+  "5d66a427e1740aa6": "Det gick inte att fylla Brain.",
+  "8a91332adb8df39f": [
+    "Lade till ",
+    ["created"],
+    " personer och uppdaterade ",
+    ["updated"],
+    " från about-me.md."
+  ],
+  "8895c1df424717f6": "Sök personer, projekt, ärenden…",
+  "88a51167a0522a33": "Sök i Brain",
+  "d813e71f55fbfa8f": "Filtrera efter typ",
+  "47370a660d15ee4d": "Poster i Brain",
+  "65bb94fb08f3dcdd": ["Föreslaget av ", ["by"], " ", ["age"], ""],
+  "5a4151ce22d40fed": "Ändringen som JSON",
+  "6dd604f9e1101570": "Brain",
+  "3cf4bbf3e982400f": "Fyll från about-me",
+  "f9a8b1bf30faadad": "Brain finns på din Mac",
+  "0ce4ddc67deb7372": "Anslut till den primära miljön för att söka och granska.",
+  "c75a5651befacad4": [
+    "Väntar på din granskning (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "acbab5dcf3b3ebff": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " i granskningskön kan inte läsas. Rätta eller ta bort filen."
+  ],
+  "f94c30aa4e1f21d8": "Brain är tom. Fyll den från about-me.md eller godkänn det agenterna föreslår.",
+  "3ea37df9df7f85aa": "Inga träffar.",
+  "208fdb662fea11e7": [
+    "Även känd som ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "df599d5d28354057": "Fakta",
+  "7a4e36ebc7e9e4a6": "Inga aktuella fakta.",
+  "45963b0b722c113a": "Gäller inte längre",
+  "481a537c0bd13df9": "Länkade svar",
+  "0425a05ae638c197": "Länkade via samma nycklar",
+  "fc9bb161e52fc7bb": [
+    "sedan ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "656c74665027e5d7": [
+    "Varför: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9c7092e8019b9a80": "Det är ingen giltig ändring. Kontrollera JSON och dess fält.",
+  "f1e5c1be1ac92361": "Godkänn",
+  "f5b66c481aa3e4df": "Redigera",
+  "fea38bf1df9d2d73": "Avbryt redigering",
+  "b8cdfff5c128f754": "Avvisa",
+  "2124921b6f998846": "Inget en agent föreslår ändrar Brain förrän du godkänner det. Avvisade förslag sparas i Brains mapp _rejected.",
+  "21f49a72dcc0ba5d": "Person",
+  "6ba55917851a7e87": "Tråd",
+  "fbc55888464890ff": "Ärende",
+  "841625b37b9fd535": "Organisation",
+  "61a91e133ba3a9e6": "Alla",
+  "9322350663ff1535": "Personer",
+  "80a62c26057abdc1": "Trådar",
+  "d7386067ee1c71be": "Ärenden",
+  "aaefec5f6a03d075": "Organisationer",
+  "e10990c7a3bea951": ["Ny: ", ["kind"], ": ", ["title"], ""],
+  "35b956f24b3828d9": ["Nytt faktum om ", ["entity"], ": ", ["text"], ""],
+  "a4193eba1c22b8ad": ["Lägg till i ", ["entity"], ": ", ["items"], ""],
+  "7f283d588bb926c5": ["Slå ihop ", ["from"], " med ", ["into"], ""],
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
@@ -12224,7 +12307,6 @@
       "v": "v"
     }
   ],
-  "b8cdfff5c128f754": "Avvisa",
   "826346d0d6895dd7": "Lägg till dator",
   "60886391b6fa0380": "Nyckeln i begäran matchar inte. Avvisa den.",
   "53d86c6c1d6bd54c": "Lägg bara till den om datorn visar den här koden.",
@@ -13140,6 +13222,17 @@
     ]
   ],
   "5c6fcdd066a05648": ["Körs igen efter att användningsgränsen återställts ", ["resetAt"]],
+  "04e089ce24112062": "Brain",
+  "7fcfff94b4b3333c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Brain-ändring väntar på din granskning",
+        "other": [["count"], " Brain-ändringar väntar på din granskning"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13188,6 +13281,7 @@
   "80406083dc14234b": "Öppna Svar",
   "9ee20f324c48d602": "Öppna tavlan",
   "df91c0394c6d91d3": "Öppna schemalagda uppgifter",
+  "e39a57514be028e9": "Granska",
   "ed9036bba5a2e75b": "Öppna användning",
   "2803195059fa2d83": "Jobb",
   "55c16b90d148827c": "Körningar",
@@ -16040,7 +16134,6 @@
     },
     " updates that need no reply"
   ],
-  "e39a57514be028e9": "Granska",
   "5aafd9f4db9f6ff6": "Updates that need no reply",
   "01e0499110394de2": "Mark all read",
   "0d2dfa1662d21396": "Loading replies…",
@@ -16062,7 +16155,6 @@
   "b4dfaa60acf1a1e4": "Lägg till sammanhang",
   "1dd685bc62a854a1": "Spara som Slack-utkast",
   "9d8961c835b8c32c": "Done editing",
-  "f5b66c481aa3e4df": "Redigera",
   "11abf926b7c35e41": "Later",
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
@@ -18615,7 +18707,6 @@
   "8e73b883d41d4102": "Av",
   "f6a91589456cca50": "Godkänt",
   "c92657bb7f2293ff": "Behöver godkännande",
-  "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",
   "1fc8349c3ff7e61a": "Dina projekt",

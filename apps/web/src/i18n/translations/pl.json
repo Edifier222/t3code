@@ -7532,6 +7532,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Otwórz stronę główną",
   "d041d045edf63d38": "Open replies",
+  "f95bb3ac1d20f208": "Otwórz Brain",
   "b4392fee984e1c1e": "Wznów wszystkich agentów",
   "c2efca6e73c88f04": "Wstrzymaj wszystkich agentów",
   "f2676acbe5103049": "Nie udało się wznowić agentów.",
@@ -10628,6 +10629,88 @@
   "e28620d739dabd57": "To do",
   "9f6c523d5c8281ea": "In progress",
   "e2409a74e480d0c1": "Blocked",
+  "e45a67114a55a984": "Nie udało się zatwierdzić zmiany.",
+  "8a3f182c99f6a5ec": "Nie udało się odrzucić.",
+  "5d66a427e1740aa6": "Nie udało się zasilić Brain.",
+  "8a91332adb8df39f": [
+    "Dodano osoby: ",
+    ["created"],
+    ", zaktualizowano: ",
+    ["updated"],
+    " z about-me.md."
+  ],
+  "8895c1df424717f6": "Szukaj osób, projektów, zgłoszeń…",
+  "88a51167a0522a33": "Przeszukaj Brain",
+  "d813e71f55fbfa8f": "Filtruj według rodzaju",
+  "47370a660d15ee4d": "Wpisy w Brain",
+  "65bb94fb08f3dcdd": ["Zaproponował(a) ", ["by"], " ", ["age"], ""],
+  "5a4151ce22d40fed": "Zmiana jako JSON",
+  "6dd604f9e1101570": "Brain",
+  "3cf4bbf3e982400f": "Zasil z about-me",
+  "f9a8b1bf30faadad": "Brain jest na Twoim Macu",
+  "0ce4ddc67deb7372": "Połącz się ze środowiskiem głównym, aby go przeszukiwać i przeglądać.",
+  "c75a5651befacad4": [
+    "Czeka na Twoją ocenę (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "acbab5dcf3b3ebff": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " w kolejce do oceny nie da się odczytać. Popraw lub usuń plik."
+  ],
+  "f94c30aa4e1f21d8": "Brain jest pusty. Zasil go z about-me.md lub zatwierdzaj propozycje agentów.",
+  "3ea37df9df7f85aa": "Brak wyników.",
+  "208fdb662fea11e7": [
+    "Znany również jako ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "df599d5d28354057": "Fakty",
+  "7a4e36ebc7e9e4a6": "Brak aktualnych faktów.",
+  "45963b0b722c113a": "Już nieaktualne",
+  "481a537c0bd13df9": "Powiązane odpowiedzi",
+  "0425a05ae638c197": "Powiązane tymi samymi kluczami",
+  "fc9bb161e52fc7bb": [
+    "od ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "656c74665027e5d7": [
+    "Dlaczego: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9c7092e8019b9a80": "To nie jest prawidłowa zmiana. Sprawdź JSON i jego pola.",
+  "f1e5c1be1ac92361": "Zatwierdź",
+  "f5b66c481aa3e4df": "Edytuj",
+  "fea38bf1df9d2d73": "Anuluj edycję",
+  "b8cdfff5c128f754": "Odrzuć",
+  "2124921b6f998846": "Propozycje agentów nie zmieniają Brain, dopóki ich nie zatwierdzisz. Odrzucone propozycje zostają w folderze _rejected w Brain.",
+  "21f49a72dcc0ba5d": "Osoba",
+  "6ba55917851a7e87": "Wątek",
+  "fbc55888464890ff": "Zgłoszenie",
+  "841625b37b9fd535": "Organizacja",
+  "61a91e133ba3a9e6": "Wszystko",
+  "9322350663ff1535": "Osoby",
+  "80a62c26057abdc1": "Wątki",
+  "d7386067ee1c71be": "Zgłoszenia",
+  "aaefec5f6a03d075": "Organizacje",
+  "e10990c7a3bea951": ["Nowy: ", ["kind"], ": ", ["title"], ""],
+  "35b956f24b3828d9": ["Nowy fakt o ", ["entity"], ": ", ["text"], ""],
+  "a4193eba1c22b8ad": ["Dodaj do ", ["entity"], ": ", ["items"], ""],
+  "7f283d588bb926c5": ["Scal ", ["from"], " z ", ["into"], ""],
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
@@ -13325,7 +13408,6 @@
       "v": "v"
     }
   ],
-  "b8cdfff5c128f754": "Odrzuć",
   "826346d0d6895dd7": "Dodaj komputer",
   "60886391b6fa0380": "Klucz tego żądania się nie zgadza. Odrzuć je.",
   "53d86c6c1d6bd54c": "Dodaj go tylko wtedy, gdy komputer pokazuje ten kod.",
@@ -14276,6 +14358,19 @@
     ]
   ],
   "5c6fcdd066a05648": ["Uruchomi się ponownie po resecie limitu użycia ", ["resetAt"]],
+  "04e089ce24112062": "Brain",
+  "7fcfff94b4b3333c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 zmiana w Brain czeka na Twoją ocenę",
+        "few": [["count"], " zmiany w Brain czekają na Twoją ocenę"],
+        "many": [["count"], " zmian w Brain czeka na Twoją ocenę"],
+        "other": [["count"], " zmiany w Brain czeka na Twoją ocenę"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -14326,6 +14421,7 @@
   "80406083dc14234b": "Otwórz Odpowiedzi",
   "9ee20f324c48d602": "Otwórz tablicę",
   "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
+  "e39a57514be028e9": "Przegląd",
   "ed9036bba5a2e75b": "Otwórz użycie",
   "2803195059fa2d83": "Zadanie",
   "55c16b90d148827c": "Uruchomienia",
@@ -17448,7 +17544,6 @@
     },
     " updates that need no reply"
   ],
-  "e39a57514be028e9": "Przegląd",
   "5aafd9f4db9f6ff6": "Updates that need no reply",
   "01e0499110394de2": "Mark all read",
   "0d2dfa1662d21396": "Loading replies…",
@@ -17470,7 +17565,6 @@
   "b4dfaa60acf1a1e4": "Dodaj kontekst",
   "1dd685bc62a854a1": "Zapisz jako wersję roboczą Slacka",
   "9d8961c835b8c32c": "Done editing",
-  "f5b66c481aa3e4df": "Edytuj",
   "11abf926b7c35e41": "Later",
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
@@ -20150,7 +20244,6 @@
   "8e73b883d41d4102": "Wył.",
   "f6a91589456cca50": "Zatwierdzone",
   "c92657bb7f2293ff": "Wymaga zatwierdzenia",
-  "f1e5c1be1ac92361": "Zatwierdź",
   "fcb5f3c4d4753326": "To połączenie nie może zatwierdzać poleceń. Użyj klienta, który może korzystać z terminala.",
   "8e312c92e9aaa529": "Wybierz projekt, aby zarządzać jego nazwą, ikoną, checkoutami i akcjami.",
   "1fc8349c3ff7e61a": "Twoje projekty",

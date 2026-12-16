@@ -90,6 +90,7 @@ import {
   WorkflowIcon,
   KanbanSquareIcon,
   MailIcon,
+  BrainIcon,
   HouseIcon,
   PauseIcon,
   PlayIcon,
@@ -2069,6 +2070,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <MailIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/replies" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:brain",
+    searchTerms: ["brain", "people", "who", "search", "review", "proposals", "lazos"],
+    title: gt`Open Brain`,
+    icon: <BrainIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/brain" });
     },
   });
 

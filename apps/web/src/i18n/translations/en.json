@@ -6668,6 +6668,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Open home",
   "d041d045edf63d38": "Open replies",
+  "f95bb3ac1d20f208": "Open Brain",
   "b4392fee984e1c1e": "Unpause all agents",
   "c2efca6e73c88f04": "Pause all agents",
   "f2676acbe5103049": "Couldn't unpause the agents.",
@@ -9529,6 +9530,88 @@
   "e28620d739dabd57": "To do",
   "9f6c523d5c8281ea": "In progress",
   "e2409a74e480d0c1": "Blocked",
+  "e45a67114a55a984": "Couldn't approve the change.",
+  "8a3f182c99f6a5ec": "Couldn't reject it.",
+  "5d66a427e1740aa6": "Couldn't seed the Brain.",
+  "8a91332adb8df39f": [
+    "Added ",
+    ["created"],
+    " people and updated ",
+    ["updated"],
+    " from about-me.md."
+  ],
+  "8895c1df424717f6": "Search people, projects, tickets…",
+  "88a51167a0522a33": "Search the Brain",
+  "d813e71f55fbfa8f": "Filter by kind",
+  "47370a660d15ee4d": "Brain entities",
+  "65bb94fb08f3dcdd": ["Proposed by ", ["by"], " ", ["age"]],
+  "5a4151ce22d40fed": "The change, as JSON",
+  "6dd604f9e1101570": "Brain",
+  "3cf4bbf3e982400f": "Seed from about-me",
+  "f9a8b1bf30faadad": "The Brain lives on your Mac",
+  "0ce4ddc67deb7372": "Connect to the primary environment to search and review it.",
+  "c75a5651befacad4": [
+    "Waiting for your review (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "acbab5dcf3b3ebff": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in the review queue can't be read. Fix or delete the file."
+  ],
+  "f94c30aa4e1f21d8": "The Brain is empty. Seed it from about-me.md, or approve what agents propose.",
+  "3ea37df9df7f85aa": "Nothing matches.",
+  "208fdb662fea11e7": [
+    "Also known as ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "df599d5d28354057": "Facts",
+  "7a4e36ebc7e9e4a6": "No current facts.",
+  "45963b0b722c113a": "No longer true",
+  "481a537c0bd13df9": "Linked replies",
+  "0425a05ae638c197": "Linked by the same keys",
+  "fc9bb161e52fc7bb": [
+    "since ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "656c74665027e5d7": [
+    "Why: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9c7092e8019b9a80": "That isn't a valid change. Check the JSON and its fields.",
+  "f1e5c1be1ac92361": "Approve",
+  "f5b66c481aa3e4df": "Edit",
+  "fea38bf1df9d2d73": "Cancel edit",
+  "b8cdfff5c128f754": "Reject",
+  "2124921b6f998846": "Nothing an agent proposes changes the Brain until you approve it. Rejected proposals are kept in the Brain's _rejected folder.",
+  "21f49a72dcc0ba5d": "Person",
+  "6ba55917851a7e87": "Thread",
+  "fbc55888464890ff": "Ticket",
+  "841625b37b9fd535": "Org",
+  "61a91e133ba3a9e6": "All",
+  "9322350663ff1535": "People",
+  "80a62c26057abdc1": "Threads",
+  "d7386067ee1c71be": "Tickets",
+  "aaefec5f6a03d075": "Orgs",
+  "e10990c7a3bea951": ["New ", ["kind"], ": ", ["title"]],
+  "35b956f24b3828d9": ["New fact on ", ["entity"], ": ", ["text"]],
+  "a4193eba1c22b8ad": ["Add to ", ["entity"], ": ", ["items"]],
+  "7f283d588bb926c5": ["Merge ", ["from"], " into ", ["into"]],
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
@@ -12088,7 +12171,6 @@
       "v": "v"
     }
   ],
-  "b8cdfff5c128f754": "Reject",
   "826346d0d6895dd7": "Add machine",
   "60886391b6fa0380": "This request's key does not match. Reject it.",
   "53d86c6c1d6bd54c": "Add it only if the machine shows this code.",
@@ -12995,6 +13077,17 @@
     ]
   ],
   "5c6fcdd066a05648": ["Runs again after the usage reset ", ["resetAt"]],
+  "04e089ce24112062": "Brain",
+  "7fcfff94b4b3333c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Brain change waits for your review",
+        "other": [["count"], " Brain changes wait for your review"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13043,6 +13136,7 @@
   "80406083dc14234b": "Open Replies",
   "9ee20f324c48d602": "Open Board",
   "df91c0394c6d91d3": "Open scheduled tasks",
+  "e39a57514be028e9": "Review",
   "ed9036bba5a2e75b": "Open Usage",
   "2803195059fa2d83": "Job",
   "55c16b90d148827c": "Runs",
@@ -15917,7 +16011,6 @@
     },
     " updates that need no reply"
   ],
-  "e39a57514be028e9": "Review",
   "5aafd9f4db9f6ff6": "Updates that need no reply",
   "01e0499110394de2": "Mark all read",
   "0d2dfa1662d21396": "Loading replies…",
@@ -15939,7 +16032,6 @@
   "b4dfaa60acf1a1e4": "Add context",
   "1dd685bc62a854a1": "Save as Slack draft",
   "9d8961c835b8c32c": "Done editing",
-  "f5b66c481aa3e4df": "Edit",
   "11abf926b7c35e41": "Later",
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
@@ -18501,7 +18593,6 @@
   "8e73b883d41d4102": "Off",
   "f6a91589456cca50": "Approved",
   "c92657bb7f2293ff": "Needs approval",
-  "f1e5c1be1ac92361": "Approve",
   "fcb5f3c4d4753326": "This connection cannot approve commands. Use a client that can use the terminal.",
   "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",
   "1fc8349c3ff7e61a": "Your projects",

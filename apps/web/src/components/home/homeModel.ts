@@ -24,6 +24,7 @@ import {
   type PromotionSuggestion,
   promotionSuggestions,
 } from "@t3tools/shared/lazosControl";
+import type { BrainProposal } from "@t3tools/shared/lazosBrain";
 import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
 
 import { threadState } from "../board/boardModel";
@@ -118,6 +119,13 @@ export type NeedsYouItem =
       readonly suggestion: PromotionSuggestion;
     }
   | {
+      readonly kind: "brain-proposals";
+      readonly key: string;
+      readonly at: string;
+      /** Oldest first, the order they wait in. */
+      readonly proposals: ReadonlyArray<BrainProposal>;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -147,6 +155,7 @@ function urgency(item: NeedsYouItem): number {
     case "promotion":
       return 1;
     case "drafts":
+    case "brain-proposals":
       return 2;
   }
 }
@@ -186,6 +195,8 @@ export interface HomeSources {
   readonly approvals: ReadonlyArray<ApprovalEntry> | null;
   /** Why each LazOS thread was started. */
   readonly launches: ReadonlyArray<LaunchEntry> | null;
+  /** Brain changes agents proposed, waiting in `_inbox/`; `null` while loading. */
+  readonly brainProposals?: ReadonlyArray<BrainProposal> | null;
 }
 
 /** Why a LazOS thread ran: its launch entry, or for an older send, the approval on the reply. */
@@ -347,6 +358,18 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
         suggestion,
       });
 
+  // Nothing an agent proposes reaches the Brain until the person reviews it.
+  const proposals = sources.brainProposals ?? [];
+  if (proposals.length > 0)
+    items.push({
+      kind: "brain-proposals",
+      key: "brain-proposals",
+      at: proposals
+        .map((proposal) => proposal.proposedAt)
+        .sort((a, b) => instant(b) - instant(a))[0]!,
+      proposals,
+    });
+
   return sortNeedsYou(items.filter((item) => needsAnswer(item) || !done.has(item.key)));
 }
 
@@ -367,7 +390,16 @@ function cardReason(card: BoardCard, thread: HomeThread | null): CardReason | nu
 
 /** The badge count: each draft counts, as each waits on its own answer. */
 export function needsYouCount(items: ReadonlyArray<NeedsYouItem>): number {
-  return items.reduce((sum, item) => sum + (item.kind === "drafts" ? item.replies.length : 1), 0);
+  return items.reduce(
+    (sum, item) =>
+      sum +
+      (item.kind === "drafts"
+        ? item.replies.length
+        : item.kind === "brain-proposals"
+          ? item.proposals.length
+          : 1),
+    0,
+  );
 }
 
 export type RunningItem = {

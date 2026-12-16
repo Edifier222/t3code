@@ -16,6 +16,7 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useThreadShells } from "~/state/entities";
 import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
+import { lazosBrain } from "~/state/lazosBrain";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { boardFilePath } from "../board/useBoard";
@@ -60,6 +61,9 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
       ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} })
       : null,
   );
+  const brainInbox = useEnvironmentQuery(
+    connected && environmentId !== null ? lazosBrain.inbox({ environmentId, input: {} }) : null,
+  );
   const now = `${useNowMinute()}:00.000Z`;
   const [doneKeys, setDoneKeys] = useLocalStorage(DONE_KEY, NO_DONE, DoneKeys);
 
@@ -73,6 +77,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     gates: typeof gatesText === "string" ? parseGatesFile(gatesText) : null,
     approvals: typeof approvalsText === "string" ? parseApprovalsFile(approvalsText) : null,
     launches: typeof launchesText === "string" ? parseLaunchesFile(launchesText) : null,
+    brainProposals: brainInbox.data?.proposals ?? null,
   };
   const done = new Set(doneKeys);
   const markDone = (key: string) =>

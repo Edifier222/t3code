@@ -46,6 +46,7 @@ import {
   formatUpcomingTimestamp,
 } from "~/timestampFormat";
 import { ROLE_LABEL } from "../board/BoardPipeline";
+import { ChangeSummary } from "../brain/brainLabels";
 import { ApprovalText } from "../chat/ApprovalText";
 import { ComposerPendingApprovalActions } from "../chat/ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "../chat/PushHooksApprovalDetails";
@@ -555,6 +556,40 @@ function NeedsYouRow({
               {gt`Runs again after the usage reset ${{ resetAt: formatUpcomingTimestamp(summary.retryAt, timestampFormat, nowMs, undefined, m) }}`}
             </span>
           ) : null}
+        </Row>
+      );
+    }
+    case "brain-proposals": {
+      const count = item.proposals.length;
+      return (
+        <Row
+          source={gt`Brain`}
+          title={gt`${plural({ count }, { one: "1 Brain change waits for your review", other: part`${{ count }} Brain changes wait for your review` })}`}
+          age={age}
+          actions={
+            <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/brain" })}>
+              <T>Review</T>
+            </Button>
+          }
+        >
+          <ul className="flex flex-col">
+            {item.proposals.slice(0, TOP_DRAFTS).map((proposal) => (
+              <li key={proposal.id}>
+                <button
+                  type="button"
+                  onClick={() => void navigate({ to: "/brain", search: { proposal: proposal.id } })}
+                  className="flex w-full min-w-0 items-center gap-2 rounded-sm px-1 py-0.5 text-left text-xs hover:bg-accent"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <ChangeSummary change={proposal.change} />
+                  </span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {formatRelativeTimeLabel(proposal.proposedAt, nowMs, m)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </Row>
       );
     }
