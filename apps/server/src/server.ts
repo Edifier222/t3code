@@ -15,6 +15,7 @@ import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as AskService from "./lazos/AskService.ts";
+import * as ProjectsService from "./lazos/ProjectsService.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
@@ -824,6 +825,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(
     Layer.provideMerge(LazosAgentsService.layer),
+    Layer.provideMerge(ProjectsService.layer),
     Layer.provideMerge(AskService.layer),
     Layer.provideMerge(RepliesService.layer),
     Layer.provideMerge(TodayService.layer),

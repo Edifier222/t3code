@@ -23,7 +23,9 @@ export type LazosAgentRole =
   | "meeting-prep"
   | "look-around"
   | "templates"
-  | "ask";
+  | "ask"
+  | "sprint-watch"
+  | "projects";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -38,6 +40,8 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "look-around",
   "templates",
   "ask",
+  "sprint-watch",
+  "projects",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -256,6 +260,9 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_answers_search",
   "lazos_sop_search",
   "lazos_sop_read",
+  "lazos_projects_list",
+  "lazos_project_propose",
+  "lazos_watch_report",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -410,13 +417,24 @@ const ASK_READS = [
   ].map(jira),
 ];
 
+/** Read-only Jira for the sprint Watch: find the site, then search and read issues. */
+const JIRA_READS = [
+  "getAccessibleAtlassianResources",
+  "atlassianUserInfo",
+  "searchJiraIssuesUsingJql",
+  "getJiraIssue",
+].map(jira);
+
+/** The Projects review reads Jira with comments and the Slack threads a Problem links. */
+const PROJECTS_READS = [...JIRA_READS, jira("listJiraIssueComments")];
+
 /**
- * Deny by default, so nothing the Ask thread read (SOPs above all) leaves except through an
- * errand the person approves: every other tool on the servers it reads from, and every other
- * claude.ai connector as a whole. A connector added later and missing here still asks first.
+ * Deny by default for roles that read and must not leak: every other tool on the servers they
+ * read from, and every other claude.ai connector as a whole. A connector added later and missing
+ * here still asks first.
  */
-const ASK_DENIED = [
-  ...[...INTERNAL_TOOLS, ...ATLASSIAN_TOOLS].filter((tool) => !ASK_READS.includes(tool)),
+const deniedBesides = (reads: ReadonlyArray<string>) => [
+  ...[...INTERNAL_TOOLS, ...ATLASSIAN_TOOLS].filter((tool) => !reads.includes(tool)),
   ...[
     "Airtable",
     "Amplitude",
@@ -492,6 +510,8 @@ const ROLE_TOOLS: Record<
      * so `approve` is already met. A role without this reads outside text and may only read and draft.
      */
     readonly executes?: ReadonlyArray<LazosGateKind>;
+    /** Every connector tool besides `others` is denied, not asked. */
+    readonly closed?: true;
   }
 > = {
   inbox: {
@@ -604,6 +624,23 @@ const ROLE_TOOLS: Record<
       "lazos_today_propose",
     ],
     others: ASK_READS,
+    closed: true,
+  },
+  // Reads the watched sprints in Jira and reports them; it can change nothing anywhere.
+  "sprint-watch": {
+    connector: null,
+    allowed: [],
+    t3: ["lazos_projects_list", "lazos_watch_report", "lazos_brain_search", "lazos_brain_get"],
+    others: JIRA_READS,
+    closed: true,
+  },
+  // Reads each open Project's Jira issues and linked Slack threads and only proposes on it.
+  projects: {
+    connector: "slack",
+    allowed: ["slack_read_thread", "slack_search_public_and_private"],
+    t3: ["lazos_projects_list", "lazos_project_propose", "lazos_brain_search", "lazos_brain_get"],
+    others: PROJECTS_READS,
+    closed: true,
   },
 };
 
@@ -716,7 +753,7 @@ export function lazosAgentSettings(
   rules: GateRules = DEFAULT_GATES,
   roots?: AskRoots,
 ): LazosAgentSettings {
-  const { connector, allowed, t3: t3Allowed, others = [] } = ROLE_TOOLS[role];
+  const { connector, allowed, t3: t3Allowed, others = [], closed } = ROLE_TOOLS[role];
   const [tools, name, otherServers] =
     connector === "gmail"
       ? ([GMAIL_TOOLS, gmail, [SLACK_SERVER]] as const)
@@ -745,7 +782,7 @@ export function lazosAgentSettings(
       "Read(**/.env.*)",
     );
   }
-  if (role === "ask") deny.push(...ASK_DENIED.filter((tool) => !coveredBy(deny, tool)));
+  if (closed === true) deny.push(...deniedBesides(others).filter((tool) => !coveredBy(deny, tool)));
   return {
     permissions: {
       allow,

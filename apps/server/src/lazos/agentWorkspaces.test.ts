@@ -346,6 +346,55 @@ it("lets the Ask thread read widely but send, post or write nothing, and read SO
     );
 });
 
+it("lets the Watch and Projects agents read Jira and Slack and only report or propose", () => {
+  const watch = lazosAgentSettings("sprint-watch").permissions;
+  expect(watch.allow).toEqual([
+    "mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources",
+    "mcp__claude_ai_Atlassian_MCP__atlassianUserInfo",
+    "mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql",
+    "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
+    "mcp__t3-code__lazos_projects_list",
+    "mcp__t3-code__lazos_watch_report",
+    "mcp__t3-code__lazos_brain_search",
+    "mcp__t3-code__lazos_brain_get",
+  ]);
+  const review = lazosAgentSettings("projects").permissions;
+  expect(review.allow).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Slack__slack_read_thread",
+      "mcp__claude_ai_Atlassian_MCP__listJiraIssueComments",
+      "mcp__t3-code__lazos_project_propose",
+    ]),
+  );
+  for (const { deny, ask } of [watch, review]) {
+    expect(deny).toEqual(
+      expect.arrayContaining([
+        "mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment",
+        "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+        "mcp__claude_ai_Atlassian_MCP__editJiraIssue",
+        "mcp__claude_ai_Atlassian_MCP__executeWrite",
+        "mcp__claude_ai_Gmail",
+        "mcp__claude_ai_Outdoorsy_Internal_MCP__slack_send_message",
+        "mcp__claude_ai_Google_Drive",
+        "mcp__t3-code__lazos_brain_propose",
+        "mcp__t3-code__lazos_errand_create",
+        "Bash",
+      ]),
+    );
+    expect(ask).toEqual([]);
+  }
+  expect(watch.deny).toEqual(
+    expect.arrayContaining(["mcp__claude_ai_Slack", "mcp__t3-code__lazos_project_propose"]),
+  );
+  expect(review.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Slack__slack_send_message",
+      "mcp__claude_ai_Slack__slack_add_reaction",
+      "mcp__t3-code__lazos_watch_report",
+    ]),
+  );
+});
+
 it("never lets a hand-edited gates.json loosen a message or allow deleting mail", () => {
   const gates = parseGatesFile(
     JSON.stringify({ rules: { email: "run", "slack-message": "run", "mail-delete": "run" } }),

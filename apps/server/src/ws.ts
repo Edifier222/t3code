@@ -4,6 +4,7 @@ import {
   LazosBrainError,
   LazosRepliesError,
   LazosTodayError,
+  LazosProjectsError,
   LazosAskError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -16,6 +17,7 @@ import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
+import * as ProjectsService from "./lazos/ProjectsService.ts";
 import * as AskService from "./lazos/AskService.ts";
 import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -2086,6 +2088,9 @@ export const layerWsRpc = (
       const lazosControl = yield* LazosControlService.LazosControlService;
       const brain = yield* BrainService.BrainService;
       const today = yield* TodayService.TodayService;
+      const projectsService = yield* ProjectsService.ProjectsService;
+      const toProjectsError = (error: { readonly message: string }) =>
+        new LazosProjectsError({ message: error.message });
       const askService = yield* AskService.AskService;
       const toAskError = (error: { readonly message: string }) =>
         new LazosAskError({ message: error.message });
@@ -3264,6 +3269,15 @@ export const layerWsRpc = (
         [WS_METHODS.lazosTodayGet]: () => today.read.pipe(Effect.mapError(toTodayError)),
         [WS_METHODS.lazosTodayResolve]: (resolution) =>
           today.resolve(resolution).pipe(Effect.mapError(toTodayError)),
+        [WS_METHODS.lazosProjectsGet]: () =>
+          projectsService.view.pipe(Effect.mapError(toProjectsError)),
+        [WS_METHODS.lazosProjectsResolve]: (resolution) =>
+          projectsService.resolve(resolution).pipe(Effect.mapError(toProjectsError)),
+        [WS_METHODS.lazosProjectsTrail]: ({ id }) =>
+          projectsService.trail(id).pipe(
+            Effect.map((entries) => ({ entries })),
+            Effect.mapError(toProjectsError),
+          ),
         [WS_METHODS.lazosAskGet]: () => askService.read.pipe(Effect.mapError(toAskError)),
         [WS_METHODS.lazosAskResolve]: (resolution) =>
           askService.resolve(resolution).pipe(Effect.mapError(toAskError)),

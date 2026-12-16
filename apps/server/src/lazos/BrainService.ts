@@ -88,6 +88,8 @@ export class BrainService extends Context.Service<
       readonly limit?: number | undefined;
     }) => Effect.Effect<ReadonlyArray<BrainHit>, BrainFileError>;
     readonly get: (id: string) => Effect.Effect<BrainEntity, BrainFileError | BrainRequestError>;
+    /** Every entity of one kind, in full. */
+    readonly list: (kind: BrainKind) => Effect.Effect<ReadonlyArray<BrainEntity>, BrainFileError>;
     /** Other entities that share a hard key with this one. */
     readonly related: (
       entity: BrainEntity,
@@ -110,6 +112,10 @@ export class BrainService extends Context.Service<
       readonly action: "approve" | "reject";
       readonly change?: BrainChange | undefined;
     }) => Effect.Effect<ReadonlyArray<string>, BrainFileError | BrainRequestError>;
+    /** The person's own change, made on a LazOS page, so it applies without review. */
+    readonly apply: (
+      change: BrainChange,
+    ) => Effect.Effect<ReadonlyArray<string>, BrainFileError | BrainRequestError>;
     /** People from `<lazosDir>/about-me.md`, which the person wrote, so it applies directly. */
     readonly seed: Effect.Effect<
       { readonly created: number; readonly updated: number },
@@ -261,6 +267,11 @@ const make = Effect.gen(function* () {
     return entity;
   });
 
+  const list: BrainService["Service"]["list"] = (kind) =>
+    entitiesNow.pipe(
+      Effect.map((entities) => [...entities.values()].filter((entity) => entity.kind === kind)),
+    );
+
   const related: BrainService["Service"]["related"] = Effect.fn("BrainService.related")(
     function* (entity) {
       return yield* withBrain(({ entities, index }) =>
@@ -378,6 +389,15 @@ const make = Effect.gen(function* () {
     return result.upserts.map((entity) => entity.id);
   }, lock.withPermits(1));
 
+  const apply: BrainService["Service"]["apply"] = Effect.fn("BrainService.apply")(function* (
+    change,
+  ) {
+    const result = applyChange(yield* entitiesNow, change, yield* today);
+    if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
+    yield* write(result);
+    return result.upserts.map((entity) => entity.id);
+  }, lock.withPermits(1));
+
   const seed: BrainService["Service"]["seed"] = Effect.gen(function* () {
     const aboutMePath = path.join(config.lazosDir, ABOUT_ME_FILE_NAME);
     const text = yield* fs.readFileString(aboutMePath).pipe(
@@ -400,11 +420,13 @@ const make = Effect.gen(function* () {
     dir,
     search,
     get,
+    list,
     related,
     linkSignal,
     inbox,
     propose,
     review,
+    apply,
     seed,
   });
 });

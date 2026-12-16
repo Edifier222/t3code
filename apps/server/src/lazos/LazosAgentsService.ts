@@ -98,6 +98,14 @@ import {
 } from "./schedulerUpkeep.ts";
 import * as SchedulerUpkeepService from "./SchedulerUpkeepService.ts";
 import {
+  buildProjectsReviewPrompt,
+  buildSprintWatchPrompt,
+  PROJECTS_REVIEW_SCHEDULE,
+  PROJECTS_REVIEW_TASK_TITLE,
+  SPRINT_WATCH_SCHEDULE,
+  SPRINT_WATCH_TASK_TITLE,
+} from "./projectsPrompts.ts";
+import {
   buildLookAroundPrompt,
   LOOK_AROUND_INTERVAL_MS,
   LOOK_AROUND_TASK_TITLE,
@@ -184,6 +192,8 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   "look-around": "LazOS look-around",
   templates: "LazOS Today templates",
   ask: "LazOS Ask",
+  "sprint-watch": "LazOS sprint watch",
+  projects: "LazOS projects review",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -589,6 +599,61 @@ const make = Effect.gen(function* () {
     yield* saveConfig({ ...current, githubPrs: { projectId, scheduledTaskId: saved.task.id } });
   });
 
+  /** A role's project at its folder: the one a run that stopped halfway left, else a new one. */
+  const projectAt = (role: LazosAgentRole) =>
+    projects.getByWorkspaceRoot(roleDir(role)).pipe(
+      Effect.orElseSucceed(() => Option.none()),
+      Effect.flatMap((found) =>
+        Option.isSome(found) ? Effect.succeed(found.value.id as string) : roleProject(role),
+      ),
+    );
+
+  /**
+   * An off scheduled task for a LazOS job behind its gate script (which skips runs while paused),
+   * reusing one with the same title in the same project, so a restart never duplicates it.
+   */
+  const offTask = Effect.fn("LazosAgentsService.offTask")(function* (
+    source: { readonly instanceId: string; readonly draftModel: string },
+    job: Parameters<typeof upkeep.installGate>[0],
+    task: {
+      readonly title: string;
+      readonly prompt: string;
+      readonly schedule: ScheduledTaskSchedule;
+      readonly projectId: string;
+    },
+  ) {
+    const { tasks: existingTasks } = yield* scheduledTasks
+      .list()
+      .pipe(Effect.mapError(taskError(task.title)));
+    const gateScript = yield* upkeep.installGate(job);
+    const existing = existingTasks.find(
+      (entry) => entry.title === task.title && entry.projectId === task.projectId,
+    );
+    if (existing !== undefined) return existing.id as string;
+    const saved = yield* scheduledTasks
+      .upsert({
+        title: task.title,
+        prompt: task.prompt,
+        enabled: false,
+        schedule: task.schedule,
+        projectId: ProjectId.make(task.projectId),
+        threadId: null,
+        threadMode: "new_thread",
+        workspaceStrategy: { type: "root" },
+        modelSelection: {
+          instanceId: ProviderInstanceId.make(source.instanceId),
+          model: source.draftModel,
+        },
+        runtimeMode: AGENT_RUNTIME_MODE,
+        interactionMode: "default",
+        gateScript,
+        createdBy: "system",
+        creationSource: "server",
+      })
+      .pipe(Effect.mapError(taskError(task.title)));
+    return saved.task.id as string;
+  });
+
   /**
    * The look-around and the Today templates, made off once a source is set up (they run on its
    * Claude instance); the person turns them on in Scheduled tasks.
@@ -598,59 +663,9 @@ const make = Effect.gen(function* () {
     const source = current?.gmail ?? current?.slack;
     if (current === null || source === undefined || current.today !== undefined) return;
     yield* writeAgentWorkspaces;
-    // A run that stopped halfway left its projects and tasks behind; reuse them, never duplicate.
-    const projectFor = (role: "look-around" | "templates") =>
-      projects.getByWorkspaceRoot(roleDir(role)).pipe(
-        Effect.orElseSucceed(() => Option.none()),
-        Effect.flatMap((found) =>
-          Option.isSome(found) ? Effect.succeed(found.value.id as string) : roleProject(role),
-        ),
-      );
-    const lookAroundProjectId = yield* projectFor("look-around");
-    const templatesProjectId = yield* projectFor("templates");
-    const { tasks: existingTasks } = yield* scheduledTasks
-      .list()
-      .pipe(Effect.mapError(taskError("Today")));
-    const offTask = (
-      job: Parameters<typeof upkeep.installGate>[0],
-      task: {
-        readonly title: string;
-        readonly prompt: string;
-        readonly schedule: ScheduledTaskSchedule;
-        readonly projectId: string;
-      },
-    ) =>
-      upkeep.installGate(job).pipe(
-        Effect.flatMap((gateScript) => {
-          const existing = existingTasks.find(
-            (entry) => entry.title === task.title && entry.projectId === task.projectId,
-          );
-          if (existing !== undefined) return Effect.succeed(existing.id as string);
-          return scheduledTasks
-            .upsert({
-              title: task.title,
-              prompt: task.prompt,
-              enabled: false,
-              schedule: task.schedule,
-              projectId: ProjectId.make(task.projectId),
-              threadId: null,
-              threadMode: "new_thread",
-              workspaceStrategy: { type: "root" },
-              modelSelection: {
-                instanceId: ProviderInstanceId.make(source.instanceId),
-                model: source.draftModel,
-              },
-              runtimeMode: AGENT_RUNTIME_MODE,
-              interactionMode: "default",
-              gateScript,
-              createdBy: "system",
-              creationSource: "server",
-            })
-            .pipe(Effect.map((saved) => saved.task.id as string));
-        }),
-        Effect.mapError(taskError(task.title)),
-      );
-    const lookAroundTaskId = yield* offTask("look-around", {
+    const lookAroundProjectId = yield* projectAt("look-around");
+    const templatesProjectId = yield* projectAt("templates");
+    const lookAroundTaskId = yield* offTask(source, "look-around", {
       title: LOOK_AROUND_TASK_TITLE,
       prompt: buildLookAroundPrompt(),
       schedule: { type: "interval", everyMs: LOOK_AROUND_INTERVAL_MS },
@@ -658,13 +673,41 @@ const make = Effect.gen(function* () {
     });
     const templateTaskIds: Record<string, string> = {};
     for (const template of TODAY_TEMPLATES)
-      templateTaskIds[template.job] = yield* offTask(template.job, {
+      templateTaskIds[template.job] = yield* offTask(source, template.job, {
         ...template,
         projectId: templatesProjectId,
       });
     yield* saveConfig({
       ...current,
       today: { lookAroundProjectId, templatesProjectId, lookAroundTaskId, templateTaskIds },
+    });
+  });
+
+  /** The sprint Watch and the Projects review, made off once a source is set up. */
+  const ensureProjects = Effect.fn("LazosAgentsService.ensureProjects")(function* () {
+    const current = yield* readConfig;
+    const source = current?.gmail ?? current?.slack;
+    if (current === null || source === undefined || current.projects !== undefined) return;
+    yield* writeAgentWorkspaces;
+    const watchProjectId = yield* projectAt("sprint-watch");
+    const reviewProjectId = yield* projectAt("projects");
+    const watchTaskId = yield* offTask(source, "sprint-watch", {
+      title: SPRINT_WATCH_TASK_TITLE,
+      prompt: buildSprintWatchPrompt(),
+      schedule: SPRINT_WATCH_SCHEDULE,
+      projectId: watchProjectId,
+    });
+    const reviewTaskId = yield* offTask(source, "projects-review", {
+      title: PROJECTS_REVIEW_TASK_TITLE,
+      prompt: buildProjectsReviewPrompt(),
+      schedule: PROJECTS_REVIEW_SCHEDULE,
+      projectId: reviewProjectId,
+    });
+    // Re-read: ensureToday may have saved the config since.
+    const latest = (yield* readConfig) ?? current;
+    yield* saveConfig({
+      ...latest,
+      projects: { watchProjectId, reviewProjectId, watchTaskId, reviewTaskId },
     });
   });
 
@@ -679,6 +722,11 @@ const make = Effect.gen(function* () {
       ensureToday().pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("LazOS could not add its Today jobs", { cause }),
+        ),
+      ),
+      ensureProjects().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not add its Projects jobs", { cause }),
         ),
       ),
     ],
