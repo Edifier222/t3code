@@ -131,12 +131,8 @@ const make = Effect.gen(function* () {
         if (reply === undefined)
           return Effect.fail(new ReplyRequestError({ detail: `No reply with id ${id}.` }));
         const next = resolveReply(reply, resolution, now);
-        return next === null
-          ? Effect.fail(
-              new ReplyRequestError({
-                detail: "Snoozing needs `snoozedUntil` as an ISO 8601 time.",
-              }),
-            )
+        return typeof next === "string"
+          ? Effect.fail(new ReplyRequestError({ detail: next }))
           : Effect.succeed(next);
       });
     },

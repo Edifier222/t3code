@@ -118,7 +118,7 @@ export function useReplies() {
       for (const id of ids) {
         const reply = replies[id];
         const next = reply === undefined ? null : resolveReply(reply, resolution, now);
-        if (next !== null) replies[id] = next;
+        if (next !== null && typeof next !== "string") replies[id] = next;
       }
       const next = { ...onDisk, replies };
       const text = serializeRepliesFile(next);

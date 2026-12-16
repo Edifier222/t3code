@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  claimForSending,
   effectiveStatus,
+  expireStaleSend,
   parseRepliesFile,
   type Reply,
   type ReplyInput,
+  recordSendReport,
   resolveReply,
   upsertReply,
 } from "./replies.ts";
@@ -62,12 +65,80 @@ describe("snoozing", () => {
     expect(effectiveStatus(reply, "2026-12-16T20:59:00Z")).toBe("snoozed");
     expect(effectiveStatus(reply, "2026-12-16T21:00:00Z")).toBe("open");
     expect(
-      resolveReply(reply, { action: "snooze", snoozedUntil: "tomorrow" }, "2026-12-16T10:00:00Z"),
-    ).toBeNull();
+      typeof resolveReply(
+        reply,
+        { action: "snooze", snoozedUntil: "tomorrow" },
+        "2026-12-16T10:00:00Z",
+      ),
+    ).toBe("string");
   });
 });
 
 it("refuses a file that does not parse, so nobody overwrites it", () => {
   expect(parseRepliesFile('{"version":1,"replies":{"r1":{"id":"r1"}}}')).toBeNull();
   expect(parseRepliesFile("")).toEqual({ version: 1, replies: {} });
+});
+
+describe("sending", () => {
+  const now = "2026-12-16T10:00:00Z";
+  const later = "2026-12-16T10:05:00Z";
+  const approved = resolveReply(
+    upsertReply(undefined, input({ messageId: "m1" }), now),
+    { action: "approve", draft: "Thursday at 2 works.\nThanks,\nLaz" },
+    now,
+  ) as Reply;
+  const sending = claimForSending(approved, "thread-send-1", now) as Reply;
+
+  it("is claimed only once, and nothing else changes it while it is in flight", () => {
+    expect(sending.status).toBe("sending");
+    expect(sending.sendThreadId).toBe("thread-send-1");
+    expect(claimForSending(sending, "thread-send-2", now)).toBeNull();
+    expect(typeof resolveReply(sending, { action: "approve" }, later)).toBe("string");
+    const newer = input({ receivedAt: "2026-12-16T11:00:00Z", draft: "Other" });
+    expect(upsertReply(sending, newer, later)).toBe(sending);
+    expect(upsertReply(approved, newer, later)).toBe(approved);
+  });
+
+  it("is sent when Gmail's copy starts with the approved text, signature and quote after", () => {
+    const sent = recordSendReport(
+      sending,
+      {
+        sentMessageId: "m2",
+        sentBody: "Thursday at 2 works.\r\nThanks,\r\n Laz\n\n--\nLaz | Outdoorsy\n> Can we talk?",
+      },
+      later,
+    );
+    expect(sent.status).toBe("sent");
+    expect(sent.sentMessageId).toBe("m2");
+    const reopened = upsertReply(sent, input({ receivedAt: "2026-12-16T12:00:00Z" }), later);
+    expect(reopened.status).toBe("open");
+    expect(reopened.sentMessageId).toBeUndefined();
+  });
+
+  it("fails on a mismatch or an error, and a retry approves it again", () => {
+    const mismatch = recordSendReport(sending, { sentBody: "Thursday works." }, later);
+    expect(mismatch.status).toBe("failed");
+    expect(mismatch.failReason).toBe("What Gmail sent doesn't match the approved text");
+    expect(recordSendReport(sending, { error: "reply returned 403" }, later).failReason).toBe(
+      "reply returned 403",
+    );
+    const retried = resolveReply(mismatch, { action: "retry" }, later) as Reply;
+    expect(retried.status).toBe("approved");
+    expect(retried.failReason).toBeUndefined();
+    expect(typeof resolveReply(retried, { action: "retry" }, later)).toBe("string");
+    expect((resolveReply(mismatch, { action: "reopen" }, later) as Reply).status).toBe("open");
+  });
+
+  it("fails a send that never reports back after 15 minutes", () => {
+    expect(expireStaleSend(sending, "2026-12-16T10:14:00Z")).toBe(sending);
+    const stale = expireStaleSend(sending, "2026-12-16T10:15:00Z");
+    expect(stale.status).toBe("failed");
+    expect(stale.failReason).toBe("The send step didn't report back");
+  });
+
+  it("records a reply sent outside LazOS, and reopens a sent one", () => {
+    const answered = resolveReply(approved, { action: "answered" }, later) as Reply;
+    expect(answered.status).toBe("sent");
+    expect((resolveReply(answered, { action: "reopen" }, later) as Reply).status).toBe("open");
+  });
 });
