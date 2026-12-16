@@ -228,6 +228,16 @@ export const LazosConfig = Schema.Struct({
   slack: Schema.optionalKey(LazosSlackConfig),
   githubPrs: Schema.optionalKey(LazosTriggerJobConfig),
   meetingPrep: Schema.optionalKey(LazosTriggerJobConfig),
+  /** The look-around and the Today templates, made off once a source is set up. */
+  today: Schema.optionalKey(
+    Schema.Struct({
+      lookAroundProjectId: Schema.String,
+      templatesProjectId: Schema.String,
+      lookAroundTaskId: Schema.String,
+      /** Template job name to its scheduled task id. */
+      templateTaskIds: Schema.Record(Schema.String, Schema.String),
+    }),
+  ),
   /** The T3 project at the `polish` folder, made the first time a draft is polished. */
   polishProjectId: Schema.optionalKey(Schema.String),
 });

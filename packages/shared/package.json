@@ -676,6 +676,10 @@
       "types": "./src/lazosBrain.ts",
       "import": "./src/lazosBrain.ts"
     },
+    "./lazosToday": {
+      "types": "./src/lazosToday.ts",
+      "import": "./src/lazosToday.ts"
+    },
     "./lazosControl": {
       "types": "./src/lazosControl.ts",
       "import": "./src/lazosControl.ts"

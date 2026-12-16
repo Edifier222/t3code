@@ -94,6 +94,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Writes the person's Brain: an approved proposal, or people from their about-me.
   [WS_METHODS.lazosBrainReview]: AuthOrchestrationOperateScope,
   [WS_METHODS.lazosBrainSeed]: AuthOrchestrationOperateScope,
+  // Accepts or dismisses what agents proposed for Today, and the person's own To-dos.
+  [WS_METHODS.lazosTodayResolve]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

@@ -423,6 +423,15 @@ const looksLikeInstruction = (text: string) =>
         (part.includes(" ") && IMPERATIVE_START.test(part)),
     );
 
+/**
+ * Text that speaks to an agent rather than about work. To-do titles are imperative by nature, so
+ * Today checks only for this, not for an imperative opening.
+ */
+export const addressesAgent = (text: string) =>
+  text
+    .split(/\n|(?<=[.!?;:])\s+/)
+    .some((part) => INSTRUCTION_PATTERNS.some((pattern) => pattern.test(part.trim())));
+
 /** Every free-text field of a change. */
 function changeTexts(change: BrainChange): string[] {
   switch (change.type) {

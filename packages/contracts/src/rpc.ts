@@ -533,6 +533,7 @@ import {
   LazosBrainSearchResult,
   LazosBrainSeedResult,
 } from "./lazosBrain.ts";
+import { LazosTodayError, TodayFile, TodayItem, TodayResolution } from "./lazosToday.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -719,6 +720,8 @@ export const WS_METHODS = {
   lazosBrainInbox: "lazos.brain.inbox",
   lazosBrainReview: "lazos.brain.review",
   lazosBrainSeed: "lazos.brain.seed",
+  lazosTodayGet: "lazos.today.get",
+  lazosTodayResolve: "lazos.today.resolve",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2685,6 +2688,22 @@ const WsLazosBrainSeedRpc = Rpc.make(WS_METHODS.lazosBrainSeed, {
   error: LazosBrainRpcError,
 });
 
+const LazosTodayRpcError = Schema.Union([LazosTodayError, EnvironmentAuthorizationError]);
+
+/** The Today page and Home's Needs you: To-dos, Follow-ups and today's meetings. */
+const WsLazosTodayGetRpc = Rpc.make(WS_METHODS.lazosTodayGet, {
+  payload: Schema.Struct({}),
+  success: TodayFile,
+  error: LazosTodayRpcError,
+});
+
+/** Only the person's decision makes an agent's proposal a To-do or Follow-up. */
+const WsLazosTodayResolveRpc = Rpc.make(WS_METHODS.lazosTodayResolve, {
+  payload: TodayResolution,
+  success: TodayItem,
+  error: LazosTodayRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2887,6 +2906,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosBrainInboxRpc,
   WsLazosBrainReviewRpc,
   WsLazosBrainSeedRpc,
+  WsLazosTodayGetRpc,
+  WsLazosTodayResolveRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

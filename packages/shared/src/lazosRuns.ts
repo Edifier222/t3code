@@ -17,6 +17,11 @@ export const LazosJob = Schema.Literals([
   "slack-inbox",
   "github-prs",
   "meeting-prep",
+  "look-around",
+  "one-on-one-prep",
+  "vendor-follow-ups",
+  "tns-digest",
+  "pm-weekly",
 ]);
 export type LazosJob = typeof LazosJob.Type;
 
