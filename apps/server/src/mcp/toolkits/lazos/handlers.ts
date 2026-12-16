@@ -81,6 +81,15 @@ const handlers = {
       return yield* agents.setupSlack(input).pipe(Effect.mapError(toSetupFailure));
     }),
   ),
+  lazos_meeting_prep_schedule: McpToolAccess.writesOwnerWork(
+    "schedule LazOS meeting prep",
+    (input) =>
+      Effect.gen(function* () {
+        yield* requireReplies;
+        const agents = yield* LazosAgentsService.LazosAgentsService;
+        return yield* agents.scheduleMeetingPrep(input).pipe(Effect.mapError(toSetupFailure));
+      }),
+  ),
 } satisfies McpToolAccess.Handlers<typeof LazosRepliesToolkit.tools>;
 
 export const layer = McpToolAccess.toLayer(LazosRepliesToolkit, handlers);

@@ -10,7 +10,9 @@ export type LazosAgentRole =
   | "slack-inbox"
   | "slack-send"
   | "slack-draft"
-  | "polish";
+  | "polish"
+  | "github"
+  | "meeting-prep";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -19,6 +21,8 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "slack-send",
   "slack-draft",
   "polish",
+  "github",
+  "meeting-prep",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -175,6 +179,7 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_reply_draft_update",
   "lazos_gmail_setup",
   "lazos_slack_setup",
+  "lazos_meeting_prep_schedule",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -220,6 +225,8 @@ const ROLE_TOOLS: Record<
     readonly connector: "gmail" | "slack" | null;
     readonly allowed: ReadonlyArray<string>;
     readonly t3: ReadonlyArray<string>;
+    /** Full names of other connectors' tools the role may call. */
+    readonly others?: ReadonlyArray<string>;
   }
 > = {
   inbox: {
@@ -263,6 +270,25 @@ const ROLE_TOOLS: Record<
     allowed: [],
     t3: ["lazos_reply_draft_update"],
   },
+  // Reads only the precheck files its gate wrote in its folder; it reports in its own thread.
+  github: {
+    connector: null,
+    allowed: [],
+    t3: [],
+  },
+  // Read-only Calendar and Granola for one meeting; anything else asks the person.
+  "meeting-prep": {
+    connector: null,
+    allowed: [],
+    t3: [],
+    others: [
+      "mcp__claude_ai_Google_Calendar__get_event",
+      "mcp__claude_ai_Google_Calendar__list_events",
+      "mcp__claude_ai_Google_Calendar__search_events",
+      "mcp__claude_ai_Granola__search_meetings",
+      "mcp__claude_ai_Granola__get_meetings",
+    ],
+  },
 };
 
 const BUILTIN_DENIED = [
@@ -286,7 +312,7 @@ export interface LazosAgentSettings {
 
 /** `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. */
 export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
-  const { connector, allowed, t3: t3Allowed } = ROLE_TOOLS[role];
+  const { connector, allowed, t3: t3Allowed, others = [] } = ROLE_TOOLS[role];
   const [tools, name, otherServers] =
     connector === "gmail"
       ? ([GMAIL_TOOLS, gmail, [SLACK_SERVER]] as const)
@@ -295,7 +321,7 @@ export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
         : ([[], slack, [GMAIL_SERVER, SLACK_SERVER]] as const);
   return {
     permissions: {
-      allow: [...allowed.map(name), ...t3Allowed.map(t3)],
+      allow: [...allowed.map(name), ...others, ...t3Allowed.map(t3)],
       deny: [
         ...BUILTIN_DENIED,
         ...tools.filter((tool) => !allowed.includes(tool)).map(name),

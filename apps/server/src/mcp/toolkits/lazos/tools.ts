@@ -153,6 +153,31 @@ const SlackSetupTool = Tool.make("lazos_slack_setup", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const MeetingPrepScheduleTool = Tool.make("lazos_meeting_prep_schedule", {
+  description:
+    "Place LazOS's meeting-prep run before the next of these meetings (default 15 minutes before). Pass today's meetings from Calendar. The task stays on or off as the person set it in Scheduled tasks; it starts off. Returns null when no meeting is far enough ahead.",
+  parameters: Schema.Struct({
+    meetings: Schema.Array(
+      Schema.Struct({
+        id: Schema.String.annotate({ description: "Calendar event id." }),
+        title: Schema.String,
+        startsAt: Schema.String.annotate({ description: "ISO time with an offset." }),
+      }),
+    ),
+    leadMinutes: Schema.optional(Schema.Int).annotate({ description: "Default 15." }),
+  }),
+  success: Schema.NullOr(Schema.Struct({ runAt: Schema.String, title: Schema.String })),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Schedule LazOS meeting prep")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const LazosRepliesToolkit = Toolkit.make(
   RepliesListTool,
   ReplyUpsertTool,
@@ -161,4 +186,5 @@ export const LazosRepliesToolkit = Toolkit.make(
   ReplyDraftUpdateTool,
   GmailSetupTool,
   SlackSetupTool,
+  MeetingPrepScheduleTool,
 );

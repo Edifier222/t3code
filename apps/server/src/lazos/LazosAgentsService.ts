@@ -30,6 +30,7 @@ import {
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -66,6 +67,15 @@ import {
   trustClaudeProjects,
 } from "./agentWorkspaces.ts";
 import * as RepliesService from "./RepliesService.ts";
+import {
+  buildGithubPrsPrompt,
+  buildMeetingPrepPrompt,
+  GITHUB_PRS_TASK_TITLE,
+  type Meeting,
+  MEETING_PREP_TASK_TITLE,
+  nextMeetingPrep,
+} from "./schedulerUpkeep.ts";
+import * as SchedulerUpkeepService from "./SchedulerUpkeepService.ts";
 
 export class LazosSetupError extends Schema.TaggedError<LazosSetupError>()("LazosSetupError", {
   detail: Schema.String,
@@ -104,6 +114,14 @@ export class LazosAgentsService extends Context.Service<
      * Starts a short agent turn that rewrites one open reply's draft (Polish, or Revise with the
      * person's instruction). It can change only that draft; the page shows it when it lands.
      */
+    /**
+     * Places the off-by-default meeting-prep task before the next of these meetings. It stays as
+     * the person left it, on or off; returns null when no meeting is far enough ahead.
+     */
+    readonly scheduleMeetingPrep: (input: {
+      readonly meetings: ReadonlyArray<Meeting>;
+      readonly leadMinutes?: number | undefined;
+    }) => Effect.Effect<{ readonly runAt: string; readonly title: string } | null, LazosSetupError>;
     readonly polish: (
       id: string,
       request: ReplyPolishRequest,
@@ -124,6 +142,8 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   "slack-send": "LazOS Slack send",
   "slack-draft": "LazOS Slack drafts",
   polish: "LazOS polish",
+  github: "LazOS GitHub PRs",
+  "meeting-prep": "LazOS meeting prep",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -141,6 +161,7 @@ const make = Effect.gen(function* () {
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const projects = yield* ProjectService.ProjectService;
+  const upkeep = yield* SchedulerUpkeepService.SchedulerUpkeepService;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const configPath = path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME);
@@ -382,8 +403,100 @@ const make = Effect.gen(function* () {
     });
   });
 
+  const taskError = (what: string) => (cause: { readonly message: string }) =>
+    new LazosSetupError({ detail: `The ${what} task can't be saved: ${cause.message}`, cause });
+
+  /** The GitHub PRs job, made off once a source is set up; the person turns it on in Scheduled tasks. */
+  const ensureGithubPrs = Effect.fn("LazosAgentsService.ensureGithubPrs")(function* () {
+    const current = yield* readConfig;
+    const source = current?.gmail ?? current?.slack;
+    if (current === null || source === undefined || current.githubPrs !== undefined) return;
+    yield* writeAgentWorkspaces;
+    const projectId = yield* roleProject("github");
+    const gateScript = yield* upkeep.installGate("github-prs");
+    const saved = yield* scheduledTasks
+      .upsert({
+        title: GITHUB_PRS_TASK_TITLE,
+        prompt: buildGithubPrsPrompt(),
+        enabled: false,
+        schedule: { type: "interval", everyMs: DEFAULT_INTERVAL_MINUTES * 60_000 },
+        projectId: ProjectId.make(projectId),
+        threadId: null,
+        threadMode: "fresh_session",
+        workspaceStrategy: { type: "root" },
+        modelSelection: {
+          instanceId: ProviderInstanceId.make(source.instanceId),
+          model: source.draftModel,
+        },
+        runtimeMode: AGENT_RUNTIME_MODE,
+        interactionMode: "default",
+        gateScript,
+        createdBy: "system",
+        creationSource: "server",
+      })
+      .pipe(Effect.mapError(taskError("GitHub PRs")));
+    yield* saveConfig({ ...current, githubPrs: { projectId, scheduledTaskId: saved.task.id } });
+  });
+
+  const scheduleMeetingPrep: LazosAgentsService["Service"]["scheduleMeetingPrep"] = Effect.fn(
+    "LazosAgentsService.scheduleMeetingPrep",
+  )(function* ({ meetings, leadMinutes }) {
+    const next = nextMeetingPrep(meetings, yield* Clock.currentTimeMillis, leadMinutes ?? 15);
+    if (next === null) return null;
+    const current = yield* readConfig;
+    if (current === null)
+      return yield* new LazosSetupError({
+        detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
+      });
+    const source = current.gmail ?? current.slack;
+    if (source === undefined)
+      return yield* new LazosSetupError({
+        detail: "Meeting prep needs LazOS Gmail or Slack set up first.",
+      });
+    yield* writeAgentWorkspaces;
+    const projectId = current.meetingPrep?.projectId ?? (yield* roleProject("meeting-prep"));
+    const taskId = current.meetingPrep?.scheduledTaskId;
+    // A spent one-time task is deleted, so the person's on/off choice is kept in the config too.
+    const existing =
+      taskId === undefined
+        ? null
+        : yield* scheduledTasks
+            .find(ScheduledTaskId.make(taskId))
+            .pipe(Effect.orElseSucceed(() => null));
+    const enabled = existing?.enabled ?? current.meetingPrep?.enabled ?? false;
+    const gateScript = yield* upkeep.installGate("meeting-prep");
+    const saved = yield* scheduledTasks
+      .upsert({
+        ...(existing === null ? {} : { id: existing.id }),
+        title: MEETING_PREP_TASK_TITLE,
+        prompt: buildMeetingPrepPrompt(next.meeting),
+        enabled,
+        schedule: { type: "once", runAt: next.runAt },
+        projectId: ProjectId.make(projectId),
+        threadId: null,
+        threadMode: "new_thread",
+        workspaceStrategy: { type: "root" },
+        modelSelection: {
+          instanceId: ProviderInstanceId.make(source.instanceId),
+          model: source.draftModel,
+        },
+        runtimeMode: AGENT_RUNTIME_MODE,
+        interactionMode: "default",
+        gateScript,
+        createdBy: "system",
+        creationSource: "server",
+      })
+      .pipe(Effect.mapError(taskError("meeting prep")));
+    yield* saveConfig({
+      ...current,
+      meetingPrep: { projectId, scheduledTaskId: saved.task.id, enabled },
+    });
+    return { runAt: next.runAt, title: next.meeting.title };
+  }, setupLock.withPermits(1));
+
   const start: LazosAgentsService["Service"]["start"] = () =>
-    forkParked(watchAboutMe).pipe(
+    upkeep.start().pipe(
+      Effect.andThen(forkParked(watchAboutMe)),
       Effect.andThen(
         forkParked(
           Effect.gen(function* () {
@@ -391,6 +504,7 @@ const make = Effect.gen(function* () {
             const lazos = yield* readConfig;
             if (lazos?.gmail !== undefined || lazos?.slack !== undefined)
               yield* writeAgentWorkspaces;
+            yield* ensureGithubPrs().pipe(setupLock.withPermits(1));
           }).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("LazOS could not refresh its agent folders", { cause }),
@@ -421,7 +535,11 @@ const make = Effect.gen(function* () {
   const setupSource = Effect.fn("LazosAgentsService.setupSource")(function* (
     source: ReplySource,
     input: LazosSetupInput,
-    task: { readonly title: string; readonly prompt: string },
+    task: {
+      readonly title: string;
+      readonly prompt: string;
+      readonly job: "gmail-inbox" | "slack-inbox";
+    },
   ) {
     const connector = source === "slack" ? "Slack" : "Gmail";
     const intervalMinutes = input.intervalMinutes ?? DEFAULT_INTERVAL_MINUTES;
@@ -453,6 +571,7 @@ const make = Effect.gen(function* () {
       sendModel: input.sendModel ?? previous?.sendModel ?? DEFAULT_MODEL,
       intervalMinutes,
     };
+    const gateScript = yield* upkeep.installGate(task.job);
     const saved = yield* scheduledTasks
       .upsert({
         ...(previous?.scheduledTaskId === undefined
@@ -472,6 +591,7 @@ const make = Effect.gen(function* () {
         },
         runtimeMode: AGENT_RUNTIME_MODE,
         interactionMode: "default",
+        gateScript,
         createdBy: "system",
         creationSource: "server",
       })
@@ -492,9 +612,15 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const { current, config } = yield* setupSource("gmail", input, {
       title: GMAIL_TASK_TITLE,
+      job: "gmail-inbox",
       prompt: buildIngestPrompt({ aboutMePath: aboutMePath("inbox") }),
     });
     yield* saveConfig({ ...current, gmail: config });
+    yield* ensureGithubPrs().pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("LazOS could not add its GitHub PRs job", { cause }),
+      ),
+    );
     return config;
   }, setupLock.withPermits(1));
 
@@ -507,6 +633,7 @@ const make = Effect.gen(function* () {
       });
     const { current, config } = yield* setupSource("slack", input, {
       title: SLACK_TASK_TITLE,
+      job: "slack-inbox",
       prompt: buildSlackIngestPrompt({ aboutMePath: aboutMePath("slack-inbox"), userId }),
     });
     const draftProjectId = current.slack?.draftProjectId;
@@ -516,6 +643,11 @@ const make = Effect.gen(function* () {
       ...(draftProjectId === undefined ? {} : { draftProjectId }),
     };
     yield* saveConfig({ ...current, slack });
+    yield* ensureGithubPrs().pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("LazOS could not add its GitHub PRs job", { cause }),
+      ),
+    );
     return slack;
   }, setupLock.withPermits(1));
 
@@ -579,7 +711,9 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return LazosAgentsService.of({ start, setupGmail, setupSlack, polish });
+  return LazosAgentsService.of({ start, setupGmail, setupSlack, scheduleMeetingPrep, polish });
 });
 
-export const layer = Layer.effect(LazosAgentsService, make);
+export const layer = Layer.effect(LazosAgentsService, make).pipe(
+  Layer.provideMerge(SchedulerUpkeepService.layer),
+);
