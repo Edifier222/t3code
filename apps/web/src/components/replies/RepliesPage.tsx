@@ -37,7 +37,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { HATS, snoozeTimes, VIEW_LABELS } from "./repliesModel";
 import { SendApproval } from "./SendApproval";
-import { useReplies } from "./useReplies";
+import { type SendingReady, useReplies } from "./useReplies";
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -152,7 +152,7 @@ export function RepliesPage() {
     decide(
       reply,
       { action: "approve", draft: draftOf(reply) },
-      sendingReady && reply.source === "gmail" ? gt`Approved. Sending now.` : gt`Approved.`,
+      sendingReady[reply.source] ? gt`Approved. Sending now.` : gt`Approved.`,
     );
   const dismiss = (reply: Reply) => decide(reply, { action: "dismiss" }, gt`Dismissed.`);
   const snooze = (reply: Reply, at: Date) => {
@@ -496,7 +496,7 @@ function SendingRow({
   onReopen,
 }: {
   reply: Reply;
-  sendingReady: boolean;
+  sendingReady: SendingReady;
   environmentId: EnvironmentId | null;
   showApproval: boolean;
   disabled: boolean;
@@ -511,10 +511,10 @@ function SendingRow({
     ? (reply.failReason ?? gt`Sending failed.`)
     : reply.status === "sending"
       ? gt`Sending…`
-      : reply.source !== "gmail"
-        ? gt`Approved. Sending from Slack isn't available yet.`
-        : sendingReady
-          ? gt`Sending…`
+      : sendingReady[reply.source]
+        ? gt`Sending…`
+        : reply.source === "slack"
+          ? gt`Slack sending isn't set up. Ask an agent to run lazos_slack_setup.`
           : gt`Gmail sending isn't set up. Ask an agent to run lazos_gmail_setup.`;
   return (
     <div className="flex flex-col gap-1 rounded-md px-3 py-2">
@@ -524,6 +524,11 @@ function SendingRow({
       >
         {status}
       </span>
+      {failed && reply.maybeSent === true ? (
+        <span className="text-xs text-warning-foreground">
+          <T>This may already have been sent on Slack; check before retrying.</T>
+        </span>
+      ) : null}
       {showApproval && threadId !== undefined && environmentId !== null ? (
         <SendApproval environmentId={environmentId} threadId={threadId} reply={reply} />
       ) : null}
@@ -627,7 +632,7 @@ function ReplyFocus({
             <T>Draft ready</T>
           </span>
           <span className="text-xs text-muted-foreground">
-            {gt`to ${{ firstName }} ${select({ source }, { slack: "in Slack", other: "by email" })}`}
+            {gt`to ${{ firstName }} ${select({ source }, { slack: "on Slack", other: "by email" })}`}
           </span>
         </div>
         <div className="p-3">

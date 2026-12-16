@@ -15061,10 +15061,10 @@
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
   "c05c4feb6d01de5f": "보내지 못했습니다.",
-  "1d5b424e67b907f8": "승인했습니다. Slack으로 보내기는 아직 지원되지 않습니다.",
+  "289a80f30c4982e6": "Slack 보내기가 설정되지 않았습니다. 에이전트에게 lazos_slack_setup 실행을 요청하세요.",
   "07d6ecaaf8f36a0d": "Gmail 보내기가 설정되지 않았습니다. 에이전트에게 lazos_gmail_setup 실행을 요청하세요.",
   "cfca550297ae46ce": "Later today",
-  "3f8372f692b21db1": [
+  "0422253f465051fe": [
     "to ",
     ["firstName"],
     " ",
@@ -15073,7 +15073,7 @@
       "select",
       {
         "other": "by email",
-        "slack": "in Slack"
+        "slack": "on Slack"
       }
     ]
   ],
@@ -15103,6 +15103,7 @@
     },
     ". Fix or move it, and Replies load again."
   ],
+  "1b9df41db3c78576": "Slack에서 이미 보내졌을 수 있습니다. 다시 시도하기 전에 확인하세요.",
   "182049c015041be2": "다시 열기",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
@@ -15112,7 +15113,20 @@
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
   "196251b9e3db4c32": "보낼 답장",
+  "a125967426535652": "이 메시지를 보내려면 Slack에서 승인이 필요합니다",
   "27812cadb0490a56": "이 메일을 보내려면 Gmail에서 승인이 필요합니다",
+  "6797395c606fad5c": [
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "의 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에게"
+  ],
   "40106d2e524dd4e3": [
     "받는 사람: ",
     {

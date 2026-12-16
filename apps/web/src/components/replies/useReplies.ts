@@ -9,6 +9,7 @@ import {
   parseRepliesFile,
   type RepliesFile,
   type ReplyResolution,
+  type ReplySource,
   serializeRepliesFile,
 } from "@t3tools/shared/replies";
 import { Atom } from "effect/reactivity";
@@ -54,8 +55,12 @@ interface Loaded {
   readonly key: string;
   readonly file: RepliesFile | null;
   readonly text: string;
-  readonly sendingReady: boolean;
+  readonly sendingReady: SendingReady;
 }
+
+/** Whether each source's sending is set up and enabled. */
+export type SendingReady = Readonly<Record<ReplySource, boolean>>;
+const NOT_READY: SendingReady = { gmail: false, slack: false };
 
 export interface ResolveOutcome {
   readonly saved: boolean;
@@ -104,14 +109,18 @@ export function useReplies() {
       ]);
       if (cancelled || contents === "failed") return;
       const file = contents === null ? null : parseRepliesFile(contents);
-      const sendingReady =
-        typeof config === "string" && sourceSendingReady(parseLazosConfig(config), "gmail");
+      const lazos = typeof config === "string" ? parseLazosConfig(config) : null;
+      const gmail = sourceSendingReady(lazos, "gmail");
+      const slack = sourceSendingReady(lazos, "slack");
       // An unchanged file keeps the same object, so the page does not re-render.
       const text = file === null ? "" : serializeRepliesFile(file);
       setLoaded((current) =>
-        current?.key === readKey && current.text === text && current.sendingReady === sendingReady
+        current?.key === readKey &&
+        current.text === text &&
+        current.sendingReady.gmail === gmail &&
+        current.sendingReady.slack === slack
           ? current
-          : { key: readKey, file, text, sendingReady },
+          : { key: readKey, file, text, sendingReady: { gmail, slack } },
       );
     };
     void refresh();
@@ -160,6 +169,6 @@ export function useReplies() {
     return run;
   };
 
-  const sendingReady = loaded?.key === key && loaded.sendingReady;
+  const sendingReady = loaded?.key === key ? loaded.sendingReady : NOT_READY;
   return { load, resolve, canResolve, sendingReady };
 }

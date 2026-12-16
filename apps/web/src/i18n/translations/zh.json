@@ -14795,10 +14795,10 @@
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
   "c05c4feb6d01de5f": "发送失败。",
-  "1d5b424e67b907f8": "已批准。暂不支持通过 Slack 发送。",
+  "289a80f30c4982e6": "尚未设置 Slack 发送。请让智能体运行 lazos_slack_setup。",
   "07d6ecaaf8f36a0d": "尚未设置 Gmail 发送。请让智能体运行 lazos_gmail_setup。",
   "cfca550297ae46ce": "Later today",
-  "3f8372f692b21db1": [
+  "0422253f465051fe": [
     "to ",
     ["firstName"],
     " ",
@@ -14807,7 +14807,7 @@
       "select",
       {
         "other": "by email",
-        "slack": "in Slack"
+        "slack": "on Slack"
       }
     ]
   ],
@@ -14837,6 +14837,7 @@
     },
     ". Fix or move it, and Replies load again."
   ],
+  "1b9df41db3c78576": "这可能已经在 Slack 上发送过了；重试前请先检查。",
   "182049c015041be2": "重新打开",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
@@ -14846,7 +14847,20 @@
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
   "196251b9e3db4c32": "要发送的回复",
+  "a125967426535652": "Slack 需要你的确认才能发送",
   "27812cadb0490a56": "Gmail 需要你的确认才能发送",
+  "6797395c606fad5c": [
+    "发给 ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " 中的 ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "40106d2e524dd4e3": [
     "收件人：",
     {

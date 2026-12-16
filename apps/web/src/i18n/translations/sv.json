@@ -15859,10 +15859,10 @@
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
   "c05c4feb6d01de5f": "Det gick inte att skicka.",
-  "1d5b424e67b907f8": "Godkänt. Att skicka via Slack går inte än.",
+  "289a80f30c4982e6": "Att skicka via Slack är inte konfigurerat. Be en agent köra lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "Att skicka via Gmail är inte konfigurerat. Be en agent köra lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "3f8372f692b21db1": [
+  "0422253f465051fe": [
     "to ",
     ["firstName"],
     " ",
@@ -15871,7 +15871,7 @@
       "select",
       {
         "other": "by email",
-        "slack": "in Slack"
+        "slack": "on Slack"
       }
     ]
   ],
@@ -15901,6 +15901,7 @@
     },
     ". Fix or move it, and Replies load again."
   ],
+  "1b9df41db3c78576": "Det här kan redan ha skickats på Slack; kontrollera innan du försöker igen.",
   "182049c015041be2": "Öppna igen",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
@@ -15910,7 +15911,20 @@
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
   "196251b9e3db4c32": "Svar att skicka",
+  "a125967426535652": "Slack behöver ditt OK för att skicka detta",
   "27812cadb0490a56": "Gmail behöver ditt OK för att skicka detta",
+  "6797395c606fad5c": [
+    "Till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "40106d2e524dd4e3": [
     "Till ",
     {

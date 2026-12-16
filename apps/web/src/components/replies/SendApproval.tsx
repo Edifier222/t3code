@@ -95,11 +95,19 @@ function ApprovalPrompt({
   return (
     <Alert variant="warning" size="compact">
       <AlertTitle>
-        <T>Gmail needs your OK to send this</T>
+        {reply.source === "slack" ? (
+          <T>Slack needs your OK to send this</T>
+        ) : (
+          <T>Gmail needs your OK to send this</T>
+        )}
       </AlertTitle>
       <AlertDescription>
         <span>
-          {reply.replyAll ? (
+          {reply.source === "slack" ? (
+            <T>
+              To <Var>{reply.from.name}</Var> in <Var>{reply.where}</Var>
+            </T>
+          ) : reply.replyAll ? (
             <T>
               To <Var>{to}</Var> and everyone on the thread
             </T>

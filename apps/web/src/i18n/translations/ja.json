@@ -15139,10 +15139,10 @@
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
   "c05c4feb6d01de5f": "送信に失敗しました。",
-  "1d5b424e67b907f8": "承認しました。Slack からの送信はまだ利用できません。",
+  "289a80f30c4982e6": "Slack からの送信が設定されていません。エージェントに lazos_slack_setup の実行を依頼してください。",
   "07d6ecaaf8f36a0d": "Gmail からの送信が設定されていません。エージェントに lazos_gmail_setup の実行を依頼してください。",
   "cfca550297ae46ce": "Later today",
-  "3f8372f692b21db1": [
+  "0422253f465051fe": [
     "to ",
     ["firstName"],
     " ",
@@ -15151,7 +15151,7 @@
       "select",
       {
         "other": "by email",
-        "slack": "in Slack"
+        "slack": "on Slack"
       }
     ]
   ],
@@ -15181,6 +15181,7 @@
     },
     ". Fix or move it, and Replies load again."
   ],
+  "1b9df41db3c78576": "Slack で既に送信されている可能性があります。再試行する前に確認してください。",
   "182049c015041be2": "再度開く",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
@@ -15190,7 +15191,20 @@
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
   "196251b9e3db4c32": "送信する返信",
+  "a125967426535652": "これを送信するには Slack であなたの承認が必要です",
   "27812cadb0490a56": "この送信には Gmail であなたの承認が必要です",
+  "6797395c606fad5c": [
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " の ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 宛て"
+  ],
   "40106d2e524dd4e3": [
     "宛先: ",
     {
