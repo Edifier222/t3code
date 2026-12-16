@@ -41,7 +41,7 @@ const NOT_PERMITTED = Atom.make(false).pipe(Atom.withLabel("web-today-resolve:no
 const STALE_MS = 24 * 60 * 60_000;
 /** Done and dismissed items stay restorable here for a week. */
 const CLOSED_WINDOW_MS = 7 * 24 * 60 * 60_000;
-const NO_HAT = "";
+const NO_HAT = "__no-hat";
 
 const localDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -473,10 +473,13 @@ function AddItem({
       <ToggleGroup
         aria-label={gt`Hat`}
         value={[hat]}
-        onValueChange={(value) => setHat(value[0] ?? NO_HAT)}
+        onValueChange={(value) => {
+          if (value[0] !== undefined) setHat(value[0]);
+        }}
         size="sm"
         variant="outline"
       >
+        <Toggle value={NO_HAT}>{gt`No hat`}</Toggle>
         {hats.map((entry) => (
           <Toggle key={entry.id} value={entry.id}>
             {entry.label}
