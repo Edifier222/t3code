@@ -6670,6 +6670,7 @@
   "d041d045edf63d38": "Open replies",
   "2787364da696333e": "Ask LazOS",
   "764d16263a9eb868": "Open Today",
+  "73de374d17b60289": "Open Projects",
   "f95bb3ac1d20f208": "Open Brain",
   "b4392fee984e1c1e": "Unpause all agents",
   "c2efca6e73c88f04": "Pause all agents",
@@ -13103,6 +13104,7 @@
   "a23882d3b5a4402a": "Needs you now",
   "63a6e6f43bf1dfcb": "Nothing is waiting on you.",
   "38b0bf38be05fd3a": "No agents are working.",
+  "fe9daeb263c8a4a5": "No status line yet.",
   "bac20f36645cc1a0": "Catch-up",
   "8cae07ac9ba2d205": "Nothing finished since you last looked.",
   "6bbbab9bba662e7d": "Scheduled jobs this week",
@@ -13172,6 +13174,48 @@
       }
     ]
   ],
+  "6cd2e96b3615ffcd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Project update waits for you",
+        "other": [["count"], " Project updates wait for you"]
+      }
+    ]
+  ],
+  "85f2afb9966fef6f": "Problem",
+  "4d3b8f863b7858bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 business day late, with no owner",
+        "other": [["count"], " business days late, with no owner"]
+      }
+    ]
+  ],
+  "fc164ccd600f38f3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 business day late; ", ["owner"], " owns it"],
+        "other": [["count"], " business days late; ", ["owner"], " owns it"]
+      }
+    ]
+  ],
+  "3c7e9a8b84933f4e": "Watch",
+  "f16feec0bda5d4dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 issue in ", ["label"], " needs a look"],
+        "other": [["count"], " issues in ", ["label"], " need a look"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13211,6 +13255,8 @@
   "b3b59622917b9e3a": "Vendor follow-ups",
   "cb90954e8d827dd0": "Weekly T&S digest",
   "c51612a8ee71ab24": "PM weekly",
+  "170bd742e061f26d": "Sprint watch",
+  "ca63ac252c9e47f6": "Projects review",
   "ca749b12449e9284": "Home",
   "9444b2efa9a71ae8": "Pause all agents",
   "98ade6583d2a4337": "Unpause agents",
@@ -14015,6 +14061,90 @@
   "02256f26e92f2669": "Certificate hostname mismatch",
   "2e5bc6ed57b6d15a": "Certificate is expired or not yet valid",
   "b876ee71d05a685c": "Too many redirects",
+  "34e302d4eef63057": ["Couldn't read Projects: ", ["error"]],
+  "7b0aa21dde485b57": "Open",
+  "027da7edbef4f3b6": "Closed and dropped",
+  "15a77cf7f2e0dd2b": "Dropped",
+  "41fd9976c52f9eb8": "Add a Problem…",
+  "ff9619c02e3c8368": "Add a Project…",
+  "b8280dcc9dac7ca8": "Title",
+  "77bb829f2ca8ea28": "Team has it",
+  "993a8e057a8725d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 business day late",
+        "other": [["count"], " business days late"]
+      }
+    ]
+  ],
+  "8efe71a21ebcfdae": [["status"], " · ", ["age"]],
+  "5fa92184c78593de": [["why"], " (", ["source"], " ", ["ref"], ")"],
+  "25f9936c898c846f": "Write the status line…",
+  "dcbb712b8dfd86d9": "Status line",
+  "e7543d1ad30d4c6c": "Hat",
+  "b539520867009a75": "No hat",
+  "f8bd2f467ab2fc03": "A Problem closes only once its source confirms the fix.",
+  "8f56db9ac6e95b87": "Add evidence…",
+  "fd52cdfb45a92804": "Add an option…",
+  "82e51b23022c7c0d": "Owner",
+  "e62352561a343447": "Owner's email",
+  "a252c5b7a2684d5b": "Due",
+  "450834ceee3b748d": "Fix confirmed",
+  "2b0428d84a044c80": [["text"], " (", ["source"], " ", ["ref"], ")"],
+  "180a160f89d51b43": "Source",
+  "3810ce98527cf790": "Ticket, thread or link",
+  "2f464bb3b583d81e": "Where the source confirms it",
+  "9fba61bfc45203bc": "What the source says…",
+  "4e006484e1c1fd94": "What the source says",
+  "0222e0bb8ee0fc89": "Couldn't read the Trail.",
+  "830464df4ea37967": "Sprint Watches",
+  "26f58c551b123c77": "Jira key",
+  "a269bb268a18e6a1": "Jira project key",
+  "4292963d249f89a9": "Team or sprint name",
+  "cd31ebcb15054d4a": "Label",
+  "822f80471314e97e": ["Couldn't read the sprint ", ["age"], ": ", ["detail"]],
+  "dd1d808df3fe4b92": "Not read yet.",
+  "cefdbcade890e116": [["sprint"], ", read ", ["age"]],
+  "637a4c1b4f8957cc": ["Team has it: ", ["count"]],
+  "ca1d6f260b98a517": ["Watching: ", ["count"]],
+  "b5adf9028ffbfa24": ["Dismissed: ", ["count"]],
+  "686244a705965012": "Needs evidence",
+  "5eaee6df29d37426": "Weigh 2–3 options and choose one",
+  "8afffe29038b0cb0": "Needs an owner and a date",
+  "eb50e971c9ca8096": "Being fixed; closes when the source confirms",
+  "ccab887adf4009ae": "The source confirmed the fix",
+  "2ae162803828606a": "Status",
+  "e4a8231595b1df3b": "Evidence",
+  "44e006e05711cd76": "Option",
+  "24cd512539eec8fc": "Late",
+  "d60a55ebf53698c4": "Blocked",
+  "810e929c198243eb": "Stale",
+  "5e88f47c6d94d8a9": "Unassigned",
+  "3a16e63273d7d383": "Projects",
+  "1540c26f3a32092a": "Projects live on your Mac",
+  "f78bf9d58b393593": "Connect to the primary environment to see your Projects.",
+  "2515cf5e38f490b7": "No open Projects. Add one above, or approve one the Brain proposes.",
+  "2c5c798252f91fdc": "Add",
+  "1e0d899464ed8550": "Less",
+  "191733cdbbea0571": "More",
+  "b7ac6f0327517a04": "Set status",
+  "e6414d06d477d3b0": "Dismissed proposals",
+  "c9279c7c59fe6067": "Drop",
+  "111a44209dc6e701": "Remove",
+  "ba343e62583ffa13": "Evidence",
+  "7e1628e78b2e4870": "Options",
+  "75933a2e2c568f7b": "Chosen",
+  "b24d1c564aecea08": "Choose",
+  "b0829bec841a131f": "Save owner and date",
+  "195c821293a523d6": "Take back",
+  "2fe7ef0d2c3c9b7f": "Confirm fix",
+  "491bb9104caa9283": "Trail",
+  "dcd60567fb6a316a": "Nothing linked yet. Hard keys such as Jira tickets on the Brain entity link things here.",
+  "fbc4089c3d596b72": "Watch sprint",
+  "8135e9c9222985bb": "Watch a team's Jira sprint. Turn on the sprint watch in Scheduled tasks to read it each weekday morning.",
+  "72c4321510a575cf": "Stop watching",
   "38227f5b6b4c543f": "Open this prompt",
   "167cf684e9d85641": "It opens as a draft. Nothing runs until you press Send.",
   "7c0f0bd5e505a698": "Open this thread",
@@ -18597,9 +18727,7 @@
   "ef0e6fc93fbefb08": ["Add ", ["name"], " to the project"],
   "6d08f0285e2bbf34": "Add folder",
   "b7820a37d8ff1918": "Repositories inside this folder are part of the project as soon as they are there. Add a folder to bring in one from somewhere else.",
-  "111a44209dc6e701": "Remove",
   "daafb41c2b3c066f": "In workspace file",
-  "2c5c798252f91fdc": "Add",
   "7e4d1ce9725c2327": "Track a repository or folder anywhere on this project's machine.",
   "477d4252dc7c3df4": "Folder path",
   "d00aa47a947923ee": "Loading folders…",
@@ -18796,7 +18924,6 @@
   "46d65943e4f39c17": ["Enable ", ["provider"]],
   "edf15df3ca3a5494": ["Delete instance ", ["instanceId"]],
   "6b841ed86e53896b": "Driver",
-  "2ae162803828606a": "Status",
   "c2beebce85252a36": "Display name",
   "502e1de56ce98af5": "Instance label",
   "9cd256a649ccf009": "Usage access",
@@ -22729,9 +22856,6 @@
   "37e8398ad51ef009": "Meeting",
   "f193fc926d2bf05d": "Add a To-do…",
   "45bf6ad84cf004a8": "Add a Follow-up…",
-  "b8280dcc9dac7ca8": "Title",
-  "e7543d1ad30d4c6c": "Hat",
-  "b539520867009a75": "No hat",
   "db046871e24073f1": "Today",
   "14b7d7b3e63f8a56": "Today lives on your Mac",
   "a8106b90b65ac928": "Connect to the primary environment to see your day.",

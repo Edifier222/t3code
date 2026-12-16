@@ -92,6 +92,7 @@ import {
   MailIcon,
   BrainIcon,
   CalendarCheckIcon,
+  BriefcaseIcon,
   MessageCircleQuestionIcon,
   HouseIcon,
   PauseIcon,
@@ -2097,6 +2098,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <CalendarCheckIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/today" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:projects",
+    searchTerms: ["projects", "problems", "watch", "sprint", "jira", "status", "trail", "lazos"],
+    title: gt`Open Projects`,
+    icon: <BriefcaseIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/work" });
     },
   });
 

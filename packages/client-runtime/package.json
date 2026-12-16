@@ -449,6 +449,10 @@
       "types": "./src/state/lazosBrain.ts",
       "default": "./src/state/lazosBrain.ts"
     },
+    "./state/lazosProjects": {
+      "types": "./src/state/lazosProjects.ts",
+      "default": "./src/state/lazosProjects.ts"
+    },
     "./state/lazosToday": {
       "types": "./src/state/lazosToday.ts",
       "default": "./src/state/lazosToday.ts"

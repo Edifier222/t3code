@@ -32,6 +32,7 @@ import {
   writeLocalStorageValue,
 } from "~/hooks/useLocalStorage";
 import { useClientSettings } from "~/hooks/useSettings";
+import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useProjects } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
@@ -124,6 +125,9 @@ export function HomePage() {
   };
 
   const running = runningItems(sources);
+  const openProjects = (sources.projects?.projects ?? []).filter(
+    (project) => project.record.state === "open",
+  );
   const weekAgo = new Date(nowMs - JOBS_WINDOW_MS).toISOString();
   const jobs = summarizeJobs(sources.runs ?? [], weekAgo, sources.now);
   const errors = failureGroups(sources.runs ?? [], weekAgo).slice(0, TOP_ERRORS);
@@ -248,6 +252,36 @@ export function HomePage() {
                 />
               ))}
             </Section>
+
+            {openProjects.length > 0 ? (
+              <Section title={gt`Projects`} count={openProjects.length} empty="">
+                {openProjects.map((project) => (
+                  <button
+                    key={project.record.id}
+                    type="button"
+                    className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-3 py-2 text-left hover:bg-accent/50"
+                    onClick={() => void navigate({ to: "/work" })}
+                  >
+                    <span className="max-w-56 shrink-0 truncate text-sm font-medium">
+                      {project.title}
+                    </span>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate text-xs",
+                        project.needsYou ? "text-warning-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {project.record.status?.text ?? gt`No status line yet.`}
+                    </span>
+                    {project.record.status !== undefined ? (
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {formatRelativeTimeLabel(project.record.status.at, nowMs, messages)}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </Section>
+            ) : null}
 
             <Section
               title={gt`Catch-up`}
@@ -673,6 +707,83 @@ function NeedsYouRow({
         </Row>
       );
     }
+    case "project-proposals": {
+      const count = item.proposals.length;
+      return (
+        <Row
+          source={gt`Projects`}
+          title={gt`${plural({ count }, { one: "1 Project update waits for you", other: part`${{ count }} Project updates wait for you` })}`}
+          age={age}
+          actions={
+            <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/work" })}>
+              <T>Review</T>
+            </Button>
+          }
+        >
+          <ul className="flex flex-col">
+            {item.proposals.slice(0, TOP_DRAFTS).map(({ title, proposal }) => (
+              <li
+                key={`${title}:${proposal.key}`}
+                className="flex min-w-0 items-center gap-2 px-1 py-0.5 text-xs"
+              >
+                <span className="shrink-0 text-muted-foreground">{title}</span>
+                <span className="min-w-0 flex-1 truncate">{proposal.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Row>
+      );
+    }
+    case "project-late": {
+      const { project } = item;
+      const count = project.daysLate;
+      return (
+        <Row
+          source={project.record.kind === "problem" ? gt`Problem` : gt`Project`}
+          title={project.title}
+          age={age}
+          actions={
+            <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/work" })}>
+              <T>Open</T>
+            </Button>
+          }
+        >
+          <p className="text-xs text-muted-foreground">
+            {project.record.owner === undefined
+              ? gt`${plural({ count }, { one: "1 business day late, with no owner", other: part`${{ count }} business days late, with no owner` })}`
+              : gt`${plural({ count }, { one: part`1 business day late; ${{ owner: project.record.owner.name }} owns it`, other: part`${{ count }} business days late; ${{ owner: project.record.owner.name }} owns it` })}`}
+          </p>
+        </Row>
+      );
+    }
+    case "watch-flags": {
+      const { watch } = item;
+      const count = watch.yours.length;
+      return (
+        <Row
+          source={gt`Watch`}
+          title={gt`${plural({ count }, { one: part`1 issue in ${{ label: watch.watch.label }} needs a look`, other: part`${{ count }} issues in ${{ label: watch.watch.label }} need a look` })}`}
+          age={age}
+          actions={
+            <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/work" })}>
+              <T>Open</T>
+            </Button>
+          }
+        >
+          <ul className="flex flex-col">
+            {watch.yours.slice(0, TOP_DRAFTS).map((flag) => (
+              <li
+                key={`${flag.issue}:${flag.flag}`}
+                className="flex min-w-0 items-center gap-2 px-1 py-0.5 text-xs"
+              >
+                <span className="shrink-0 font-medium">{flag.issue}</span>
+                <span className="min-w-0 flex-1 truncate">{flag.summary}</span>
+              </li>
+            ))}
+          </ul>
+        </Row>
+      );
+    }
     case "promotion":
       return <PromotionRow kind={item.suggestion.kind} streak={item.suggestion.streak} age={age} />;
     case "usage-limit": {
@@ -734,6 +845,10 @@ function jobLabel(job: string, gt: ReturnType<typeof useGT>) {
       return gt`Weekly T&S digest`;
     case "pm-weekly":
       return gt`PM weekly`;
+    case "sprint-watch":
+      return gt`Sprint watch`;
+    case "projects-review":
+      return gt`Projects review`;
     default:
       return job;
   }

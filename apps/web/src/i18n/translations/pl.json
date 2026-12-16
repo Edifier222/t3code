@@ -7534,6 +7534,7 @@
   "d041d045edf63d38": "Open replies",
   "2787364da696333e": "Ask LazOS",
   "764d16263a9eb868": "Otwórz Dziś",
+  "73de374d17b60289": "Otwórz projekty",
   "f95bb3ac1d20f208": "Otwórz Brain",
   "b4392fee984e1c1e": "Wznów wszystkich agentów",
   "c2efca6e73c88f04": "Wstrzymaj wszystkich agentów",
@@ -14393,6 +14394,7 @@
   "a23882d3b5a4402a": "Czeka na ciebie teraz",
   "63a6e6f43bf1dfcb": "Nic na ciebie nie czeka.",
   "38b0bf38be05fd3a": "Żaden agent nie pracuje.",
+  "fe9daeb263c8a4a5": "Brak jeszcze linii statusu.",
   "bac20f36645cc1a0": "Nadrabianie",
   "8cae07ac9ba2d205": "Nic się nie zakończyło od twojej ostatniej wizyty.",
   "6bbbab9bba662e7d": "Zaplanowane zadania w tym tygodniu",
@@ -14472,6 +14474,56 @@
       }
     ]
   ],
+  "6cd2e96b3615ffcd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Czeka na ciebie 1 aktualizacja projektu",
+        "few": ["Czekają na ciebie ", ["count"], " aktualizacje projektów"],
+        "many": ["Czeka na ciebie ", ["count"], " aktualizacji projektów"],
+        "other": ["Czeka na ciebie ", ["count"], " aktualizacji projektów"]
+      }
+    ]
+  ],
+  "85f2afb9966fef6f": "Problem",
+  "4d3b8f863b7858bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 dzień roboczy opóźnienia, bez właściciela",
+        "few": [["count"], " dni robocze opóźnienia, bez właściciela"],
+        "many": [["count"], " dni roboczych opóźnienia, bez właściciela"],
+        "other": [["count"], " dnia roboczego opóźnienia, bez właściciela"]
+      }
+    ]
+  ],
+  "fc164ccd600f38f3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 dzień roboczy opóźnienia; właściciel: ", ["owner"]],
+        "few": [["count"], " dni robocze opóźnienia; właściciel: ", ["owner"]],
+        "many": [["count"], " dni roboczych opóźnienia; właściciel: ", ["owner"]],
+        "other": [["count"], " dnia roboczego opóźnienia; właściciel: ", ["owner"]]
+      }
+    ]
+  ],
+  "3c7e9a8b84933f4e": "Obserwacja",
+  "f16feec0bda5d4dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 zgłoszenie w ", ["label"], " wymaga uwagi"],
+        "few": [["count"], " zgłoszenia w ", ["label"], " wymagają uwagi"],
+        "many": [["count"], " zgłoszeń w ", ["label"], " wymaga uwagi"],
+        "other": [["count"], " zgłoszenia w ", ["label"], " wymaga uwagi"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -14513,6 +14565,8 @@
   "b3b59622917b9e3a": "Przypomnienia dla dostawców",
   "cb90954e8d827dd0": "Cotygodniowe podsumowanie T&S",
   "c51612a8ee71ab24": "Tydzień PM",
+  "170bd742e061f26d": "Obserwacja sprintu",
+  "ca63ac252c9e47f6": "Przegląd projektów",
   "ca749b12449e9284": "Start",
   "9444b2efa9a71ae8": "Wstrzymaj wszystkich agentów",
   "98ade6583d2a4337": "Wznów agentów",
@@ -15370,6 +15424,92 @@
   "02256f26e92f2669": "Niezgodność nazwy hosta certyfikatu",
   "2e5bc6ed57b6d15a": "Certyfikat wygasł lub nie jest jeszcze ważny",
   "b876ee71d05a685c": "Zbyt dużo przekierowań",
+  "34e302d4eef63057": ["Nie udało się odczytać projektów: ", ["error"]],
+  "7b0aa21dde485b57": "Otwarte",
+  "027da7edbef4f3b6": "Zamknięte i porzucone",
+  "15a77cf7f2e0dd2b": "Porzucony",
+  "41fd9976c52f9eb8": "Dodaj problem…",
+  "ff9619c02e3c8368": "Dodaj projekt…",
+  "b8280dcc9dac7ca8": "Tytuł",
+  "77bb829f2ca8ea28": "Zespół się tym zajmuje",
+  "993a8e057a8725d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 dzień roboczy opóźnienia",
+        "few": [["count"], " dni robocze opóźnienia"],
+        "many": [["count"], " dni roboczych opóźnienia"],
+        "other": [["count"], " dnia roboczego opóźnienia"]
+      }
+    ]
+  ],
+  "8efe71a21ebcfdae": [["status"], " · ", ["age"]],
+  "5fa92184c78593de": [["why"], " (", ["source"], " ", ["ref"], ")"],
+  "25f9936c898c846f": "Napisz linię statusu…",
+  "dcbb712b8dfd86d9": "Linia statusu",
+  "e7543d1ad30d4c6c": "Rola",
+  "b539520867009a75": "Bez kapelusza",
+  "f8bd2f467ab2fc03": "Problem zamyka się dopiero, gdy jego źródło potwierdzi naprawę.",
+  "8f56db9ac6e95b87": "Dodaj dowód…",
+  "fd52cdfb45a92804": "Dodaj opcję…",
+  "82e51b23022c7c0d": "Właściciel",
+  "e62352561a343447": "E-mail właściciela",
+  "a252c5b7a2684d5b": "Termin",
+  "450834ceee3b748d": "Naprawa potwierdzona",
+  "2b0428d84a044c80": [["text"], " (", ["source"], " ", ["ref"], ")"],
+  "180a160f89d51b43": "Źródło",
+  "3810ce98527cf790": "Zgłoszenie, wątek lub link",
+  "2f464bb3b583d81e": "Gdzie źródło to potwierdza",
+  "9fba61bfc45203bc": "Co mówi źródło…",
+  "4e006484e1c1fd94": "Co mówi źródło",
+  "0222e0bb8ee0fc89": "Nie udało się odczytać śladu.",
+  "830464df4ea37967": "Obserwacje sprintów",
+  "26f58c551b123c77": "Klucz Jira",
+  "a269bb268a18e6a1": "Klucz projektu Jira",
+  "4292963d249f89a9": "Nazwa zespołu lub sprintu",
+  "cd31ebcb15054d4a": "Etykieta",
+  "822f80471314e97e": ["Nie udało się odczytać sprintu ", ["age"], ": ", ["detail"]],
+  "dd1d808df3fe4b92": "Jeszcze nie odczytano.",
+  "cefdbcade890e116": [["sprint"], ", odczytano ", ["age"]],
+  "637a4c1b4f8957cc": ["Zespół się tym zajmuje: ", ["count"]],
+  "ca1d6f260b98a517": ["Obserwowane: ", ["count"]],
+  "b5adf9028ffbfa24": ["Odrzucone: ", ["count"]],
+  "686244a705965012": "Potrzebne dowody",
+  "5eaee6df29d37426": "Rozważ 2–3 opcje i wybierz jedną",
+  "8afffe29038b0cb0": "Potrzebny właściciel i termin",
+  "eb50e971c9ca8096": "W naprawie; zamknie się, gdy źródło potwierdzi",
+  "ccab887adf4009ae": "Źródło potwierdziło naprawę",
+  "2ae162803828606a": "Status",
+  "e4a8231595b1df3b": "Dowód",
+  "44e006e05711cd76": "Opcja",
+  "24cd512539eec8fc": "Opóźnione",
+  "d60a55ebf53698c4": "Zablokowane",
+  "810e929c198243eb": "Bez ruchu",
+  "5e88f47c6d94d8a9": "Nieprzypisane",
+  "3a16e63273d7d383": "Projekty",
+  "1540c26f3a32092a": "Projekty są na twoim Macu",
+  "f78bf9d58b393593": "Połącz się ze środowiskiem głównym, aby zobaczyć swoje projekty.",
+  "2515cf5e38f490b7": "Brak otwartych projektów. Dodaj projekt powyżej albo zatwierdź propozycję Brain.",
+  "2c5c798252f91fdc": "Dodaj",
+  "1e0d899464ed8550": "Mniej",
+  "191733cdbbea0571": "Więcej",
+  "b7ac6f0327517a04": "Ustaw status",
+  "e6414d06d477d3b0": "Odrzucone propozycje",
+  "c9279c7c59fe6067": "Porzuć",
+  "111a44209dc6e701": "Usuń",
+  "ba343e62583ffa13": "Dowody",
+  "7e1628e78b2e4870": "Opcje",
+  "75933a2e2c568f7b": "Wybrana",
+  "b24d1c564aecea08": "Wybierz",
+  "b0829bec841a131f": "Zapisz właściciela i termin",
+  "195c821293a523d6": "Cofnij",
+  "2fe7ef0d2c3c9b7f": "Potwierdź naprawę",
+  "491bb9104caa9283": "Ślad",
+  "dcd60567fb6a316a": "Nic jeszcze nie powiązano. Stałe klucze, takie jak zgłoszenia Jira w encji Brain, łączą tu elementy.",
+  "fbc4089c3d596b72": "Obserwuj sprint",
+  "8135e9c9222985bb": "Obserwuj sprint Jira zespołu. Włącz obserwację sprintu w Zaplanowanych zadaniach, aby odczytywać go w każdy dzień roboczy rano.",
+  "72c4321510a575cf": "Przestań obserwować",
   "38227f5b6b4c543f": "Otwórz ten prompt",
   "167cf684e9d85641": "Otwiera się jako wersja robocza. Nic nie zostanie uruchomione, dopóki nie naciśniesz Wyślij.",
   "7c0f0bd5e505a698": "Otwórz ten wątek",
@@ -20265,9 +20405,7 @@
   "ef0e6fc93fbefb08": ["Dodaj ", ["name"], " do projektu"],
   "6d08f0285e2bbf34": "Dodaj folder",
   "b7820a37d8ff1918": "Repozytoria w tym folderze są częścią projektu, gdy tylko się w nim znajdą. Dodaj folder, aby sprowadzić jeden z innego miejsca.",
-  "111a44209dc6e701": "Usuń",
   "daafb41c2b3c066f": "W pliku workspace",
-  "2c5c798252f91fdc": "Dodaj",
   "7e4d1ce9725c2327": "Śledź repozytorium lub folder w dowolnym miejscu na komputerze tego projektu.",
   "477d4252dc7c3df4": "Ścieżka folderu",
   "d00aa47a947923ee": "Wczytywanie folderów…",
@@ -20464,7 +20602,6 @@
   "46d65943e4f39c17": ["Włącz ", ["provider"]],
   "edf15df3ca3a5494": ["Usuń instancję ", ["instanceId"]],
   "6b841ed86e53896b": "Sterownik",
-  "2ae162803828606a": "Status",
   "c2beebce85252a36": "Nazwa wyświetlana",
   "502e1de56ce98af5": "Etykieta instancji",
   "9cd256a649ccf009": "Dostęp do użycia",
@@ -24668,9 +24805,6 @@
   "37e8398ad51ef009": "Spotkanie",
   "f193fc926d2bf05d": "Dodaj zadanie…",
   "45bf6ad84cf004a8": "Dodaj przypomnienie…",
-  "b8280dcc9dac7ca8": "Tytuł",
-  "e7543d1ad30d4c6c": "Rola",
-  "b539520867009a75": "Bez kapelusza",
   "db046871e24073f1": "Dziś",
   "14b7d7b3e63f8a56": "Dziś działa na twoim Macu",
   "a8106b90b65ac928": "Połącz się ze środowiskiem głównym, aby zobaczyć swój dzień.",

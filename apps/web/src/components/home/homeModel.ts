@@ -27,6 +27,13 @@ import {
 import type { BrainProposal } from "@t3tools/shared/lazosBrain";
 import type { TodayItem } from "@t3tools/shared/lazosToday";
 import {
+  flagKey,
+  type ProjectProposal,
+  type ProjectsView,
+  type ProjectView,
+  type WatchView,
+} from "@t3tools/shared/lazosProjects";
+import {
   type Answer,
   type AskFile,
   draftAnswers,
@@ -141,6 +148,28 @@ export type NeedsYouItem =
       readonly proposals: ReadonlyArray<TodayItem>;
     }
   | {
+      readonly kind: "project-proposals";
+      readonly key: string;
+      readonly at: string;
+      /** Oldest first, the order they wait in. */
+      readonly proposals: ReadonlyArray<{
+        readonly title: string;
+        readonly proposal: ProjectProposal;
+      }>;
+    }
+  | {
+      readonly kind: "project-late";
+      readonly key: string;
+      readonly at: string;
+      readonly project: ProjectView;
+    }
+  | {
+      readonly kind: "watch-flags";
+      readonly key: string;
+      readonly at: string;
+      readonly watch: WatchView;
+    }
+  | {
       readonly kind: "errand-replied";
       readonly key: string;
       readonly at: string;
@@ -167,7 +196,13 @@ export type NeedsYouItem =
  * A done FYI item comes back when it changes, because its key carries what changed.
  */
 export function needsAnswer(item: NeedsYouItem): boolean {
-  return item.kind !== "card" && item.kind !== "usage-limit" && item.kind !== "job-failing";
+  return (
+    item.kind !== "card" &&
+    item.kind !== "usage-limit" &&
+    item.kind !== "job-failing" &&
+    item.kind !== "project-late" &&
+    item.kind !== "watch-flags"
+  );
 }
 
 /** 0: an agent is stopped on you. 1: something broke or waits on your call. 2: drafts. */
@@ -182,10 +217,13 @@ function urgency(item: NeedsYouItem): number {
     case "job-failing":
     case "promotion":
     case "errand-replied":
+    case "project-late":
+    case "watch-flags":
       return 1;
     case "drafts":
     case "brain-proposals":
     case "today-proposals":
+    case "project-proposals":
     case "answers":
       return 2;
   }
@@ -232,6 +270,8 @@ export interface HomeSources {
   readonly todayProposals?: ReadonlyArray<TodayItem> | null;
   /** Errands and research answers from the Ask thread; `null` while loading. */
   readonly ask?: AskFile | null;
+  /** Projects and sprint Watches, lateness counted on the server's day; `null` while loading. */
+  readonly projects?: ProjectsView | null;
 }
 
 /** Why a LazOS thread ran: its launch entry, or for an older send, the approval on the reply. */
@@ -415,6 +455,43 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
       proposals: todayProposals,
     });
 
+  // What agents proposed on Projects changes nothing until the person decides.
+  const projects = sources.projects ?? null;
+  const projectProposals = (projects?.projects ?? [])
+    .flatMap((project) =>
+      project.record.state !== "open"
+        ? []
+        : project.record.proposals
+            .filter((proposal) => proposal.state === "proposed")
+            .map((proposal) => ({ title: project.title, proposal })),
+    )
+    .sort((a, b) => instant(a.proposal.at) - instant(b.proposal.at));
+  if (projectProposals.length > 0)
+    items.push({
+      kind: "project-proposals",
+      key: "project-proposals",
+      at: projectProposals[projectProposals.length - 1]!.proposal.at,
+      proposals: projectProposals,
+    });
+  // Late work is back with the person; a direct report's only past the grace days.
+  for (const project of projects?.projects ?? [])
+    if (project.needsYou)
+      items.push({
+        kind: "project-late",
+        key: `project-late:${project.record.id}:${project.record.due ?? ""}`,
+        at: project.record.updatedAt,
+        project,
+      });
+  // A watched sprint's flags that need the person; a new flag brings a done item back.
+  for (const watch of projects?.watches ?? [])
+    if (watch.yours.length > 0)
+      items.push({
+        kind: "watch-flags",
+        key: `watch-flags:${watch.watch.id}:${watch.yours.map(flagKey).sort().join(",")}`,
+        at: watch.watch.report?.readAt ?? watch.watch.createdAt,
+        watch,
+      });
+
   // An errand's answer arrived: it stays until the person marks the errand done on Ask.
   const ask = sources.ask ?? null;
   for (const errand of ask === null ? [] : repliedErrands(ask))
@@ -453,7 +530,9 @@ export function needsYouCount(items: ReadonlyArray<NeedsYouItem>): number {
       sum +
       (item.kind === "drafts"
         ? item.replies.length
-        : item.kind === "brain-proposals" || item.kind === "today-proposals"
+        : item.kind === "brain-proposals" ||
+            item.kind === "today-proposals" ||
+            item.kind === "project-proposals"
           ? item.proposals.length
           : item.kind === "answers"
             ? item.answers.length

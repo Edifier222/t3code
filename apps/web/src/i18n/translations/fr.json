@@ -6851,6 +6851,7 @@
   "d041d045edf63d38": "Open replies",
   "2787364da696333e": "Ask LazOS",
   "764d16263a9eb868": "Ouvrir Aujourd’hui",
+  "73de374d17b60289": "Ouvrir les projets",
   "f95bb3ac1d20f208": "Ouvrir le Brain",
   "b4392fee984e1c1e": "Reprendre tous les agents",
   "c2efca6e73c88f04": "Mettre tous les agents en pause",
@@ -13385,6 +13386,7 @@
   "a23882d3b5a4402a": "Vous attend maintenant",
   "63a6e6f43bf1dfcb": "Rien ne vous attend.",
   "38b0bf38be05fd3a": "Aucun agent ne travaille.",
+  "fe9daeb263c8a4a5": "Pas encore de ligne d’état.",
   "bac20f36645cc1a0": "Rattrapage",
   "8cae07ac9ba2d205": "Rien ne s’est terminé depuis votre dernière visite.",
   "6bbbab9bba662e7d": "Tâches planifiées cette semaine",
@@ -13458,6 +13460,48 @@
       }
     ]
   ],
+  "6cd2e96b3615ffcd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 mise à jour de projet vous attend",
+        "other": [["count"], " mises à jour de projets vous attendent"]
+      }
+    ]
+  ],
+  "85f2afb9966fef6f": "Problème",
+  "4d3b8f863b7858bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 jour ouvré de retard, sans responsable",
+        "other": [["count"], " jours ouvrés de retard, sans responsable"]
+      }
+    ]
+  ],
+  "fc164ccd600f38f3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 jour ouvré de retard ; responsable : ", ["owner"]],
+        "other": [["count"], " jours ouvrés de retard ; responsable : ", ["owner"]]
+      }
+    ]
+  ],
+  "3c7e9a8b84933f4e": "Veille",
+  "f16feec0bda5d4dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 ticket dans ", ["label"], " mérite un coup d’œil"],
+        "other": [["count"], " tickets dans ", ["label"], " méritent un coup d’œil"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13497,6 +13541,8 @@
   "b3b59622917b9e3a": "Relances fournisseurs",
   "cb90954e8d827dd0": "Synthèse T&S hebdomadaire",
   "c51612a8ee71ab24": "Semaine PM",
+  "170bd742e061f26d": "Veille de sprint",
+  "ca63ac252c9e47f6": "Revue des projets",
   "ca749b12449e9284": "Accueil",
   "9444b2efa9a71ae8": "Mettre tous les agents en pause",
   "98ade6583d2a4337": "Reprendre les agents",
@@ -14315,6 +14361,90 @@
   "02256f26e92f2669": "Le nom d’hôte du certificat ne correspond pas",
   "2e5bc6ed57b6d15a": "Le certificat a expiré ou n’est pas encore valide",
   "b876ee71d05a685c": "Trop de redirections",
+  "34e302d4eef63057": ["Impossible de lire les projets : ", ["error"]],
+  "7b0aa21dde485b57": "Ouverts",
+  "027da7edbef4f3b6": "Clos et abandonnés",
+  "15a77cf7f2e0dd2b": "Abandonné",
+  "41fd9976c52f9eb8": "Ajouter un problème…",
+  "ff9619c02e3c8368": "Ajouter un projet…",
+  "b8280dcc9dac7ca8": "Titre",
+  "77bb829f2ca8ea28": "L’équipe s’en occupe",
+  "993a8e057a8725d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 jour ouvré de retard",
+        "other": [["count"], " jours ouvrés de retard"]
+      }
+    ]
+  ],
+  "8efe71a21ebcfdae": [["status"], " · ", ["age"]],
+  "5fa92184c78593de": [["why"], " (", ["source"], " ", ["ref"], ")"],
+  "25f9936c898c846f": "Écrire la ligne d’état…",
+  "dcbb712b8dfd86d9": "Ligne d’état",
+  "e7543d1ad30d4c6c": "Rôle",
+  "b539520867009a75": "Aucun chapeau",
+  "f8bd2f467ab2fc03": "Un problème ne se clôt qu’une fois que sa source confirme la correction.",
+  "8f56db9ac6e95b87": "Ajouter une preuve…",
+  "fd52cdfb45a92804": "Ajouter une option…",
+  "82e51b23022c7c0d": "Responsable",
+  "e62352561a343447": "E-mail du responsable",
+  "a252c5b7a2684d5b": "Échéance",
+  "450834ceee3b748d": "Correction confirmée",
+  "2b0428d84a044c80": [["text"], " (", ["source"], " ", ["ref"], ")"],
+  "180a160f89d51b43": "Source",
+  "3810ce98527cf790": "Ticket, fil ou lien",
+  "2f464bb3b583d81e": "Où la source le confirme",
+  "9fba61bfc45203bc": "Ce que dit la source…",
+  "4e006484e1c1fd94": "Ce que dit la source",
+  "0222e0bb8ee0fc89": "Impossible de lire la piste.",
+  "830464df4ea37967": "Veilles de sprint",
+  "26f58c551b123c77": "Clé Jira",
+  "a269bb268a18e6a1": "Clé du projet Jira",
+  "4292963d249f89a9": "Nom de l’équipe ou du sprint",
+  "cd31ebcb15054d4a": "Libellé",
+  "822f80471314e97e": ["Impossible de lire le sprint ", ["age"], " : ", ["detail"]],
+  "dd1d808df3fe4b92": "Pas encore lu.",
+  "cefdbcade890e116": [["sprint"], ", lu ", ["age"]],
+  "637a4c1b4f8957cc": ["L’équipe s’en occupe : ", ["count"]],
+  "ca1d6f260b98a517": ["Sous surveillance : ", ["count"]],
+  "b5adf9028ffbfa24": ["Écartés : ", ["count"]],
+  "686244a705965012": "Il faut des preuves",
+  "5eaee6df29d37426": "Pesez 2 à 3 options et choisissez-en une",
+  "8afffe29038b0cb0": "Il faut un responsable et une date",
+  "eb50e971c9ca8096": "En cours de correction ; se clôt quand la source confirme",
+  "ccab887adf4009ae": "La source a confirmé la correction",
+  "2ae162803828606a": "Statut",
+  "e4a8231595b1df3b": "Preuve",
+  "44e006e05711cd76": "Option",
+  "24cd512539eec8fc": "En retard",
+  "d60a55ebf53698c4": "Bloqué",
+  "810e929c198243eb": "Inactif",
+  "5e88f47c6d94d8a9": "Non assigné",
+  "3a16e63273d7d383": "Projets",
+  "1540c26f3a32092a": "Les projets vivent sur votre Mac",
+  "f78bf9d58b393593": "Connectez-vous à l’environnement principal pour voir vos projets.",
+  "2515cf5e38f490b7": "Aucun projet ouvert. Ajoutez-en un ci-dessus ou approuvez-en un proposé par le Brain.",
+  "2c5c798252f91fdc": "Ajouter",
+  "1e0d899464ed8550": "Moins",
+  "191733cdbbea0571": "Plus",
+  "b7ac6f0327517a04": "Définir l’état",
+  "e6414d06d477d3b0": "Propositions écartées",
+  "c9279c7c59fe6067": "Abandonner",
+  "111a44209dc6e701": "Supprimer",
+  "ba343e62583ffa13": "Preuves",
+  "7e1628e78b2e4870": "Options",
+  "75933a2e2c568f7b": "Choisie",
+  "b24d1c564aecea08": "Choisir",
+  "b0829bec841a131f": "Enregistrer le responsable et la date",
+  "195c821293a523d6": "Retirer",
+  "2fe7ef0d2c3c9b7f": "Confirmer la correction",
+  "491bb9104caa9283": "Piste",
+  "dcd60567fb6a316a": "Rien n’est encore lié. Les clés fixes, comme les tickets Jira sur l’entité du Brain, relient les éléments ici.",
+  "fbc4089c3d596b72": "Surveiller le sprint",
+  "8135e9c9222985bb": "Surveillez le sprint Jira d’une équipe. Activez la veille de sprint dans Tâches planifiées pour le lire chaque matin de semaine.",
+  "72c4321510a575cf": "Ne plus surveiller",
   "38227f5b6b4c543f": "Ouvrir ce prompt",
   "167cf684e9d85641": "Il s’ouvre en brouillon. Rien ne s’exécute tant que vous n’appuyez pas sur Envoyer.",
   "7c0f0bd5e505a698": "Ouvrir ce fil",
@@ -18911,9 +19041,7 @@
   "ef0e6fc93fbefb08": ["Ajouter ", ["name"], " au projet"],
   "6d08f0285e2bbf34": "Ajouter un dossier",
   "b7820a37d8ff1918": "Les dépôts situés dans ce dossier font partie du projet dès qu’ils s’y trouvent. Ajoutez un dossier pour en intégrer un situé ailleurs.",
-  "111a44209dc6e701": "Supprimer",
   "daafb41c2b3c066f": "Dans le fichier d’espace de travail",
-  "2c5c798252f91fdc": "Ajouter",
   "7e4d1ce9725c2327": "Suivez un dépôt ou un dossier situé n’importe où sur la machine de ce projet.",
   "477d4252dc7c3df4": "Chemin du dossier",
   "d00aa47a947923ee": "Chargement des dossiers…",
@@ -19111,7 +19239,6 @@
   "46d65943e4f39c17": ["Activer ", ["provider"]],
   "edf15df3ca3a5494": ["Supprimer l’instance ", ["instanceId"]],
   "6b841ed86e53896b": "Pilote",
-  "2ae162803828606a": "Statut",
   "c2beebce85252a36": "Nom affiché",
   "502e1de56ce98af5": "Libellé de l’instance",
   "9cd256a649ccf009": "Accès à l'utilisation",
@@ -23125,9 +23252,6 @@
   "37e8398ad51ef009": "Réunion",
   "f193fc926d2bf05d": "Ajouter une tâche…",
   "45bf6ad84cf004a8": "Ajouter une relance…",
-  "b8280dcc9dac7ca8": "Titre",
-  "e7543d1ad30d4c6c": "Rôle",
-  "b539520867009a75": "Aucun chapeau",
   "db046871e24073f1": "Aujourd’hui",
   "14b7d7b3e63f8a56": "Aujourd’hui vit sur votre Mac",
   "a8106b90b65ac928": "Connectez-vous à l’environnement principal pour voir votre journée.",

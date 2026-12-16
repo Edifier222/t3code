@@ -20,6 +20,7 @@ import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
 import { lazosBrain } from "~/state/lazosBrain";
 import { lazosToday } from "~/state/lazosToday";
 import { lazosAsk } from "~/state/lazosAsk";
+import { lazosProjects } from "~/state/lazosProjects";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { boardFilePath } from "../board/useBoard";
@@ -73,6 +74,9 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
   const ask = useEnvironmentQuery(
     connected && environmentId !== null ? lazosAsk.get({ environmentId, input: {} }) : null,
   );
+  const projects = useEnvironmentQuery(
+    connected && environmentId !== null ? lazosProjects.get({ environmentId, input: {} }) : null,
+  );
   const now = `${useNowMinute()}:00.000Z`;
   const [doneKeys, setDoneKeys] = useLocalStorage(DONE_KEY, NO_DONE, DoneKeys);
 
@@ -89,6 +93,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     brainProposals: brainInbox.data?.proposals ?? null,
     todayProposals: today.data === null ? null : pendingProposals(today.data),
     ask: ask.data,
+    projects: projects.data,
   };
   const done = new Set(doneKeys);
   const markDone = (key: string) =>

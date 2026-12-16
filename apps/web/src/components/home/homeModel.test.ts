@@ -261,6 +261,93 @@ describe("needsYouItems", () => {
     expect(needsYouCount(items)).toBe(2);
   });
 
+  it("holds Project proposals, and brings back late work and sprint flags the server marked yours", () => {
+    const record = (id: string, patch: object) => ({
+      id,
+      kind: "problem" as const,
+      state: "open" as const,
+      evidence: [],
+      options: [],
+      proposals: [],
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...patch,
+    });
+    const flag = {
+      issue: "TNS-2",
+      summary: "Rules audit",
+      status: "To Do",
+      flag: "unassigned" as const,
+      why: "Nobody owns it",
+    };
+    const items = needsYouItems(
+      sources({
+        projects: {
+          today: "2026-12-16",
+          projects: [
+            {
+              title: "Chargebacks",
+              keys: [],
+              ownerSide: "team",
+              daysLate: 4,
+              needsYou: true,
+              record: record("project:chargebacks", {
+                due: "2026-12-10",
+                proposals: [
+                  {
+                    key: "a",
+                    kind: "status",
+                    text: "On track",
+                    why: "Jira",
+                    proposedBy: "t",
+                    at: NOW,
+                    state: "proposed",
+                  },
+                  {
+                    key: "b",
+                    kind: "status",
+                    text: "Old",
+                    why: "Jira",
+                    proposedBy: "t",
+                    at: NOW,
+                    state: "dismissed",
+                  },
+                ],
+              }),
+            },
+            {
+              title: "Quiet",
+              keys: [],
+              ownerSide: "team",
+              daysLate: 2,
+              needsYou: false,
+              record: record("project:quiet", {}),
+            },
+          ],
+          watches: [
+            {
+              watch: {
+                id: "jira-sprint:TNS",
+                kind: "jira-sprint",
+                jiraProject: "TNS",
+                label: "T&S",
+                dismissed: [],
+                createdAt: NOW,
+              },
+              yours: [flag],
+              team: [],
+              watching: [],
+              dismissed: [],
+            },
+          ],
+        },
+      }),
+      new Set(["project-late:project:chargebacks:2026-12-10"]),
+    );
+    expect(items.map((item) => item.kind).sort()).toEqual(["project-proposals", "watch-flags"]);
+    expect(needsYouCount(items)).toBe(2);
+  });
+
   it("holds an answered errand until it is closed, and draft answers until reviewed", () => {
     const errand = (id: string, patch: object) => ({
       id,
