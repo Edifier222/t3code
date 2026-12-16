@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 import { ReplyAgentResolution } from "../mcp/toolkits/lazos/tools.ts";
 import { lazosAgentSettings, trustClaudeProjects } from "./agentWorkspaces.ts";
 
-it("lets each mail agent use only its own tools", () => {
+it("lets each mail and Slack agent use only its own tools", () => {
   const inbox = lazosAgentSettings("inbox");
   expect(inbox.permissions.allow).toEqual([
     "mcp__claude_ai_Gmail__search_threads",
@@ -48,7 +48,51 @@ it("lets each mail agent use only its own tools", () => {
       "mcp__t3-code__lazos_reply_upsert",
     ]),
   );
-  for (const settings of [inbox, send])
+  const slackInbox = lazosAgentSettings("slack-inbox");
+  expect(slackInbox.permissions.allow).toEqual([
+    "mcp__claude_ai_Slack__slack_search_public_and_private",
+    "mcp__claude_ai_Slack__slack_read_channel",
+    "mcp__claude_ai_Slack__slack_read_thread",
+    "mcp__claude_ai_Slack__slack_read_user_profile",
+    "mcp__claude_ai_Slack__slack_search_users",
+    "mcp__claude_ai_Slack__slack_search_channels",
+    "mcp__claude_ai_Slack__slack_list_user_channels",
+    "mcp__t3-code__lazos_replies_list",
+    "mcp__t3-code__lazos_reply_upsert",
+    "mcp__t3-code__lazos_reply_resolve",
+  ]);
+  expect(slackInbox.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "Bash",
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack__slack_send_message",
+      "mcp__claude_ai_Slack__slack_send_message_draft",
+      "mcp__claude_ai_Slack__slack_schedule_message",
+      "mcp__claude_ai_Slack__slack_add_reaction",
+      "mcp__claude_ai_Slack__slack_create_conversation",
+      "mcp__t3-code__lazos_reply_send_report",
+      "mcp__t3-code__lazos_slack_setup",
+    ]),
+  );
+
+  const slackSend = lazosAgentSettings("slack-send");
+  expect(slackSend.permissions.allow).toEqual([
+    "mcp__claude_ai_Slack__slack_send_message",
+    "mcp__claude_ai_Slack__slack_read_thread",
+    "mcp__claude_ai_Slack__slack_read_channel",
+    "mcp__t3-code__lazos_reply_send_report",
+  ]);
+  expect(slackSend.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack__slack_search_public_and_private",
+      "mcp__claude_ai_Slack__slack_read_user_profile",
+      "mcp__claude_ai_Slack__slack_add_reaction",
+      "mcp__claude_ai_Slack__slack_schedule_message",
+      "mcp__t3-code__lazos_reply_upsert",
+    ]),
+  );
+  for (const settings of [inbox, send, slackInbox, slackSend])
     expect(
       settings.permissions.allow.filter((rule) => settings.permissions.deny.includes(rule)),
     ).toEqual([]);

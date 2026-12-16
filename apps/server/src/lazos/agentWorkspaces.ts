@@ -1,16 +1,24 @@
 /**
- * The folders LazOS's mail agents run in. Both read untrusted email, so each folder's Claude
- * project settings allow only the tools its role needs and deny the dangerous rest; anything else
- * asks the person, since both run in approval-required mode. Deny beats allow in Claude Code,
+ * The folders LazOS's mail and Slack agents run in. All read untrusted messages, so each folder's
+ * Claude project settings allow only the tools its role needs and deny the dangerous rest; anything
+ * else asks the person, since all run in approval-required mode. Deny beats allow in Claude Code,
  * including T3's own pre-approval of its MCP tools.
  */
-export type LazosAgentRole = "inbox" | "send";
+export type LazosAgentRole = "inbox" | "send" | "slack-inbox" | "slack-send";
 
-export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = ["inbox", "send"];
+export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
+  "inbox",
+  "send",
+  "slack-inbox",
+  "slack-send",
+];
 export const LAZOS_AGENTS_DIR = "agents";
 
-/** Claude Code's names for the claude.ai Gmail connector and T3's own MCP server. */
-const gmail = (tool: string) => `mcp__claude_ai_Gmail__${tool}`;
+/** Claude Code's names for the claude.ai Gmail and Slack connectors and T3's own MCP server. */
+const GMAIL_SERVER = "mcp__claude_ai_Gmail";
+const SLACK_SERVER = "mcp__claude_ai_Slack";
+const gmail = (tool: string) => `${GMAIL_SERVER}__${tool}`;
+const slack = (tool: string) => `${SLACK_SERVER}__${tool}`;
 const t3 = (tool: string) => `mcp__t3-code__${tool}`;
 
 const GMAIL_TOOLS = [
@@ -45,6 +53,39 @@ const GMAIL_TOOLS = [
   "update_draft",
   "update_label",
   "update_message_labels",
+] as const;
+
+const SLACK_TOOLS = [
+  "slack_add_list_comment",
+  "slack_add_list_record",
+  "slack_add_reaction",
+  "slack_complete_file_upload",
+  "slack_create_canvas",
+  "slack_create_conversation",
+  "slack_create_list",
+  "slack_get_file_upload_url",
+  "slack_get_reactions",
+  "slack_list_channel_members",
+  "slack_list_user_channels",
+  "slack_read_canvas",
+  "slack_read_channel",
+  "slack_read_file",
+  "slack_read_list",
+  "slack_read_list_comments",
+  "slack_read_thread",
+  "slack_read_user_profile",
+  "slack_schedule_message",
+  "slack_search_channels",
+  "slack_search_emojis",
+  "slack_search_public",
+  "slack_search_public_and_private",
+  "slack_search_users",
+  "slack_send_message",
+  "slack_send_message_draft",
+  "slack_update_canvas",
+  "slack_update_list",
+  "slack_update_list_comment",
+  "slack_update_list_record",
 ] as const;
 
 /** Every tool T3's MCP server offers. A test fails when one is added without a decision here. */
@@ -124,6 +165,7 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_reply_resolve",
   "lazos_reply_send_report",
   "lazos_gmail_setup",
+  "lazos_slack_setup",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -159,14 +201,44 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "html_preview",
 ];
 
-const ROLE_GMAIL: Record<LazosAgentRole, ReadonlyArray<string>> = {
-  inbox: ["search_threads", "get_thread", "get_message"],
-  send: ["get_thread", "get_message", "reply", "update_message_labels"],
-};
-
-const ROLE_T3: Record<LazosAgentRole, ReadonlyArray<string>> = {
-  inbox: ["lazos_replies_list", "lazos_reply_upsert", "lazos_reply_resolve"],
-  send: ["lazos_reply_send_report"],
+/** A role allows tools from one connector only; the other connector is denied as a whole. */
+const ROLE_TOOLS: Record<
+  LazosAgentRole,
+  {
+    readonly connector: "gmail" | "slack";
+    readonly allowed: ReadonlyArray<string>;
+    readonly t3: ReadonlyArray<string>;
+  }
+> = {
+  inbox: {
+    connector: "gmail",
+    allowed: ["search_threads", "get_thread", "get_message"],
+    t3: ["lazos_replies_list", "lazos_reply_upsert", "lazos_reply_resolve"],
+  },
+  send: {
+    connector: "gmail",
+    allowed: ["get_thread", "get_message", "reply", "update_message_labels"],
+    t3: ["lazos_reply_send_report"],
+  },
+  "slack-inbox": {
+    connector: "slack",
+    allowed: [
+      "slack_search_public_and_private",
+      "slack_read_channel",
+      "slack_read_thread",
+      "slack_read_user_profile",
+      "slack_search_users",
+      "slack_search_channels",
+      "slack_list_user_channels",
+    ],
+    t3: ["lazos_replies_list", "lazos_reply_upsert", "lazos_reply_resolve"],
+  },
+  // Reads only to check for an earlier send and to read back the message it just sent.
+  "slack-send": {
+    connector: "slack",
+    allowed: ["slack_send_message", "slack_read_thread", "slack_read_channel"],
+    t3: ["lazos_reply_send_report"],
+  },
 };
 
 const BUILTIN_DENIED = [
@@ -190,15 +262,18 @@ export interface LazosAgentSettings {
 
 /** `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. */
 export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
-  const gmailAllowed = ROLE_GMAIL[role];
-  const t3Allowed = ROLE_T3[role];
+  const { connector, allowed, t3: t3Allowed } = ROLE_TOOLS[role];
+  const [tools, name, otherServer] =
+    connector === "gmail"
+      ? ([GMAIL_TOOLS, gmail, SLACK_SERVER] as const)
+      : ([SLACK_TOOLS, slack, GMAIL_SERVER] as const);
   return {
     permissions: {
-      allow: [...gmailAllowed.map(gmail), ...t3Allowed.map(t3)],
+      allow: [...allowed.map(name), ...t3Allowed.map(t3)],
       deny: [
         ...BUILTIN_DENIED,
-        ...GMAIL_TOOLS.filter((tool) => !gmailAllowed.includes(tool)).map(gmail),
-        "mcp__claude_ai_Slack",
+        ...tools.filter((tool) => !allowed.includes(tool)).map(name),
+        otherServer,
         ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
       ],
       // Even if the person switches a thread here to Full access, nothing skips these rules.
