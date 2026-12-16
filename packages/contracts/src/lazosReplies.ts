@@ -111,6 +111,8 @@ export const Reply = Schema.Struct({
    * posted: the page asks the person to check before retrying.
    */
   maybeSent: Schema.optionalKey(Schema.Boolean),
+  /** Brain entities the server linked it to by hard keys when it was upserted. */
+  brainLinks: Schema.optionalKey(Schema.Array(Schema.String)),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });

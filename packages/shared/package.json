@@ -672,6 +672,10 @@
       "types": "./src/lazosRuns.ts",
       "import": "./src/lazosRuns.ts"
     },
+    "./lazosBrain": {
+      "types": "./src/lazosBrain.ts",
+      "import": "./src/lazosBrain.ts"
+    },
     "./lazosControl": {
       "types": "./src/lazosControl.ts",
       "import": "./src/lazosControl.ts"
