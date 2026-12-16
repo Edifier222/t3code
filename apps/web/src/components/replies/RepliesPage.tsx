@@ -36,6 +36,7 @@ import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { HATS, snoozeTimes, VIEW_LABELS } from "./repliesModel";
+import { SendApproval } from "./SendApproval";
 import { useReplies } from "./useReplies";
 
 const isEditable = (target: EventTarget | null) =>
@@ -66,6 +67,12 @@ export function RepliesPage() {
           repliesWithStatus(load.file, status, now),
         )
       : [];
+  // The server runs at most two sends at once; this also caps the thread subscriptions.
+  const approvalThreadIds = outbox
+    .flatMap((reply) =>
+      reply.status === "sending" && reply.sendThreadId !== undefined ? [reply.sendThreadId] : [],
+    )
+    .slice(0, 2);
   const current =
     view === "fyi" ? null : (items.find((reply) => reply.id === selectedId) ?? items[0] ?? null);
   const draftOf = (reply: Reply) => (editing?.id === reply.id ? editing.text : reply.draft);
@@ -283,6 +290,12 @@ export function RepliesPage() {
                         key={reply.id}
                         reply={reply}
                         sendingReady={sendingReady}
+                        environmentId={environmentId}
+                        showApproval={
+                          reply.status === "sending" &&
+                          reply.sendThreadId !== undefined &&
+                          approvalThreadIds.includes(reply.sendThreadId)
+                        }
                         disabled={!canResolve}
                         onOpenThread={openThread}
                         onRetry={() => void save([reply.id], { action: "retry" })}
@@ -475,6 +488,8 @@ function ReplyRow({
 function SendingRow({
   reply,
   sendingReady,
+  environmentId,
+  showApproval,
   disabled,
   onOpenThread,
   onRetry,
@@ -482,6 +497,8 @@ function SendingRow({
 }: {
   reply: Reply;
   sendingReady: boolean;
+  environmentId: EnvironmentId | null;
+  showApproval: boolean;
   disabled: boolean;
   onOpenThread: (threadId: string) => void;
   onRetry: () => void;
@@ -507,6 +524,9 @@ function SendingRow({
       >
         {status}
       </span>
+      {showApproval && threadId !== undefined && environmentId !== null ? (
+        <SendApproval environmentId={environmentId} threadId={threadId} />
+      ) : null}
       {threadId !== undefined || reply.status !== "sending" ? (
         <span className="flex flex-wrap gap-1">
           {threadId !== undefined ? (
