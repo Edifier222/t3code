@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-date -- a one-shot dev script.
 /**
  * Loads fictional sample Replies into a dev base dir, for a visual check of the Replies page:
- *   node apps/server/scripts/lazos-seed-replies.ts <worktree>/.t3
+ *   node apps/server/scripts/lazos-seed-replies.ts "$PWD/.t3"   (from the worktree root)
  * It refuses the real install (~/.t3) and keeps any reply already in the file.
  */
 import * as NodeFS from "node:fs";
