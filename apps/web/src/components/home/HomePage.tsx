@@ -593,6 +593,32 @@ function NeedsYouRow({
         </Row>
       );
     }
+    case "today-proposals": {
+      const count = item.proposals.length;
+      return (
+        <Row
+          source={gt`Today`}
+          title={gt`${plural({ count }, { one: "1 proposed To-do or Follow-up waits for you", other: part`${{ count }} proposed To-dos and Follow-ups wait for you` })}`}
+          age={age}
+          actions={
+            <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/today" })}>
+              <T>Review</T>
+            </Button>
+          }
+        >
+          <ul className="flex flex-col">
+            {item.proposals.slice(0, TOP_DRAFTS).map((proposal) => (
+              <li key={proposal.id} className="flex min-w-0 items-center gap-2 px-1 py-0.5 text-xs">
+                <span className="min-w-0 flex-1 truncate">{proposal.title}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {formatRelativeTimeLabel(proposal.createdAt, nowMs, m)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Row>
+      );
+    }
     case "promotion":
       return <PromotionRow kind={item.suggestion.kind} streak={item.suggestion.streak} age={age} />;
     case "usage-limit": {
@@ -644,6 +670,16 @@ function jobLabel(job: string, gt: ReturnType<typeof useGT>) {
       return gt`GitHub PRs`;
     case "meeting-prep":
       return gt`Meeting prep`;
+    case "look-around":
+      return gt`Look-around`;
+    case "one-on-one-prep":
+      return gt`1:1 prep`;
+    case "vendor-follow-ups":
+      return gt`Vendor follow-ups`;
+    case "tns-digest":
+      return gt`Weekly T&S digest`;
+    case "pm-weekly":
+      return gt`PM weekly`;
     default:
       return job;
   }

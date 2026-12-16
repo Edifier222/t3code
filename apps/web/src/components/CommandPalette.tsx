@@ -91,6 +91,7 @@ import {
   KanbanSquareIcon,
   MailIcon,
   BrainIcon,
+  CalendarCheckIcon,
   HouseIcon,
   PauseIcon,
   PlayIcon,
@@ -2070,6 +2071,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <MailIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/replies" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:today",
+    searchTerms: ["today", "to-do", "todo", "follow-up", "meetings", "hats", "agenda", "lazos"],
+    title: gt`Open Today`,
+    icon: <CalendarCheckIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/today" });
     },
   });
 

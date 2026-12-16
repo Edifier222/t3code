@@ -240,6 +240,26 @@ describe("needsYouItems", () => {
     expect(needsYouCount(items)).toBe(2);
     expect(needsYouItems(sources({ brainProposals: [] }), new Set())).toEqual([]);
   });
+
+  it("holds proposed To-dos and Follow-ups until the person accepts or dismisses them", () => {
+    const proposed = (id: string, createdAt: string) => ({
+      id,
+      kind: "todo" as const,
+      title: `Item ${id}`,
+      status: "proposed" as const,
+      inferred: true,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    const items = needsYouItems(
+      sources({
+        todayProposals: [proposed("t1", "2026-12-16T08:00:00.000Z"), proposed("t2", NOW)],
+      }),
+      new Set(["today-proposals"]),
+    );
+    expect(items.map((item) => [item.kind, item.at])).toEqual([["today-proposals", NOW]]);
+    expect(needsYouCount(items)).toBe(2);
+  });
 });
 
 describe("promotion suggestions", () => {

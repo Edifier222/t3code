@@ -6849,6 +6849,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Ouvrir l’accueil",
   "d041d045edf63d38": "Open replies",
+  "764d16263a9eb868": "Ouvrir Aujourd’hui",
   "f95bb3ac1d20f208": "Ouvrir le Brain",
   "b4392fee984e1c1e": "Reprendre tous les agents",
   "c2efca6e73c88f04": "Mettre tous les agents en pause",
@@ -13366,6 +13367,17 @@
       }
     ]
   ],
+  "449d7c48b8113f6a": "Aujourd’hui",
+  "c8ff368b923fe867": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 tâche ou relance proposée vous attend",
+        "other": [["count"], " tâches et relances proposées vous attendent"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13402,6 +13414,11 @@
   "e387f8a8317c22e2": "Boîte Slack",
   "87601561f483dcd1": "PR GitHub",
   "1f2846f343fbd277": "Préparation de réunion",
+  "287045191ad788ce": "Tour d’horizon",
+  "f80c8d9b2186ebf3": "Préparation des 1:1",
+  "b3b59622917b9e3a": "Relances fournisseurs",
+  "cb90954e8d827dd0": "Synthèse T&S hebdomadaire",
+  "c51612a8ee71ab24": "Semaine PM",
   "ca749b12449e9284": "Accueil",
   "9444b2efa9a71ae8": "Mettre tous les agents en pause",
   "98ade6583d2a4337": "Reprendre les agents",
@@ -20768,7 +20785,6 @@
     ]
   ],
   "14c0cbf099871015": "Dans",
-  "449d7c48b8113f6a": "Aujourd’hui",
   "e5ff1b8fe8ba62ee": "Choix proposés dans chaque menu de report, du plus proche au plus lointain. Un jour de semaine désigne le prochain après aujourd’hui.",
   "afdaed9cb0f89a4b": "Réinitialiser les options de report à la valeur par défaut",
   "66a753ad66627601": "Déjà passé aujourd’hui",
@@ -23014,6 +23030,35 @@
     " depuis le bouton de mise à jour."
   ],
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
+  "46a3cb1659e2cf5f": "Impossible d’enregistrer.",
+  "4324ac375c9dd8aa": ["Impossible de lire Aujourd’hui : ", ["error"]],
+  "435bbd372fd835a6": "Proposées",
+  "a1a8ed527de49ef0": ["Réunions lues dans l’agenda ", ["age"]],
+  "d336b784957157f0": "Sans rôle",
+  "0308bab3285da649": "Reportées",
+  "a8eb3ab724ff0427": "Faites et écartées cette semaine",
+  "b767693af89c6105": "Tâche",
+  "3fc6b9c6e30c7af2": "Relance",
+  "015ca4209f21fb73": [["name"], " vous doit quelque chose"],
+  "7f850ec00afd1075": ["Vous devez quelque chose à ", ["name"]],
+  "c62e3b9f8b794964": ["Échéance ", ["due"]],
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "9be4e06860a073e2": "Déduite",
+  "d47b70ba853019cd": ["Déduite de ", ["source"]],
+  "37e8398ad51ef009": "Réunion",
+  "f193fc926d2bf05d": "Ajouter une tâche…",
+  "45bf6ad84cf004a8": "Ajouter une relance…",
+  "b8280dcc9dac7ca8": "Titre",
+  "e7543d1ad30d4c6c": "Rôle",
+  "db046871e24073f1": "Aujourd’hui",
+  "14b7d7b3e63f8a56": "Aujourd’hui vit sur votre Mac",
+  "a8106b90b65ac928": "Connectez-vous à l’environnement principal pour voir votre journée.",
+  "a80b535b8a1c5b86": "Aucune réunion lue pour l’instant. Activez le tour d’horizon dans Tâches planifiées pour intégrer l’agenda et Granola.",
+  "dc8bad24e6a57322": "Rien sur votre liste aujourd’hui.",
+  "a7f3cc8d11ca9f12": "Reporter à demain",
+  "4cb426422d244062": "Ne plus reporter",
+  "f510356291976f4f": "Annuler",
+  "4fc630d6b2bf647f": "Restaurer",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
   "7370efcc114209eb": ["Saturation de ", ["label"]],

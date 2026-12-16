@@ -6741,6 +6741,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Öppna Hem",
   "d041d045edf63d38": "Open replies",
+  "764d16263a9eb868": "Öppna Idag",
   "f95bb3ac1d20f208": "Öppna Brain",
   "b4392fee984e1c1e": "Återuppta alla agenter",
   "c2efca6e73c88f04": "Pausa alla agenter",
@@ -13233,6 +13234,17 @@
       }
     ]
   ],
+  "449d7c48b8113f6a": "I dag",
+  "c8ff368b923fe867": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 föreslagen uppgift eller uppföljning väntar på dig",
+        "other": [["count"], " föreslagna uppgifter och uppföljningar väntar på dig"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13269,6 +13281,11 @@
   "e387f8a8317c22e2": "Slack-inkorg",
   "87601561f483dcd1": "GitHub-PR:er",
   "1f2846f343fbd277": "Mötesförberedelse",
+  "287045191ad788ce": "Överblick",
+  "f80c8d9b2186ebf3": "Förberedelse för 1:1",
+  "b3b59622917b9e3a": "Uppföljningar med leverantörer",
+  "cb90954e8d827dd0": "Veckosammanfattning för T&S",
+  "c51612a8ee71ab24": "PM-vecka",
   "ca749b12449e9284": "Hem",
   "9444b2efa9a71ae8": "Pausa alla agenter",
   "98ade6583d2a4337": "Återuppta agenter",
@@ -20552,7 +20569,6 @@
     ]
   ],
   "14c0cbf099871015": "Om",
-  "449d7c48b8113f6a": "I dag",
   "e5ff1b8fe8ba62ee": "Val i varje snooze-meny, närmast först. Veckodagar betyder nästa efter i dag.",
   "afdaed9cb0f89a4b": "Återställ alternativ för snooze till standard",
   "66a753ad66627601": "Har passerat för i dag",
@@ -22777,6 +22793,35 @@
     " igen med uppdateringsknappen."
   ],
   "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
+  "46a3cb1659e2cf5f": "Kunde inte spara.",
+  "4324ac375c9dd8aa": ["Kunde inte läsa Idag: ", ["error"]],
+  "435bbd372fd835a6": "Föreslagna",
+  "a1a8ed527de49ef0": ["Möten lästa från Kalendern ", ["age"]],
+  "d336b784957157f0": "Ingen roll",
+  "0308bab3285da649": "Snoozade",
+  "a8eb3ab724ff0427": "Klara och avfärdade den här veckan",
+  "b767693af89c6105": "Uppgift",
+  "3fc6b9c6e30c7af2": "Uppföljning",
+  "015ca4209f21fb73": [["name"], " är skyldig dig"],
+  "7f850ec00afd1075": ["Du är skyldig ", ["name"]],
+  "c62e3b9f8b794964": ["Förfaller ", ["due"]],
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "9be4e06860a073e2": "Härledd",
+  "d47b70ba853019cd": ["Härledd från ", ["source"]],
+  "37e8398ad51ef009": "Möte",
+  "f193fc926d2bf05d": "Lägg till en uppgift…",
+  "45bf6ad84cf004a8": "Lägg till en uppföljning…",
+  "b8280dcc9dac7ca8": "Titel",
+  "e7543d1ad30d4c6c": "Roll",
+  "db046871e24073f1": "Idag",
+  "14b7d7b3e63f8a56": "Idag finns på din Mac",
+  "a8106b90b65ac928": "Anslut till den primära miljön för att se din dag.",
+  "a80b535b8a1c5b86": "Inga möten lästa än. Slå på överblicken i Schemalagda uppgifter för att hämta Kalendern och Granola.",
+  "dc8bad24e6a57322": "Inget på din lista idag.",
+  "a7f3cc8d11ca9f12": "Snooza till i morgon",
+  "4cb426422d244062": "Sluta snooza",
+  "f510356291976f4f": "Ångra",
+  "4fc630d6b2bf647f": "Återställ",
   "aed147971ae54e39": "Kunde inte kopiera",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
   "7370efcc114209eb": ["Mättnad för ", ["label"]],

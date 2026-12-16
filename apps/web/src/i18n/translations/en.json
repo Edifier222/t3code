@@ -6668,6 +6668,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Open home",
   "d041d045edf63d38": "Open replies",
+  "764d16263a9eb868": "Open Today",
   "f95bb3ac1d20f208": "Open Brain",
   "b4392fee984e1c1e": "Unpause all agents",
   "c2efca6e73c88f04": "Pause all agents",
@@ -13088,6 +13089,17 @@
       }
     ]
   ],
+  "449d7c48b8113f6a": "Today",
+  "c8ff368b923fe867": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 proposed To-do or Follow-up waits for you",
+        "other": [["count"], " proposed To-dos and Follow-ups wait for you"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13124,6 +13136,11 @@
   "e387f8a8317c22e2": "Slack inbox",
   "87601561f483dcd1": "GitHub PRs",
   "1f2846f343fbd277": "Meeting prep",
+  "287045191ad788ce": "Look-around",
+  "f80c8d9b2186ebf3": "1:1 prep",
+  "b3b59622917b9e3a": "Vendor follow-ups",
+  "cb90954e8d827dd0": "Weekly T&S digest",
+  "c51612a8ee71ab24": "PM weekly",
   "ca749b12449e9284": "Home",
   "9444b2efa9a71ae8": "Pause all agents",
   "98ade6583d2a4337": "Unpause agents",
@@ -20444,7 +20461,6 @@
     ]
   ],
   "14c0cbf099871015": "In",
-  "449d7c48b8113f6a": "Today",
   "e5ff1b8fe8ba62ee": "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.",
   "afdaed9cb0f89a4b": "Reset snooze options to default",
   "66a753ad66627601": "Passed for today",
@@ -22626,6 +22642,35 @@
     " again from the update button."
   ],
   "9e415f0ae5ad30e1": "Provider update interrupted",
+  "46a3cb1659e2cf5f": "Couldn't save that.",
+  "4324ac375c9dd8aa": ["Couldn't read Today: ", ["error"]],
+  "435bbd372fd835a6": "Proposed",
+  "a1a8ed527de49ef0": ["Meetings read from Calendar ", ["age"]],
+  "d336b784957157f0": "No Hat",
+  "0308bab3285da649": "Snoozed",
+  "a8eb3ab724ff0427": "Done and dismissed this week",
+  "b767693af89c6105": "To-do",
+  "3fc6b9c6e30c7af2": "Follow-up",
+  "015ca4209f21fb73": [["name"], " owes you"],
+  "7f850ec00afd1075": ["You owe ", ["name"]],
+  "c62e3b9f8b794964": ["Due ", ["due"]],
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "9be4e06860a073e2": "Inferred",
+  "d47b70ba853019cd": ["Inferred from ", ["source"]],
+  "37e8398ad51ef009": "Meeting",
+  "f193fc926d2bf05d": "Add a To-do…",
+  "45bf6ad84cf004a8": "Add a Follow-up…",
+  "b8280dcc9dac7ca8": "Title",
+  "e7543d1ad30d4c6c": "Hat",
+  "db046871e24073f1": "Today",
+  "14b7d7b3e63f8a56": "Today lives on your Mac",
+  "a8106b90b65ac928": "Connect to the primary environment to see your day.",
+  "a80b535b8a1c5b86": "No meetings read yet. Turn on the look-around in Scheduled tasks to bring in Calendar and Granola.",
+  "dc8bad24e6a57322": "Nothing on your list today.",
+  "a7f3cc8d11ca9f12": "Snooze to tomorrow",
+  "4cb426422d244062": "Unsnooze",
+  "f510356291976f4f": "Undo",
+  "4fc630d6b2bf647f": "Restore",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "7370efcc114209eb": [["label"], " saturation"],

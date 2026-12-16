@@ -25,6 +25,7 @@ import {
   promotionSuggestions,
 } from "@t3tools/shared/lazosControl";
 import type { BrainProposal } from "@t3tools/shared/lazosBrain";
+import type { TodayItem } from "@t3tools/shared/lazosToday";
 import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
 
 import { threadState } from "../board/boardModel";
@@ -126,6 +127,13 @@ export type NeedsYouItem =
       readonly proposals: ReadonlyArray<BrainProposal>;
     }
   | {
+      readonly kind: "today-proposals";
+      readonly key: string;
+      readonly at: string;
+      /** Oldest first, the order they wait in. */
+      readonly proposals: ReadonlyArray<TodayItem>;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -156,6 +164,7 @@ function urgency(item: NeedsYouItem): number {
       return 1;
     case "drafts":
     case "brain-proposals":
+    case "today-proposals":
       return 2;
   }
 }
@@ -197,6 +206,8 @@ export interface HomeSources {
   readonly launches: ReadonlyArray<LaunchEntry> | null;
   /** Brain changes agents proposed, waiting in `_inbox/`; `null` while loading. */
   readonly brainProposals?: ReadonlyArray<BrainProposal> | null;
+  /** To-dos and Follow-ups agents proposed, waiting for the person; `null` while loading. */
+  readonly todayProposals?: ReadonlyArray<TodayItem> | null;
 }
 
 /** Why a LazOS thread ran: its launch entry, or for an older send, the approval on the reply. */
@@ -370,6 +381,16 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
       proposals,
     });
 
+  // An agent's To-do or Follow-up reaches the person's list only when they accept it.
+  const todayProposals = sources.todayProposals ?? [];
+  if (todayProposals.length > 0)
+    items.push({
+      kind: "today-proposals",
+      key: "today-proposals",
+      at: todayProposals.map((item) => item.createdAt).sort((a, b) => instant(b) - instant(a))[0]!,
+      proposals: todayProposals,
+    });
+
   return sortNeedsYou(items.filter((item) => needsAnswer(item) || !done.has(item.key)));
 }
 
@@ -395,7 +416,7 @@ export function needsYouCount(items: ReadonlyArray<NeedsYouItem>): number {
       sum +
       (item.kind === "drafts"
         ? item.replies.length
-        : item.kind === "brain-proposals"
+        : item.kind === "brain-proposals" || item.kind === "today-proposals"
           ? item.proposals.length
           : 1),
     0,

@@ -6805,6 +6805,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Abrir inicio",
   "d041d045edf63d38": "Open replies",
+  "764d16263a9eb868": "Abrir Hoy",
   "f95bb3ac1d20f208": "Abrir Brain",
   "b4392fee984e1c1e": "Reanudar todos los agentes",
   "c2efca6e73c88f04": "Pausar todos los agentes",
@@ -13287,6 +13288,17 @@
       }
     ]
   ],
+  "449d7c48b8113f6a": "Hoy",
+  "c8ff368b923fe867": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 tarea o seguimiento propuesto te espera",
+        "other": [["count"], " tareas y seguimientos propuestos te esperan"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13323,6 +13335,11 @@
   "e387f8a8317c22e2": "Bandeja de Slack",
   "87601561f483dcd1": "PR de GitHub",
   "1f2846f343fbd277": "Preparación de reuniones",
+  "287045191ad788ce": "Vistazo",
+  "f80c8d9b2186ebf3": "Preparación de 1:1",
+  "b3b59622917b9e3a": "Seguimientos con proveedores",
+  "cb90954e8d827dd0": "Resumen semanal de T&S",
+  "c51612a8ee71ab24": "Semana de PM",
   "ca749b12449e9284": "Inicio",
   "9444b2efa9a71ae8": "Pausar todos los agentes",
   "98ade6583d2a4337": "Reanudar agentes",
@@ -20669,7 +20686,6 @@
     ]
   ],
   "14c0cbf099871015": "En",
-  "449d7c48b8113f6a": "Hoy",
   "e5ff1b8fe8ba62ee": "Opciones de todos los menús de posponer, de la más próxima a la más lejana. Los días de la semana indican el siguiente después de hoy.",
   "afdaed9cb0f89a4b": "Restablecer las opciones de posponer al valor predeterminado",
   "66a753ad66627601": "Ya pasó por hoy",
@@ -22894,6 +22910,35 @@
     " desde el botón de actualizar."
   ],
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
+  "46a3cb1659e2cf5f": "No se pudo guardar.",
+  "4324ac375c9dd8aa": ["No se pudo leer Hoy: ", ["error"]],
+  "435bbd372fd835a6": "Propuestas",
+  "a1a8ed527de49ef0": ["Reuniones leídas del Calendario ", ["age"]],
+  "d336b784957157f0": "Sin rol",
+  "0308bab3285da649": "Pospuestas",
+  "a8eb3ab724ff0427": "Hechas y descartadas esta semana",
+  "b767693af89c6105": "Tarea",
+  "3fc6b9c6e30c7af2": "Seguimiento",
+  "015ca4209f21fb73": [["name"], " te debe algo"],
+  "7f850ec00afd1075": ["Le debes algo a ", ["name"]],
+  "c62e3b9f8b794964": ["Vence ", ["due"]],
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "9be4e06860a073e2": "Inferida",
+  "d47b70ba853019cd": ["Inferida de ", ["source"]],
+  "37e8398ad51ef009": "Reunión",
+  "f193fc926d2bf05d": "Añadir una tarea…",
+  "45bf6ad84cf004a8": "Añadir un seguimiento…",
+  "b8280dcc9dac7ca8": "Título",
+  "e7543d1ad30d4c6c": "Rol",
+  "db046871e24073f1": "Hoy",
+  "14b7d7b3e63f8a56": "Hoy vive en tu Mac",
+  "a8106b90b65ac928": "Conéctate al entorno principal para ver tu día.",
+  "a80b535b8a1c5b86": "Aún no se han leído reuniones. Activa el vistazo en Tareas programadas para traer Calendario y Granola.",
+  "dc8bad24e6a57322": "No hay nada en tu lista hoy.",
+  "a7f3cc8d11ca9f12": "Posponer hasta mañana",
+  "4cb426422d244062": "Dejar de posponer",
+  "f510356291976f4f": "Deshacer",
+  "4fc630d6b2bf647f": "Restaurar",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
   "7370efcc114209eb": ["Saturación de ", ["label"]],

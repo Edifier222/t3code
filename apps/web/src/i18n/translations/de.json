@@ -6875,6 +6875,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Startseite öffnen",
   "d041d045edf63d38": "Open replies",
+  "764d16263a9eb868": "Heute öffnen",
   "f95bb3ac1d20f208": "Brain öffnen",
   "b4392fee984e1c1e": "Alle Agenten fortsetzen",
   "c2efca6e73c88f04": "Alle Agenten pausieren",
@@ -13412,6 +13413,17 @@
       }
     ]
   ],
+  "449d7c48b8113f6a": "Heute",
+  "c8ff368b923fe867": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 vorgeschlagene Aufgabe oder Nachverfolgung wartet auf dich",
+        "other": [["count"], " vorgeschlagene Aufgaben und Nachverfolgungen warten auf dich"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13448,6 +13460,11 @@
   "e387f8a8317c22e2": "Slack-Posteingang",
   "87601561f483dcd1": "GitHub-PRs",
   "1f2846f343fbd277": "Meeting-Vorbereitung",
+  "287045191ad788ce": "Rundblick",
+  "f80c8d9b2186ebf3": "1:1-Vorbereitung",
+  "b3b59622917b9e3a": "Anbieter-Nachverfolgungen",
+  "cb90954e8d827dd0": "Wöchentlicher T&S-Überblick",
+  "c51612a8ee71ab24": "PM-Woche",
   "ca749b12449e9284": "Start",
   "9444b2efa9a71ae8": "Alle Agenten pausieren",
   "98ade6583d2a4337": "Agenten fortsetzen",
@@ -20735,7 +20752,6 @@
     ]
   ],
   "14c0cbf099871015": "In",
-  "449d7c48b8113f6a": "Heute",
   "e5ff1b8fe8ba62ee": "Auswahlmöglichkeiten in jedem Zurückstellen-Menü, die nächste zuerst. Wochentage meinen den nächsten nach heute.",
   "afdaed9cb0f89a4b": "Optionen zum Zurückstellen auf Standard zurücksetzen",
   "66a753ad66627601": "Für heute vorbei",
@@ -22984,6 +23000,35 @@
     " erneut über die Update-Schaltfläche."
   ],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
+  "46a3cb1659e2cf5f": "Konnte nicht gespeichert werden.",
+  "4324ac375c9dd8aa": ["Heute konnte nicht gelesen werden: ", ["error"]],
+  "435bbd372fd835a6": "Vorgeschlagen",
+  "a1a8ed527de49ef0": ["Termine aus dem Kalender gelesen ", ["age"]],
+  "d336b784957157f0": "Ohne Rolle",
+  "0308bab3285da649": "Zurückgestellt",
+  "a8eb3ab724ff0427": "Diese Woche erledigt und verworfen",
+  "b767693af89c6105": "Aufgabe",
+  "3fc6b9c6e30c7af2": "Nachverfolgung",
+  "015ca4209f21fb73": [["name"], " schuldet dir etwas"],
+  "7f850ec00afd1075": ["Du schuldest ", ["name"], " etwas"],
+  "c62e3b9f8b794964": ["Fällig ", ["due"]],
+  "3d799f1cb8173d21": [["minutes"], " Min."],
+  "9be4e06860a073e2": "Abgeleitet",
+  "d47b70ba853019cd": ["Abgeleitet aus ", ["source"]],
+  "37e8398ad51ef009": "Termin",
+  "f193fc926d2bf05d": "Aufgabe hinzufügen…",
+  "45bf6ad84cf004a8": "Nachverfolgung hinzufügen…",
+  "b8280dcc9dac7ca8": "Titel",
+  "e7543d1ad30d4c6c": "Rolle",
+  "db046871e24073f1": "Heute",
+  "14b7d7b3e63f8a56": "Heute liegt auf deinem Mac",
+  "a8106b90b65ac928": "Verbinde dich mit der primären Umgebung, um deinen Tag zu sehen.",
+  "a80b535b8a1c5b86": "Noch keine Termine gelesen. Schalte den Rundblick unter „Geplante Aufgaben“ ein, um Kalender und Granola einzubeziehen.",
+  "dc8bad24e6a57322": "Heute steht nichts auf deiner Liste.",
+  "a7f3cc8d11ca9f12": "Auf morgen zurückstellen",
+  "4cb426422d244062": "Nicht mehr zurückstellen",
+  "f510356291976f4f": "Rückgängig",
+  "4fc630d6b2bf647f": "Wiederherstellen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
   "7370efcc114209eb": ["Sättigung von ", ["label"]],

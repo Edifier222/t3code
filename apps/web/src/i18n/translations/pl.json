@@ -7532,6 +7532,7 @@
   "85409ca587990be9": "Open board",
   "de28d2ff62b91248": "Otwórz stronę główną",
   "d041d045edf63d38": "Open replies",
+  "764d16263a9eb868": "Otwórz Dziś",
   "f95bb3ac1d20f208": "Otwórz Brain",
   "b4392fee984e1c1e": "Wznów wszystkich agentów",
   "c2efca6e73c88f04": "Wstrzymaj wszystkich agentów",
@@ -14371,6 +14372,19 @@
       }
     ]
   ],
+  "449d7c48b8113f6a": "Dzisiaj",
+  "c8ff368b923fe867": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Czeka na ciebie 1 proponowane zadanie lub przypomnienie",
+        "few": ["Czekają na ciebie ", ["count"], " proponowane zadania i przypomnienia"],
+        "many": ["Czeka na ciebie ", ["count"], " proponowanych zadań i przypomnień"],
+        "other": ["Czeka na ciebie ", ["count"], " proponowanych zadań i przypomnień"]
+      }
+    ]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -14409,6 +14423,11 @@
   "e387f8a8317c22e2": "Skrzynka Slack",
   "87601561f483dcd1": "PR-y GitHub",
   "1f2846f343fbd277": "Przygotowanie do spotkania",
+  "287045191ad788ce": "Rozejrzenie się",
+  "f80c8d9b2186ebf3": "Przygotowanie do 1:1",
+  "b3b59622917b9e3a": "Przypomnienia dla dostawców",
+  "cb90954e8d827dd0": "Cotygodniowe podsumowanie T&S",
+  "c51612a8ee71ab24": "Tydzień PM",
   "ca749b12449e9284": "Start",
   "9444b2efa9a71ae8": "Wstrzymaj wszystkich agentów",
   "98ade6583d2a4337": "Wznów agentów",
@@ -22124,7 +22143,6 @@
     ]
   ],
   "14c0cbf099871015": "Za",
-  "449d7c48b8113f6a": "Dzisiaj",
   "e5ff1b8fe8ba62ee": "Opcje w każdym menu uśpienia, od najbliższych. Dni tygodnia oznaczają najbliższy po dzisiaj.",
   "afdaed9cb0f89a4b": "Zresetuj opcje uśpienia do domyślnych",
   "66a753ad66627601": "Minione na dzisiaj",
@@ -24548,6 +24566,35 @@
     " ponownie z przycisku aktualizacji."
   ],
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
+  "46a3cb1659e2cf5f": "Nie udało się zapisać.",
+  "4324ac375c9dd8aa": ["Nie udało się odczytać Dziś: ", ["error"]],
+  "435bbd372fd835a6": "Proponowane",
+  "a1a8ed527de49ef0": ["Spotkania odczytane z Kalendarza ", ["age"]],
+  "d336b784957157f0": "Bez roli",
+  "0308bab3285da649": "Odłożone",
+  "a8eb3ab724ff0427": "Zrobione i odrzucone w tym tygodniu",
+  "b767693af89c6105": "Zadanie",
+  "3fc6b9c6e30c7af2": "Przypomnienie",
+  "015ca4209f21fb73": [["name"], " jest ci coś winien"],
+  "7f850ec00afd1075": ["Jesteś coś winien: ", ["name"]],
+  "c62e3b9f8b794964": ["Termin ", ["due"]],
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "9be4e06860a073e2": "Wywnioskowane",
+  "d47b70ba853019cd": ["Wywnioskowane z ", ["source"]],
+  "37e8398ad51ef009": "Spotkanie",
+  "f193fc926d2bf05d": "Dodaj zadanie…",
+  "45bf6ad84cf004a8": "Dodaj przypomnienie…",
+  "b8280dcc9dac7ca8": "Tytuł",
+  "e7543d1ad30d4c6c": "Rola",
+  "db046871e24073f1": "Dziś",
+  "14b7d7b3e63f8a56": "Dziś działa na twoim Macu",
+  "a8106b90b65ac928": "Połącz się ze środowiskiem głównym, aby zobaczyć swój dzień.",
+  "a80b535b8a1c5b86": "Nie odczytano jeszcze spotkań. Włącz rozejrzenie się w Zaplanowanych zadaniach, aby pobrać Kalendarz i Granolę.",
+  "dc8bad24e6a57322": "Na dziś nic nie ma na liście.",
+  "a7f3cc8d11ca9f12": "Odłóż do jutra",
+  "4cb426422d244062": "Przywróć z odłożonych",
+  "f510356291976f4f": "Cofnij",
+  "4fc630d6b2bf647f": "Przywróć",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "7370efcc114209eb": ["Nasycenie: ", ["label"]],

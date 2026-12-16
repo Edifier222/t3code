@@ -9,6 +9,7 @@ import {
   parseLaunchesFile,
 } from "@t3tools/shared/lazosControl";
 import { parseRunsFile, RUNS_FILE_NAME } from "@t3tools/shared/lazosRuns";
+import { pendingProposals } from "@t3tools/shared/lazosToday";
 import { parseRepliesFile } from "@t3tools/shared/replies";
 import * as Schema from "effect/Schema";
 
@@ -17,6 +18,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { useThreadShells } from "~/state/entities";
 import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
 import { lazosBrain } from "~/state/lazosBrain";
+import { lazosToday } from "~/state/lazosToday";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { boardFilePath } from "../board/useBoard";
@@ -64,6 +66,9 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
   const brainInbox = useEnvironmentQuery(
     connected && environmentId !== null ? lazosBrain.inbox({ environmentId, input: {} }) : null,
   );
+  const today = useEnvironmentQuery(
+    connected && environmentId !== null ? lazosToday.get({ environmentId, input: {} }) : null,
+  );
   const now = `${useNowMinute()}:00.000Z`;
   const [doneKeys, setDoneKeys] = useLocalStorage(DONE_KEY, NO_DONE, DoneKeys);
 
@@ -78,6 +83,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     approvals: typeof approvalsText === "string" ? parseApprovalsFile(approvalsText) : null,
     launches: typeof launchesText === "string" ? parseLaunchesFile(launchesText) : null,
     brainProposals: brainInbox.data?.proposals ?? null,
+    todayProposals: today.data === null ? null : pendingProposals(today.data),
   };
   const done = new Set(doneKeys);
   const markDone = (key: string) =>
