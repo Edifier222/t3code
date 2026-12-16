@@ -99,6 +99,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Closes errands and reviews answers; opening Ask may create and pin a thread.
   [WS_METHODS.lazosAskResolve]: AuthOrchestrationOperateScope,
   [WS_METHODS.lazosAskOpen]: AuthOrchestrationOperateScope,
+  // Accepts status lines, closes Problems and changes Watches: the person's decisions only.
+  [WS_METHODS.lazosProjectsResolve]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

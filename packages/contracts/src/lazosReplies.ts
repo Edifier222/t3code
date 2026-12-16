@@ -263,6 +263,15 @@ export const LazosConfig = Schema.Struct({
       templateTaskIds: Schema.Record(Schema.String, Schema.String),
     }),
   ),
+  /** The sprint Watches and the Projects review, made off once a source is set up. */
+  projects: Schema.optionalKey(
+    Schema.Struct({
+      watchProjectId: Schema.String,
+      reviewProjectId: Schema.String,
+      watchTaskId: Schema.String,
+      reviewTaskId: Schema.String,
+    }),
+  ),
   /** The T3 project at the `polish` folder, made the first time a draft is polished. */
   polishProjectId: Schema.optionalKey(Schema.String),
   /** The T3 project at the `errand-send` folder, made the first time an errand email is sent. */

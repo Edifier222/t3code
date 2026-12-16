@@ -680,6 +680,10 @@
       "types": "./src/lazosToday.ts",
       "import": "./src/lazosToday.ts"
     },
+    "./lazosProjects": {
+      "types": "./src/lazosProjects.ts",
+      "import": "./src/lazosProjects.ts"
+    },
     "./lazosAsk": {
       "types": "./src/lazosAsk.ts",
       "import": "./src/lazosAsk.ts"

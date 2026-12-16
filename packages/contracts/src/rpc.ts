@@ -541,6 +541,12 @@ import {
   LazosAskOpenInput,
   LazosAskOpenResult,
 } from "./lazosAsk.ts";
+import {
+  LazosProjectsError,
+  ProjectResolution,
+  ProjectsView,
+  ProjectTrail,
+} from "./lazosProjects.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -732,6 +738,9 @@ export const WS_METHODS = {
   lazosAskGet: "lazos.ask.get",
   lazosAskResolve: "lazos.ask.resolve",
   lazosAskOpen: "lazos.ask.open",
+  lazosProjectsGet: "lazos.projects.get",
+  lazosProjectsResolve: "lazos.projects.resolve",
+  lazosProjectsTrail: "lazos.projects.trail",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2731,6 +2740,28 @@ const WsLazosAskResolveRpc = Rpc.make(WS_METHODS.lazosAskResolve, {
 });
 
 /** The pinned Ask thread, made when missing; `fresh` starts a new one. */
+const LazosProjectsRpcError = Schema.Union([LazosProjectsError, EnvironmentAuthorizationError]);
+
+/** Projects, Problems and Watches, with lateness counted on the server's own day. */
+const WsLazosProjectsGetRpc = Rpc.make(WS_METHODS.lazosProjectsGet, {
+  payload: Schema.Struct({}),
+  success: ProjectsView,
+  error: LazosProjectsRpcError,
+});
+
+/** Only the person accepts a status line, closes a Problem or changes a Watch. */
+const WsLazosProjectsResolveRpc = Rpc.make(WS_METHODS.lazosProjectsResolve, {
+  payload: ProjectResolution,
+  success: ProjectsView,
+  error: LazosProjectsRpcError,
+});
+
+const WsLazosProjectsTrailRpc = Rpc.make(WS_METHODS.lazosProjectsTrail, {
+  payload: Schema.Struct({ id: Schema.String }),
+  success: ProjectTrail,
+  error: LazosProjectsRpcError,
+});
+
 const WsLazosAskOpenRpc = Rpc.make(WS_METHODS.lazosAskOpen, {
   payload: LazosAskOpenInput,
   success: LazosAskOpenResult,
@@ -2943,6 +2974,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosTodayResolveRpc,
   WsLazosAskGetRpc,
   WsLazosAskResolveRpc,
+  WsLazosProjectsGetRpc,
+  WsLazosProjectsResolveRpc,
+  WsLazosProjectsTrailRpc,
   WsLazosAskOpenRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
