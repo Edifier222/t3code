@@ -664,6 +664,10 @@
       "types": "./src/board.ts",
       "import": "./src/board.ts"
     },
+    "./replies": {
+      "types": "./src/replies.ts",
+      "import": "./src/replies.ts"
+    },
     "./atomicWrite": {
       "types": "./src/atomicWrite.ts",
       "import": "./src/atomicWrite.ts"
