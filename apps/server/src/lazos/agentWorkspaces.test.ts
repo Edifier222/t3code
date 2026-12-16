@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
 import { ReplyAgentResolution } from "../mcp/toolkits/lazos/tools.ts";
-import { lazosAgentSettings, trustClaudeProjects } from "./agentWorkspaces.ts";
+import { lazosAgentSettings, planAboutMeSync, trustClaudeProjects } from "./agentWorkspaces.ts";
 
 it("lets each mail and Slack agent use only its own tools", () => {
   const inbox = lazosAgentSettings("inbox");
@@ -125,4 +125,33 @@ it("trusts only the LazOS folders in Claude's config and keeps everything else",
   expect(trustClaudeProjects(JSON.stringify(after), ["/a", "/b"])).toBeNull();
   expect(trustClaudeProjects("not json", ["/a"])).toBeNull();
   expect(trustClaudeProjects("[]", ["/a"])).toBeNull();
+});
+
+it("copies the one top-level profile into each inbox role's folder", () => {
+  expect(
+    planAboutMeSync(
+      "me",
+      new Map([
+        ["inbox", "me"],
+        ["slack-inbox", "old me"],
+      ]),
+    ),
+  ).toEqual({ contents: "me", writeTo: ["slack-inbox"] });
+  expect(planAboutMeSync("me", new Map())).toEqual({
+    contents: "me",
+    writeTo: ["inbox", "slack-inbox"],
+  });
+});
+
+it("moves the first role's profile up when there is no top-level one yet", () => {
+  expect(
+    planAboutMeSync(
+      null,
+      new Map([
+        ["inbox", null],
+        ["slack-inbox", "slack me"],
+      ]),
+    ),
+  ).toEqual({ contents: "slack me", promoteFrom: "slack-inbox", writeTo: ["inbox"] });
+  expect(planAboutMeSync(null, new Map([["inbox", null]]))).toBeNull();
 });

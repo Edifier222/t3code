@@ -36,6 +36,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 
 import * as NodeOS from "node:os";
 
@@ -50,8 +51,10 @@ import { buildSlackIngestPrompt, buildSlackSendBrief, SLACK_TASK_TITLE } from ".
 import {
   LAZOS_AGENT_ROLES,
   LAZOS_AGENTS_DIR,
+  LAZOS_PROFILE_ROLES,
   type LazosAgentRole,
   lazosAgentSettings,
+  planAboutMeSync,
   serializeLazosAgentSettings,
   trustClaudeProjects,
 } from "./agentWorkspaces.ts";
@@ -128,6 +131,55 @@ const make = Effect.gen(function* () {
   const roleDir = (role: LazosAgentRole) => path.join(config.lazosDir, LAZOS_AGENTS_DIR, role);
   // Inside each inbox agent's own folder, so reading it never needs a permission prompt.
   const aboutMePath = (role: LazosAgentRole) => path.join(roleDir(role), ABOUT_ME_FILE_NAME);
+  // The one profile the person edits; `syncAboutMe` copies it into each inbox role's folder.
+  const topAboutMePath = path.join(config.lazosDir, ABOUT_ME_FILE_NAME);
+
+  const readIfPresent = (filePath: string) =>
+    fs.readFileString(filePath).pipe(
+      Effect.map((contents): string | null => contents),
+      Effect.catchTags({
+        PlatformError: (cause) =>
+          cause.reason._tag === "NotFound" ? Effect.succeed(null) : Effect.fail(cause),
+      }),
+    );
+
+  const writeFile = (filePath: string, contents: string) =>
+    writeFileStringAtomically({ filePath, contents }).pipe(Effect.provide(context));
+
+  const syncAboutMe = Effect.gen(function* () {
+    const top = yield* readIfPresent(topAboutMePath);
+    const copies = new Map(
+      yield* Effect.forEach(LAZOS_PROFILE_ROLES, (role) =>
+        readIfPresent(aboutMePath(role)).pipe(Effect.map((contents) => [role, contents] as const)),
+      ),
+    );
+    const plan = planAboutMeSync(top, copies);
+    if (plan === null) return;
+    if (plan.promoteFrom !== undefined) yield* writeFile(topAboutMePath, plan.contents);
+    yield* Effect.forEach(
+      plan.writeTo,
+      (role) =>
+        fs
+          .makeDirectory(roleDir(role), { recursive: true })
+          .pipe(Effect.andThen(writeFile(aboutMePath(role), plan.contents))),
+      { discard: true },
+    );
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LazOS could not copy about-me.md to its inbox agents", { cause }),
+    ),
+  );
+
+  /** Watches the folder, not the file: editors that save by renaming replace the file itself. */
+  const watchAboutMe = fs.watch(config.lazosDir).pipe(
+    Stream.filter((event) => path.basename(event.path) === ABOUT_ME_FILE_NAME),
+    // A save emits several events, and fs.watch can fire before content is flushed.
+    Stream.debounce(Duration.millis(200)),
+    Stream.runForEach(() => syncAboutMe),
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LazOS is not watching about-me.md for changes", { cause }),
+    ),
+  );
 
   /** Claude applies a folder's allow rules only once the folder is trusted in `.claude.json`. */
   const trustAgentWorkspaces = Effect.gen(function* () {
@@ -153,7 +205,7 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  /** (Re)writes each role's folder and its Claude permission rules. */
+  /** (Re)writes each role's folder, its Claude permission rules and its copy of the profile. */
   const writeAgentWorkspaces = Effect.forEach(
     LAZOS_AGENT_ROLES,
     (role) =>
@@ -170,6 +222,7 @@ const make = Effect.gen(function* () {
     Effect.mapError(
       (cause) => new LazosSetupError({ detail: "The LazOS agent folders can't be written", cause }),
     ),
+    Effect.andThen(() => syncAboutMe),
     Effect.andThen(() => trustAgentWorkspaces),
   );
 
@@ -276,24 +329,29 @@ const make = Effect.gen(function* () {
   });
 
   const start: LazosAgentsService["Service"]["start"] = () =>
-    forkParked(
-      Effect.gen(function* () {
-        // Keeps an existing setup's permission rules current after an update.
-        const lazos = yield* readConfig;
-        if (lazos?.gmail !== undefined || lazos?.slack !== undefined) yield* writeAgentWorkspaces;
-      }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("LazOS could not refresh its agent folders", { cause }),
-        ),
-        Effect.andThen(
-          Effect.forever(
-            tick.pipe(
-              Effect.catchCause((cause) =>
-                Effect.logWarning("the LazOS sender pass failed", { cause }),
-              ),
-              Effect.andThen(
-                replies.approvals.pipe(
-                  Effect.timeoutOrElse({ duration: TICK, orElse: () => Effect.void }),
+    forkParked(watchAboutMe).pipe(
+      Effect.andThen(
+        forkParked(
+          Effect.gen(function* () {
+            // Keeps an existing setup's permission rules current after an update.
+            const lazos = yield* readConfig;
+            if (lazos?.gmail !== undefined || lazos?.slack !== undefined)
+              yield* writeAgentWorkspaces;
+          }).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("LazOS could not refresh its agent folders", { cause }),
+            ),
+            Effect.andThen(
+              Effect.forever(
+                tick.pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("the LazOS sender pass failed", { cause }),
+                  ),
+                  Effect.andThen(
+                    replies.approvals.pipe(
+                      Effect.timeoutOrElse({ duration: TICK, orElse: () => Effect.void }),
+                    ),
+                  ),
                 ),
               ),
             ),

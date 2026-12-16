@@ -321,3 +321,34 @@ export function trustClaudeProjects(
   }
   return changed ? `${JSON.stringify({ ...root, projects: next }, null, 2)}\n` : null;
 }
+
+/** The roles whose prompts read the person's profile. */
+export const LAZOS_PROFILE_ROLES: ReadonlyArray<LazosAgentRole> = ["inbox", "slack-inbox"];
+
+export interface AboutMeSync {
+  readonly contents: string;
+  /** Set when the top-level file is missing and is made from this role's copy. */
+  readonly promoteFrom?: LazosAgentRole;
+  readonly writeTo: ReadonlyArray<LazosAgentRole>;
+}
+
+/**
+ * The person edits one profile at the top of the LazOS folder; each inbox role reads its own copy
+ * because Claude asks before reading outside its folder. Returns `null` when there is no profile.
+ */
+export function planAboutMeSync(
+  top: string | null,
+  copies: ReadonlyMap<LazosAgentRole, string | null>,
+): AboutMeSync | null {
+  const promoteFrom =
+    top === null
+      ? LAZOS_PROFILE_ROLES.find((role) => (copies.get(role) ?? null) !== null)
+      : undefined;
+  const contents = top ?? (promoteFrom === undefined ? null : (copies.get(promoteFrom) ?? null));
+  if (contents === null) return null;
+  return {
+    contents,
+    ...(promoteFrom === undefined ? {} : { promoteFrom }),
+    writeTo: LAZOS_PROFILE_ROLES.filter((role) => copies.get(role) !== contents),
+  };
+}
