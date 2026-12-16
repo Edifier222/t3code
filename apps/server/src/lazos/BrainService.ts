@@ -19,13 +19,13 @@ import {
   BRAIN_INBOX_DIR,
   BRAIN_KINDS,
   type BrainWrite,
-  dateOf,
   entityPath,
   idOfPath,
   instructionRefusal,
   KIND_FOLDERS,
   keyIndex,
   linkKeys,
+  localDayOf,
   oneLine,
   parseEntity,
   parseProposal,
@@ -140,7 +140,8 @@ export const makeBrainStore = Effect.fn("BrainService.makeStore")(function* (dir
   const fileError = (filePath: string, detail: string) => (cause: unknown) =>
     new BrainFileError({ path: filePath, detail, cause });
 
-  const today = DateTime.now.pipe(Effect.map((now) => dateOf(DateTime.formatIso(now))));
+  // The person's own day: a proposal made at 6pm in California counts toward today, not tomorrow.
+  const today = DateTime.now.pipe(Effect.map((now) => localDayOf(DateTime.toEpochMillis(now))));
 
   const listMarkdown = (folder: string) =>
     fs.readDirectory(folder).pipe(

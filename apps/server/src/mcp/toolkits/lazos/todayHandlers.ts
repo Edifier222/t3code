@@ -54,15 +54,21 @@ const handlers = {
         ...meeting,
         attendees: attendees ?? [],
       }));
-      yield* today.setMeetings(date, list).pipe(Effect.mapError(toFailure));
+      // Only meetings on `date`, a day next to the server's own, are kept, so prep is never
+      // placed from another day's calendar.
+      const saved = yield* today.setMeetings(date, list).pipe(Effect.mapError(toFailure));
       const agents = yield* LazosAgentsService.LazosAgentsService;
-      const prep = yield* agents.scheduleMeetingPrep({ meetings: list }).pipe(
+      const prep = yield* agents.scheduleMeetingPrep({ meetings: saved.meetings }).pipe(
         Effect.tapError((error) =>
           Effect.logWarning("LazOS could not place meeting prep", { detail: error.detail }),
         ),
         Effect.orElseSucceed(() => null),
       );
-      return { recorded: list.length, prepAt: prep?.runAt ?? null };
+      return {
+        recorded: saved.meetings.length,
+        dropped: saved.dropped,
+        prepAt: prep?.runAt ?? null,
+      };
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof LazosTodayToolkit.tools>;

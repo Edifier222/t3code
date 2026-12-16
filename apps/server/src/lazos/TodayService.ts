@@ -5,6 +5,7 @@
  */
 import type { TodayFile, TodayItem, TodayMeeting, TodayProposalInput } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { localDayOf } from "@t3tools/shared/lazosBrain";
 import {
   parseTodayFile,
   proposeItem,
@@ -56,11 +57,17 @@ export class TodayService extends Context.Service<
       input: TodayProposalInput,
       proposedBy: string,
     ) => Effect.Effect<TodayItem, TodayFileError | TodayRequestError>;
-    /** Replaces the day's meetings with what the look-around read from Calendar. */
+    /**
+     * Replaces the day's meetings with what the look-around read from Calendar. Meetings that
+     * can't be stored are left out and named in `dropped`.
+     */
     readonly setMeetings: (
       date: string,
       meetings: ReadonlyArray<TodayMeeting>,
-    ) => Effect.Effect<TodayFile, TodayFileError | TodayRequestError>;
+    ) => Effect.Effect<
+      { readonly meetings: ReadonlyArray<TodayMeeting>; readonly dropped: ReadonlyArray<string> },
+      TodayFileError | TodayRequestError
+    >;
     /** The person's decision, from the Today page or Home. */
     readonly resolve: (
       resolution: TodayResolution,
@@ -106,7 +113,14 @@ const make = Effect.gen(function* () {
       const file = yield* parse(text);
       const [next, result] = yield* change(file, now);
       if (next === file) return result;
-      if ((yield* readText) !== text && attempt < 3) continue;
+      if ((yield* readText) !== text) {
+        // Someone else keeps writing it; their version wins over a blind overwrite.
+        if (attempt < 3) continue;
+        return yield* new TodayFileError({
+          path: filePath,
+          detail: "kept changing while LazOS saved it; try again",
+        });
+      }
       yield* writeFileStringAtomically({ filePath, contents: serializeTodayFile(next) }).pipe(
         Effect.provide(context),
         Effect.mapError(
@@ -137,7 +151,15 @@ const make = Effect.gen(function* () {
 
   const meetings: TodayService["Service"]["setMeetings"] = (date, list) =>
     updateFile((file, now) =>
-      refused(setMeetings(file, date, list, now)).pipe(Effect.map((next) => [next, next] as const)),
+      refused(setMeetings(file, date, list, now, localDayOf(Date.parse(now)))).pipe(
+        Effect.map(
+          (result) =>
+            [
+              result.file,
+              { meetings: result.file.meetings?.list ?? [], dropped: result.dropped },
+            ] as const,
+        ),
+      ),
     );
 
   const resolve: TodayService["Service"]["resolve"] = Effect.fn("TodayService.resolve")(

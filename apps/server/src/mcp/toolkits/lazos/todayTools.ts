@@ -58,7 +58,7 @@ const TodayProposeTool = Tool.make("lazos_today_propose", {
 
 const TodayMeetingsTool = Tool.make("lazos_today_meetings", {
   description:
-    "Record the person's meetings for one day from Google Calendar, replacing that day's list. LazOS shows them on Today and places its meeting-prep run before the next one.",
+    "Record the person's meetings for today (or a day either side) from Google Calendar, replacing that day's list. LazOS shows them on Today and places its meeting-prep run before the next one. Meetings not on `date` are left out and listed in `dropped`.",
   parameters: Schema.Struct({
     date: Schema.String.annotate({ description: "YYYY-MM-DD." }),
     meetings: Schema.Array(
@@ -73,7 +73,12 @@ const TodayMeetingsTool = Tool.make("lazos_today_meetings", {
       }),
     ),
   }),
-  success: Schema.Struct({ recorded: Schema.Number, prepAt: Schema.NullOr(Schema.String) }),
+  success: Schema.Struct({
+    recorded: Schema.Number,
+    /** Meetings left out, each with why. */
+    dropped: Schema.Array(Schema.String),
+    prepAt: Schema.NullOr(Schema.String),
+  }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,

@@ -37,6 +37,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -548,8 +549,19 @@ const make = Effect.gen(function* () {
     const source = current?.gmail ?? current?.slack;
     if (current === null || source === undefined || current.today !== undefined) return;
     yield* writeAgentWorkspaces;
-    const lookAroundProjectId = yield* roleProject("look-around");
-    const templatesProjectId = yield* roleProject("templates");
+    // A run that stopped halfway left its projects and tasks behind; reuse them, never duplicate.
+    const projectFor = (role: "look-around" | "templates") =>
+      projects.getByWorkspaceRoot(roleDir(role)).pipe(
+        Effect.orElseSucceed(() => Option.none()),
+        Effect.flatMap((found) =>
+          Option.isSome(found) ? Effect.succeed(found.value.id as string) : roleProject(role),
+        ),
+      );
+    const lookAroundProjectId = yield* projectFor("look-around");
+    const templatesProjectId = yield* projectFor("templates");
+    const { tasks: existingTasks } = yield* scheduledTasks
+      .list()
+      .pipe(Effect.mapError(taskError("Today")));
     const offTask = (
       job: Parameters<typeof upkeep.installGate>[0],
       task: {
@@ -560,28 +572,33 @@ const make = Effect.gen(function* () {
       },
     ) =>
       upkeep.installGate(job).pipe(
-        Effect.flatMap((gateScript) =>
-          scheduledTasks.upsert({
-            title: task.title,
-            prompt: task.prompt,
-            enabled: false,
-            schedule: task.schedule,
-            projectId: ProjectId.make(task.projectId),
-            threadId: null,
-            threadMode: "new_thread",
-            workspaceStrategy: { type: "root" },
-            modelSelection: {
-              instanceId: ProviderInstanceId.make(source.instanceId),
-              model: source.draftModel,
-            },
-            runtimeMode: AGENT_RUNTIME_MODE,
-            interactionMode: "default",
-            gateScript,
-            createdBy: "system",
-            creationSource: "server",
-          }),
-        ),
-        Effect.map((saved) => saved.task.id as string),
+        Effect.flatMap((gateScript) => {
+          const existing = existingTasks.find(
+            (entry) => entry.title === task.title && entry.projectId === task.projectId,
+          );
+          if (existing !== undefined) return Effect.succeed(existing.id as string);
+          return scheduledTasks
+            .upsert({
+              title: task.title,
+              prompt: task.prompt,
+              enabled: false,
+              schedule: task.schedule,
+              projectId: ProjectId.make(task.projectId),
+              threadId: null,
+              threadMode: "new_thread",
+              workspaceStrategy: { type: "root" },
+              modelSelection: {
+                instanceId: ProviderInstanceId.make(source.instanceId),
+                model: source.draftModel,
+              },
+              runtimeMode: AGENT_RUNTIME_MODE,
+              interactionMode: "default",
+              gateScript,
+              createdBy: "system",
+              creationSource: "server",
+            })
+            .pipe(Effect.map((saved) => saved.task.id as string));
+        }),
         Effect.mapError(taskError(task.title)),
       );
     const lookAroundTaskId = yield* offTask("look-around", {
@@ -603,11 +620,20 @@ const make = Effect.gen(function* () {
   });
 
   /** Jobs that start off, made once a source is set up. */
-  const ensureOffJobs = ensureGithubPrs().pipe(
-    Effect.andThen(ensureToday()),
-    Effect.catchCause((cause) =>
-      Effect.logWarning("LazOS could not add its jobs that start off", { cause }),
-    ),
+  const ensureOffJobs = Effect.all(
+    [
+      ensureGithubPrs().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not add its GitHub PRs job", { cause }),
+        ),
+      ),
+      ensureToday().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not add its Today jobs", { cause }),
+        ),
+      ),
+    ],
+    { discard: true },
   );
 
   const scheduleMeetingPrep: LazosAgentsService["Service"]["scheduleMeetingPrep"] = Effect.fn(
