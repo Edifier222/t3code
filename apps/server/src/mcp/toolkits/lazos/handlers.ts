@@ -40,10 +40,10 @@ const handlers = {
       return yield* replies.upsert(input).pipe(Effect.mapError(toFailure));
     }),
   ),
-  lazos_reply_resolve: McpToolAccess.actsAsCaller(({ id, ...resolution }) =>
+  lazos_reply_resolve: McpToolAccess.actsAsCaller(({ id }) =>
     Effect.gen(function* () {
       const replies = yield* requireReplies;
-      return yield* replies.resolve(id, resolution).pipe(Effect.mapError(toFailure));
+      return yield* replies.markAnswered(id).pipe(Effect.mapError(toFailure));
     }),
   ),
   lazos_reply_send_report: McpToolAccess.actsAsCaller(({ id, ...report }) =>

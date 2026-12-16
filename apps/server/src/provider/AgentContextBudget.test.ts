@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { BoardService } from "../board/BoardService.ts";
+import { T3_MCP_TOOLS } from "../lazos/agentWorkspaces.ts";
 import { GmailService } from "../lazos/GmailService.ts";
 import { RepliesService } from "../lazos/RepliesService.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -168,6 +169,16 @@ it.effect(
         ["send_to_user", { "anthropic/alwaysLoad": true }],
       ]);
     }).pipe(Effect.provide(layerAdvertisedTools)),
+);
+
+// LazOS mail agents deny every T3 tool their role does not need; a new tool needs a decision.
+it.effect("LazOS agent permissions cover every T3 MCP tool", () =>
+  Effect.gen(function* () {
+    const mcp = yield* McpServer.McpServer;
+    expect([...new Set(mcp.tools.map(({ tool }) => tool.name))].sort()).toEqual(
+      [...T3_MCP_TOOLS].sort(),
+    );
+  }).pipe(Effect.provide(layerAdvertisedTools)),
 );
 
 // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth

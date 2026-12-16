@@ -31,12 +31,19 @@ export {
 } from "@t3tools/contracts";
 
 /** What a send (or a resolution) replaces; a reply's own content stays. */
-type SendState = "approvedAt" | "sendThreadId" | "sendStartedAt" | "sentMessageId" | "sentAt";
+type SendState =
+  | "approvedAt"
+  | "approvedBy"
+  | "sendThreadId"
+  | "sendStartedAt"
+  | "sentMessageId"
+  | "sentAt";
 type ReplyState = SendState | "snoozedUntil" | "dismissReason" | "failReason";
 
 function withoutState(reply: Reply): Omit<Reply, ReplyState> {
   const {
     approvedAt: _approvedAt,
+    approvedBy: _approvedBy,
     sendThreadId: _thread,
     sendStartedAt: _started,
     sentMessageId: _message,
@@ -52,6 +59,7 @@ function withoutState(reply: Reply): Omit<Reply, ReplyState> {
 function stateOf(reply: Reply): Pick<Reply, ReplyState> {
   const keys: ReadonlyArray<ReplyState> = [
     "approvedAt",
+    "approvedBy",
     "sendThreadId",
     "sendStartedAt",
     "sentMessageId",
@@ -174,10 +182,10 @@ export function resolveReply(
   };
   switch (resolution.action) {
     case "approve":
-      return { ...base, status: "approved", approvedAt: now };
+      return { ...base, status: "approved", approvedAt: now, approvedBy: "user" };
     case "retry":
       return reply.status === "failed"
-        ? { ...base, status: "approved", approvedAt: now }
+        ? { ...base, status: "approved", approvedAt: now, approvedBy: "user" }
         : "Only a reply that failed to send can be retried.";
     case "answered":
       return { ...base, status: "sent", sentAt: now };
@@ -201,9 +209,28 @@ export function resolveReply(
 /** Sends that never report back (the thread died or was stopped) fail after this long. */
 export const SEND_REPORT_TIMEOUT_MS = 15 * 60_000;
 
-/** The server takes an approved reply to send it; `null` if it is not waiting to be sent. */
+/** Gmail thread and message ids: anything else could smuggle text into the send brief. */
+const GMAIL_ID = /^[A-Za-z0-9_-]+$/;
+const SINGLE_ADDRESS = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+$/;
+
+/** Why the sender must not send this approved reply, or `null` when it may. */
+export function sendRefusal(reply: Reply): string | null {
+  if (reply.approvedBy !== "user") return "Approve it in Replies to send it.";
+  if (reply.source !== "gmail") return "Only Gmail replies can be sent.";
+  if (!GMAIL_ID.test(reply.sourceRef) || !GMAIL_ID.test(reply.messageId ?? ""))
+    return "Its Gmail thread or message id is missing or malformed.";
+  if (!SINGLE_ADDRESS.test(reply.from.address)) return "Its sender address is malformed.";
+  return null;
+}
+
+/**
+ * The server takes an approved reply to send it: `sending` when it is safe to send, `failed` with
+ * the reason when not, and `null` when it is not waiting to be sent.
+ */
 export function claimForSending(reply: Reply, threadId: string, now: string): Reply | null {
   if (reply.status !== "approved") return null;
+  const refusal = sendRefusal(reply);
+  if (refusal !== null) return failed(reply, refusal, now);
   return {
     ...reply,
     status: "sending",
@@ -213,12 +240,9 @@ export function claimForSending(reply: Reply, threadId: string, now: string): Re
   };
 }
 
-const failed = (reply: Reply, failReason: string, now: string): Reply => ({
-  ...reply,
-  status: "failed",
-  failReason,
-  updatedAt: now,
-});
+function failed(reply: Reply, failReason: string, now: string): Reply {
+  return { ...reply, status: "failed", failReason, updatedAt: now };
+}
 
 export function expireStaleSend(reply: Reply, now: string): Reply {
   if (reply.status !== "sending") return reply;

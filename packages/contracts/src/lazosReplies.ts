@@ -57,6 +57,8 @@ export const Reply = Schema.Struct({
   snoozedUntil: Schema.optionalKey(Schema.String),
   dismissReason: Schema.optionalKey(Schema.String),
   approvedAt: Schema.optionalKey(Schema.String),
+  /** Set only by the person's own decision in Replies; the sender claims nothing else. */
+  approvedBy: Schema.optionalKey(Schema.Literal("user")),
   /** The thread the server started to send it. */
   sendThreadId: Schema.optionalKey(Schema.String),
   sendStartedAt: Schema.optionalKey(Schema.String),
@@ -131,7 +133,9 @@ export type ReplySendReport = typeof ReplySendReport.Type;
 /** `<lazosDir>/config.json`: how LazOS reaches the person's mail. */
 export const LazosGmailConfig = Schema.Struct({
   enabled: Schema.Boolean,
-  projectId: Schema.String,
+  /** The T3 projects at `<lazosDir>/agents/inbox` and `agents/send`, locked down for each role. */
+  inboxProjectId: Schema.String,
+  sendProjectId: Schema.String,
   /** The provider instance (Claude Code, with the Gmail connector) both tasks run on. */
   instanceId: Schema.String,
   draftModel: Schema.String,

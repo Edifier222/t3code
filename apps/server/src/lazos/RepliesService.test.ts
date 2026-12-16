@@ -32,13 +32,18 @@ it.effect("resolves replies in the file and never overwrites one it cannot read"
       body: "I can cover it.",
       draft: "Thanks Sam.",
     });
-    const approved = yield* replies.resolve("r1", { action: "approve", draft: "Thanks, Sam!" });
-    expect(approved.status).toBe("approved");
+    const {
+      replies: [approved],
+    } = yield* replies.resolveAll(["r1"], {
+      action: "approve",
+      draft: "Thanks, Sam!",
+    });
+    expect(approved?.status).toBe("approved");
     expect((yield* replies.read).replies.r1?.draft).toBe("Thanks, Sam!");
 
     const broken = '{"version":1,"replies":';
     yield* fs.writeFileString(replies.path, broken);
-    const failure = yield* replies.resolve("r1", { action: "reopen" }).pipe(Effect.flip);
+    const failure = yield* replies.markAnswered("r1").pipe(Effect.flip);
     expect(failure._tag).toBe("RepliesFileError");
     expect(yield* fs.readFileString(replies.path)).toBe(broken);
   }).pipe(Effect.provide(layer)),
@@ -57,7 +62,7 @@ it.effect(
           id,
           source: "gmail",
           sourceRef: id.slice(6),
-          messageId: `m-${id}`,
+          messageId: `m-${id.slice(6)}`,
           from: { name: "Jordan Patel", address: "jordan@example.com" },
           where: "Acme",
           receivedAt: "2026-12-16T09:00:00Z",
@@ -67,7 +72,7 @@ it.effect(
           body: "Can we talk?",
           draft: "Thursday works.",
         });
-        yield* replies.resolve(id, { action: "approve" });
+        yield* replies.resolveAll([id], { action: "approve" });
       }
 
       let next = 0;

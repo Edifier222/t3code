@@ -60,11 +60,17 @@ export class RepliesService extends Context.Service<
     readonly upsert: (
       input: ReplyInput,
     ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
-    readonly resolve: (
+    /**
+     * An agent's only decision: the person already replied outside LazOS. Approving, editing and
+     * every other decision are the person's own, through `resolveAll`.
+     */
+    readonly markAnswered: (
       id: string,
-      resolution: ReplyResolution,
     ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
-    /** The same decision on each reply; a refused one is reported and the rest still apply. */
+    /**
+     * The person's decision on each reply, from the Replies page; a refused one is reported and
+     * the rest still apply. Only this path can approve, so only it can lead to a send.
+     */
     readonly resolveAll: (
       ids: ReadonlyArray<string>,
       resolution: ReplyResolution,
@@ -170,22 +176,26 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const resolve: RepliesService["Service"]["resolve"] = Effect.fn("RepliesService.resolve")(
-    function* (id, resolution) {
-      const reply = yield* updateOne((file, now) =>
-        existing(file, id).pipe(
-          Effect.flatMap((current) => {
-            const next = resolveReply(current, resolution, now);
-            return typeof next === "string"
-              ? Effect.fail(new ReplyRequestError({ detail: next }))
-              : Effect.succeed(next);
-          }),
-        ),
-      );
-      if (reply.status === "approved") yield* Queue.offer(approved, undefined);
-      return reply;
-    },
-  );
+  const resolve = Effect.fn("RepliesService.resolve")(function* (
+    id: string,
+    resolution: ReplyResolution,
+  ) {
+    const reply = yield* updateOne((file, now) =>
+      existing(file, id).pipe(
+        Effect.flatMap((current) => {
+          const next = resolveReply(current, resolution, now);
+          return typeof next === "string"
+            ? Effect.fail(new ReplyRequestError({ detail: next }))
+            : Effect.succeed(next);
+        }),
+      ),
+    );
+    if (reply.status === "approved") yield* Queue.offer(approved, undefined);
+    return reply;
+  });
+
+  const markAnswered: RepliesService["Service"]["markAnswered"] = (id) =>
+    resolve(id, { action: "answered" });
 
   const resolveAll: RepliesService["Service"]["resolveAll"] = Effect.fn(
     "RepliesService.resolveAll",
@@ -246,7 +256,7 @@ const make = Effect.gen(function* () {
           const next = claimForSending(reply, yield* newThreadId, now);
           if (next === null) continue;
           replies[reply.id] = next;
-          claimed.push(next);
+          if (next.status === "sending") claimed.push(next);
           changed = true;
         }
         return [changed ? { ...file, replies } : file, claimed] as const;
@@ -258,7 +268,7 @@ const make = Effect.gen(function* () {
     path: filePath,
     read,
     upsert,
-    resolve,
+    markAnswered,
     resolveAll,
     recordSendReport: recordReport,
     claimSends,

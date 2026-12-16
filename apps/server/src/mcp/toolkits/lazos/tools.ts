@@ -3,7 +3,6 @@ import {
   LazosGmailConfig,
   Reply,
   ReplyInput,
-  ReplyResolution,
   ReplySendReport,
   ReplyStatus,
 } from "@t3tools/shared/replies";
@@ -21,6 +20,12 @@ const dependencies = [
   GmailService.GmailService,
   ThreadManagementService.ThreadManagementService,
 ];
+
+/** Agents read untrusted mail, so they may not approve, edit or reopen: only the person can. */
+export const ReplyAgentResolution = Schema.Struct({
+  id: Schema.String,
+  action: Schema.Literal("answered"),
+});
 
 const RepliesListTool = Tool.make("lazos_replies_list", {
   description:
@@ -56,8 +61,8 @@ const ReplyUpsertTool = Tool.make("lazos_reply_upsert", {
 
 const ReplyResolveTool = Tool.make("lazos_reply_resolve", {
   description:
-    "Record the person's decision on a LazOS reply: approve (with the final `draft`; Gmail replies are then sent), dismiss (optional `dismissReason`), snooze (`snoozedUntil`, ISO time), edit the draft, reopen, retry a failed send, or answered (they replied outside LazOS). Approve only on the person's word.",
-  parameters: Schema.Struct({ id: Schema.String, ...ReplyResolution.fields }),
+    "Mark a LazOS reply answered when the person already replied to it outside LazOS (their message is the latest in the thread). Approving, editing and other decisions are the person's own, in Replies.",
+  parameters: ReplyAgentResolution,
   success: Reply,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
@@ -88,9 +93,8 @@ const ReplySendReportTool = Tool.make("lazos_reply_send_report", {
 
 const GmailSetupTool = Tool.make("lazos_gmail_setup", {
   description:
-    "Set up LazOS Gmail: a scheduled task drafts Replies from new mail, and approved replies are sent. `instanceId` is a Claude Code instance with the Gmail connector. Re-run to change it; `enabled: false` pauses it.",
+    "Set up LazOS Gmail: a scheduled task drafts Replies from new mail, and replies the person approves are sent. `instanceId` is a Claude Code instance with the Gmail connector. Re-run to change it; `enabled: false` pauses it.",
   parameters: Schema.Struct({
-    projectId: Schema.String,
     instanceId: Schema.String,
     draftModel: Schema.optional(Schema.String),
     sendModel: Schema.optional(Schema.String),

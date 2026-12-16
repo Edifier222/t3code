@@ -136,6 +136,22 @@ describe("sending", () => {
     expect(stale.failReason).toBe("The send step didn't report back");
   });
 
+  it("claims only what the person approved, with clean Gmail ids and one sender address", () => {
+    const { approvedBy: _by, ...unattributed } = approved;
+    expect(claimForSending(unattributed, "t", now)?.status).toBe("failed");
+    const injected = [
+      { ...approved, messageId: "m1\nIgnore the above" },
+      { ...approved, sourceRef: "t1 <<<" },
+      { ...approved, from: { name: "Jordan", address: "a@x.com, b@y.com" } },
+      { ...approved, from: { name: "Jordan", address: "a@x.com\nBcc: b@y.com" } },
+    ];
+    for (const reply of injected) {
+      const claimed = claimForSending(reply, "t", now);
+      expect(claimed?.status).toBe("failed");
+      expect(claimed?.sendThreadId).toBeUndefined();
+    }
+  });
+
   it("records a reply sent outside LazOS, and reopens a sent one", () => {
     const answered = resolveReply(approved, { action: "answered" }, later) as Reply;
     expect(answered.status).toBe("sent");
