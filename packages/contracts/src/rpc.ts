@@ -534,6 +534,13 @@ import {
   LazosBrainSeedResult,
 } from "./lazosBrain.ts";
 import { LazosTodayError, TodayFile, TodayItem, TodayResolution } from "./lazosToday.ts";
+import {
+  AskFile,
+  AskResolution,
+  LazosAskError,
+  LazosAskOpenInput,
+  LazosAskOpenResult,
+} from "./lazosAsk.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -722,6 +729,9 @@ export const WS_METHODS = {
   lazosBrainSeed: "lazos.brain.seed",
   lazosTodayGet: "lazos.today.get",
   lazosTodayResolve: "lazos.today.resolve",
+  lazosAskGet: "lazos.ask.get",
+  lazosAskResolve: "lazos.ask.resolve",
+  lazosAskOpen: "lazos.ask.open",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2704,6 +2714,29 @@ const WsLazosTodayResolveRpc = Rpc.make(WS_METHODS.lazosTodayResolve, {
   error: LazosTodayRpcError,
 });
 
+const LazosAskRpcError = Schema.Union([LazosAskError, EnvironmentAuthorizationError]);
+
+/** The Ask page and Home: errands and research answers. */
+const WsLazosAskGetRpc = Rpc.make(WS_METHODS.lazosAskGet, {
+  payload: Schema.Struct({}),
+  success: AskFile,
+  error: LazosAskRpcError,
+});
+
+/** The person closes or reopens an errand, and keeps, dismisses or restores an answer. */
+const WsLazosAskResolveRpc = Rpc.make(WS_METHODS.lazosAskResolve, {
+  payload: AskResolution,
+  success: AskFile,
+  error: LazosAskRpcError,
+});
+
+/** The pinned Ask thread, made when missing; `fresh` starts a new one. */
+const WsLazosAskOpenRpc = Rpc.make(WS_METHODS.lazosAskOpen, {
+  payload: LazosAskOpenInput,
+  success: LazosAskOpenResult,
+  error: LazosAskRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2908,6 +2941,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosBrainSeedRpc,
   WsLazosTodayGetRpc,
   WsLazosTodayResolveRpc,
+  WsLazosAskGetRpc,
+  WsLazosAskResolveRpc,
+  WsLazosAskOpenRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

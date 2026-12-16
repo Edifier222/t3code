@@ -113,6 +113,15 @@ export const Reply = Schema.Struct({
   maybeSent: Schema.optionalKey(Schema.Boolean),
   /** Brain entities the server linked it to by hard keys when it was upserted. */
   brainLinks: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * A new message for an Ask errand, not a reply: `from` is who it goes to, and there is no
+   * `messageId`. Only the server sets it.
+   */
+  errandId: Schema.optionalKey(Schema.String),
+  /** Errand email only: the new email's subject. */
+  subject: Schema.optionalKey(Schema.String),
+  /** Errands only: the Slack channel or Gmail thread it went out in, where answers arrive. */
+  sentRef: Schema.optionalKey(Schema.String),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -184,6 +193,8 @@ export const ReplySendReport = Schema.Struct({
   channelId: Schema.optional(Schema.String),
   /** Slack: the `thread_ts` passed to `slack_send_message`, when one was. */
   threadTs: Schema.optional(Schema.String),
+  /** Gmail, a new email: the thread it started. */
+  sentThreadId: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
 });
 export type ReplySendReport = typeof ReplySendReport.Type;
@@ -240,6 +251,8 @@ export const LazosConfig = Schema.Struct({
   ),
   /** The T3 project at the `polish` folder, made the first time a draft is polished. */
   polishProjectId: Schema.optionalKey(Schema.String),
+  /** The pinned Ask thread; `lazos.ask.open` makes it, or a new one. */
+  ask: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, threadId: Schema.String })),
 });
 export type LazosConfig = typeof LazosConfig.Type;
 

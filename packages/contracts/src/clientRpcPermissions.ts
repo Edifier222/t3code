@@ -96,6 +96,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lazosBrainSeed]: AuthOrchestrationOperateScope,
   // Accepts or dismisses what agents proposed for Today, and the person's own To-dos.
   [WS_METHODS.lazosTodayResolve]: AuthOrchestrationOperateScope,
+  // Closes errands and reviews answers; opening Ask may create and pin a thread.
+  [WS_METHODS.lazosAskResolve]: AuthOrchestrationOperateScope,
+  [WS_METHODS.lazosAskOpen]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

@@ -47,7 +47,8 @@ type SendState =
   | "sentMessageId"
   | "sentAt"
   | "saveAsDraft"
-  | "savedAsDraft";
+  | "savedAsDraft"
+  | "sentRef";
 type ReplyState =
   | SendState
   | "snoozedUntil"
@@ -71,6 +72,7 @@ function withoutState(reply: Reply): Omit<Reply, ReplyState> {
     saveAsDraft: _asDraft,
     savedAsDraft: _savedAsDraft,
     polishing: _polishing,
+    sentRef: _sentRef,
     ...rest
   } = reply;
   return rest;
@@ -91,6 +93,7 @@ function stateOf(reply: Reply): Pick<Reply, ReplyState> {
     "saveAsDraft",
     "savedAsDraft",
     "polishing",
+    "sentRef",
   ];
   return Object.fromEntries(
     keys.flatMap((key) => (reply[key] === undefined ? [] : [[key, reply[key]]])),
@@ -379,11 +382,36 @@ const SINGLE_ADDRESS = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+$/;
 const SLACK_CHANNEL = /^[A-Z0-9]+$/;
 const SLACK_TS = /^\d+\.\d+$/;
 
+/** A Slack user id: an errand to it goes to the person's DM with them. */
+export const SLACK_USER = /^[UW][A-Z0-9]+$/;
+const SLACK_CONVERSATION = /^[CDG][A-Z0-9]+$/;
+const SUBJECT_CHARS = 200;
+
+/** A new message for an errand: a Slack DM or channel post, or a new email. */
+function errandSendRefusal(reply: Reply): string | null {
+  if (reply.messageId !== undefined) return "An errand message replies to nothing.";
+  if (reply.source === "gmail") {
+    if (!SINGLE_ADDRESS.test(reply.from.address)) return "Its email address is malformed.";
+    const subject = reply.subject ?? "";
+    if (subject.trim() === "" || subject.length > SUBJECT_CHARS || /[\r\n]/.test(subject))
+      return "Its subject is missing or malformed.";
+    return null;
+  }
+  if (!SLACK_USER.test(reply.sourceRef) && !SLACK_CONVERSATION.test(reply.sourceRef))
+    return "Its Slack user or channel id is malformed.";
+  if (reply.threadTs !== undefined && !SLACK_TS.test(reply.threadTs))
+    return "Its Slack thread timestamp is malformed.";
+  if (reply.threadTs !== undefined && SLACK_USER.test(reply.sourceRef))
+    return "A Slack thread needs its channel id, not a user id.";
+  return null;
+}
+
 /** Why the sender must not send this approved reply, or `null` when it may. */
 export function sendRefusal(reply: Reply): string | null {
   if (reply.approvedBy !== "user") return "Approve it in Replies to send it.";
   if (reply.saveAsDraft === true && reply.source !== "slack")
     return "Only a Slack reply can be saved as a Slack draft.";
+  if (reply.errandId !== undefined) return errandSendRefusal(reply);
   switch (reply.source) {
     case "gmail":
       if (!GMAIL_ID.test(reply.sourceRef) || !GMAIL_ID.test(reply.messageId ?? ""))
@@ -464,8 +492,12 @@ export function recordSendReport(reply: Reply, report: ReplySendReport, now: str
   if (reply.saveAsDraft === true) return recordDraftReport(reply, report, now);
   if (report.sentBody === undefined)
     return failed(reply, `The send step didn't report what ${service} sent`, now);
+  // An errand to a Slack user id posts in the DM, whose own channel id Slack reports back.
+  const toUser = reply.errandId !== undefined && SLACK_USER.test(reply.sourceRef);
   if (reply.source === "slack") {
-    if (report.channelId !== reply.sourceRef)
+    if (
+      toUser ? !/^D[A-Z0-9]+$/.test(report.channelId ?? "") : report.channelId !== reply.sourceRef
+    )
       return failed(reply, "Slack posted it in a different conversation than the reply's", now);
     if (report.threadTs !== reply.threadTs)
       return failed(
@@ -482,10 +514,20 @@ export function recordSendReport(reply: Reply, report: ReplySendReport, now: str
   const draft = normalizeBody(reply.draft);
   if (reply.source === "slack" ? sent !== draft : !sent.startsWith(draft))
     return failed(reply, `What ${service} sent doesn't match the approved text`, now);
+  const isNewMail = reply.errandId !== undefined && reply.source === "gmail";
+  if (isNewMail && !GMAIL_ID.test(report.sentThreadId ?? ""))
+    return failed(reply, "The send step didn't report the Gmail thread it started", now);
+  const sentRef =
+    reply.errandId === undefined
+      ? undefined
+      : reply.source === "gmail"
+        ? report.sentThreadId
+        : report.channelId;
   const { failReason: _fail, maybeSent: _maybe, ...rest } = reply;
   return {
     ...rest,
     status: "sent",
+    ...(sentRef === undefined ? {} : { sentRef }),
     ...(report.sentMessageId === undefined ? {} : { sentMessageId: report.sentMessageId }),
     sentAt: now,
     updatedAt: now,
