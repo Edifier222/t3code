@@ -1,12 +1,14 @@
 import {
   AgentToolsListError,
   GitCommandError,
+  LazosRepliesError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import { BOARD_FILE_NAME } from "@t3tools/shared/board";
 import { REPLIES_FILE_NAME } from "@t3tools/shared/replies";
+import * as RepliesService from "./lazos/RepliesService.ts";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
@@ -2070,6 +2072,7 @@ export const layerWsRpc = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
+      const replies = yield* RepliesService.RepliesService;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3201,6 +3204,10 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
+        [WS_METHODS.lazosRepliesResolve]: ({ ids, resolution }) =>
+          replies
+            .resolveAll(ids, resolution)
+            .pipe(Effect.mapError((error) => new LazosRepliesError({ message: error.message }))),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

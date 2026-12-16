@@ -1,0 +1,166 @@
+/**
+ * LazOS Replies on the wire: messages addressed to the user, each with a draft reply waiting for
+ * approval. The rules over them live in `@t3tools/shared/replies`.
+ */
+import * as Schema from "effect/Schema";
+
+export const ReplySource = Schema.Literals(["gmail", "slack"]);
+export type ReplySource = typeof ReplySource.Type;
+
+/** Who it is from: other teams, the user's own team, vendors, or anyone else. */
+export const ReplyTab = Schema.Literals(["teams", "team", "vendors", "other"]);
+export type ReplyTab = typeof ReplyTab.Type;
+
+/** `fyi` needs no reply and is shown bundled apart from the replies. */
+export const ReplyKind = Schema.Literals(["reply", "fyi"]);
+export type ReplyKind = typeof ReplyKind.Type;
+
+/**
+ * `approved` waits for the server to claim it; `sending` has a send thread running; `failed` keeps
+ * the reason until the user retries or reopens it.
+ */
+export const ReplyStatus = Schema.Literals([
+  "open",
+  "approved",
+  "sending",
+  "sent",
+  "failed",
+  "dismissed",
+  "snoozed",
+]);
+export type ReplyStatus = typeof ReplyStatus.Type;
+
+export const ReplyFrom = Schema.Struct({ name: Schema.String, address: Schema.String });
+
+export const Reply = Schema.Struct({
+  id: Schema.String,
+  source: ReplySource,
+  /** The Gmail thread or Slack message the reply answers. */
+  sourceRef: Schema.String,
+  /** The Gmail message to reply to. */
+  messageId: Schema.optionalKey(Schema.String),
+  replyAll: Schema.optionalKey(Schema.Boolean),
+  from: ReplyFrom,
+  /** A Slack channel or DM, or the sender's company. */
+  where: Schema.String,
+  receivedAt: Schema.String,
+  tab: ReplyTab,
+  kind: ReplyKind,
+  hat: Schema.optionalKey(Schema.String),
+  /** What they want, in one line. */
+  wants: Schema.String,
+  body: Schema.String,
+  draft: Schema.String,
+  why: Schema.Array(Schema.String),
+  remindIfNoReply: Schema.Boolean,
+  status: ReplyStatus,
+  snoozedUntil: Schema.optionalKey(Schema.String),
+  dismissReason: Schema.optionalKey(Schema.String),
+  approvedAt: Schema.optionalKey(Schema.String),
+  /** The thread the server started to send it. */
+  sendThreadId: Schema.optionalKey(Schema.String),
+  sendStartedAt: Schema.optionalKey(Schema.String),
+  sentMessageId: Schema.optionalKey(Schema.String),
+  sentAt: Schema.optionalKey(Schema.String),
+  failReason: Schema.optionalKey(Schema.String),
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+});
+export type Reply = typeof Reply.Type;
+
+export const RepliesFile = Schema.Struct({
+  version: Schema.Literal(1),
+  replies: Schema.Record(Schema.String, Reply),
+});
+export type RepliesFile = typeof RepliesFile.Type;
+
+/** What an agent supplies for a reply; status and timestamps are the file's own. */
+export const ReplyInput = Schema.Struct({
+  id: Schema.String,
+  source: ReplySource,
+  sourceRef: Schema.String,
+  messageId: Schema.optional(Schema.String),
+  replyAll: Schema.optional(Schema.Boolean),
+  from: ReplyFrom,
+  where: Schema.String,
+  receivedAt: Schema.String,
+  tab: ReplyTab,
+  kind: ReplyKind,
+  hat: Schema.optional(Schema.String),
+  wants: Schema.String,
+  body: Schema.String,
+  draft: Schema.String,
+  why: Schema.optional(Schema.Array(Schema.String)),
+  remindIfNoReply: Schema.optional(Schema.Boolean),
+});
+export type ReplyInput = typeof ReplyInput.Type;
+
+/**
+ * `answered` records a reply the user sent outside LazOS; `retry` sends a failed one again.
+ */
+export const ReplyAction = Schema.Literals([
+  "approve",
+  "dismiss",
+  "snooze",
+  "reopen",
+  "edit",
+  "answered",
+  "retry",
+]);
+export type ReplyAction = typeof ReplyAction.Type;
+
+export const ReplyResolution = Schema.Struct({
+  action: ReplyAction,
+  /** The draft as the user left it (approve, edit, retry). */
+  draft: Schema.optional(Schema.String),
+  /** Required to snooze. */
+  snoozedUntil: Schema.optional(Schema.String),
+  dismissReason: Schema.optional(Schema.String),
+  remindIfNoReply: Schema.optional(Schema.Boolean),
+});
+export type ReplyResolution = typeof ReplyResolution.Type;
+
+export const ReplySendReport = Schema.Struct({
+  sentMessageId: Schema.optional(Schema.String),
+  /** The plain-text body of the sent message, as Gmail returns it. */
+  sentBody: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+});
+export type ReplySendReport = typeof ReplySendReport.Type;
+
+/** `<lazosDir>/config.json`: how LazOS reaches the person's mail. */
+export const LazosGmailConfig = Schema.Struct({
+  enabled: Schema.Boolean,
+  projectId: Schema.String,
+  /** The provider instance (Claude Code, with the Gmail connector) both tasks run on. */
+  instanceId: Schema.String,
+  draftModel: Schema.String,
+  sendModel: Schema.String,
+  scheduledTaskId: Schema.optionalKey(Schema.String),
+  intervalMinutes: Schema.Number,
+});
+export type LazosGmailConfig = typeof LazosGmailConfig.Type;
+
+export const LazosConfig = Schema.Struct({
+  version: Schema.Literal(1),
+  gmail: Schema.optionalKey(LazosGmailConfig),
+});
+export type LazosConfig = typeof LazosConfig.Type;
+
+export const LazosRepliesResolveInput = Schema.Struct({
+  ids: Schema.Array(Schema.String),
+  resolution: ReplyResolution,
+});
+export type LazosRepliesResolveInput = typeof LazosRepliesResolveInput.Type;
+
+export const LazosRepliesResolveResult = Schema.Struct({
+  replies: Schema.Array(Reply),
+  /** One line per reply that was not changed, with the reason. */
+  refused: Schema.Array(Schema.String),
+});
+export type LazosRepliesResolveResult = typeof LazosRepliesResolveResult.Type;
+
+export class LazosRepliesError extends Schema.TaggedError<LazosRepliesError>()(
+  "LazosRepliesError",
+  { message: Schema.String },
+) {}

@@ -64,6 +64,14 @@ export class RepliesService extends Context.Service<
       id: string,
       resolution: ReplyResolution,
     ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
+    /** The same decision on each reply; a refused one is reported and the rest still apply. */
+    readonly resolveAll: (
+      ids: ReadonlyArray<string>,
+      resolution: ReplyResolution,
+    ) => Effect.Effect<
+      { readonly replies: ReadonlyArray<Reply>; readonly refused: ReadonlyArray<string> },
+      RepliesFileError
+    >;
     /** The send thread's report; only that thread may make it. */
     readonly recordSendReport: (
       id: string,
@@ -179,6 +187,23 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const resolveAll: RepliesService["Service"]["resolveAll"] = Effect.fn(
+    "RepliesService.resolveAll",
+  )(function* (ids, resolution) {
+    const results = yield* Effect.forEach(ids, (id) =>
+      resolve(id, resolution).pipe(
+        Effect.map((reply) => ({ reply })),
+        Effect.catchTags({
+          ReplyRequestError: (error) => Effect.succeed({ refused: `${id}: ${error.detail}` }),
+        }),
+      ),
+    );
+    return {
+      replies: results.flatMap((result) => ("reply" in result ? [result.reply] : [])),
+      refused: results.flatMap((result) => ("refused" in result ? [result.refused] : [])),
+    };
+  });
+
   const recordReport: RepliesService["Service"]["recordSendReport"] = Effect.fn(
     "RepliesService.recordSendReport",
   )(function* (id, report, fromThreadId) {
@@ -234,6 +259,7 @@ const make = Effect.gen(function* () {
     read,
     upsert,
     resolve,
+    resolveAll,
     recordSendReport: recordReport,
     claimSends,
     approvals: Queue.take(approved),
