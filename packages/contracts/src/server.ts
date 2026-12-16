@@ -1134,6 +1134,8 @@ export const ServerConfig = Schema.Struct({
   newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
   /** The kanban Board's file, which this server's board pipeline runs. */
   boardPath: Schema.optionalKey(TrimmedNonEmptyString),
+  /** The LazOS Replies file, which agents fill and the Replies page resolves. */
+  repliesPath: Schema.optionalKey(TrimmedNonEmptyString),
   /**
    * The latest stall long enough to notice, sent only for a few minutes after
    * it. A client that reconnects reads it to say why the host stopped

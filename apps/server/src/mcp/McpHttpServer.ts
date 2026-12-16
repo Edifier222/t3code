@@ -107,6 +107,8 @@ import {
 } from "./toolkits/preview/tools.ts";
 import * as BoardHandlers from "./toolkits/board/handlers.ts";
 import { BoardToolkit } from "./toolkits/board/tools.ts";
+import * as LazosRepliesHandlers from "./toolkits/lazos/handlers.ts";
+import { LazosRepliesToolkit } from "./toolkits/lazos/tools.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
@@ -1581,6 +1583,11 @@ export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHa
 
 const layerBoardToolkit = toolkitRegistration(BoardToolkit, BoardHandlers.layer);
 
+const layerLazosRepliesToolkit = toolkitRegistration(
+  LazosRepliesToolkit,
+  LazosRepliesHandlers.layer,
+);
+
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -1683,6 +1690,7 @@ export const layerTools = Layer.mergeAll(
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerBoardToolkit,
+  layerLazosRepliesToolkit,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,

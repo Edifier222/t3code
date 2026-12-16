@@ -132,6 +132,7 @@ export function makeReplayServerConfig(
       providerStatusCacheDir,
       worktreesDir,
       boardDir: path.join(baseDir, "kanban"),
+      lazosDir: path.join(baseDir, "lazos"),
       worktreeCheckoutCacheDir: path.join(providerStatusCacheDir, "worktree-checkouts"),
       workflowsDir: path.join(baseDir, "workflows"),
       attachmentsDir,
