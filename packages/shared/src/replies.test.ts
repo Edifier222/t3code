@@ -4,7 +4,6 @@ import {
   claimForSending,
   effectiveStatus,
   expireStaleSend,
-  normalizeSlackText,
   parseRepliesFile,
   type Reply,
   type ReplyInput,
@@ -163,7 +162,7 @@ describe("sending", () => {
 describe("sending on Slack", () => {
   const now = "2026-12-16T10:00:00Z";
   const later = "2026-12-16T10:05:00Z";
-  const draft = "Sure, **Thursday** works. See [the doc](https://x.co/a?b=1&c=2) & <@U1> - ok?";
+  const draft = "Sure, **Thursday** works.\nSee [the doc](https://x.co/a)";
   const approved = resolveReply(
     upsertReply(
       undefined,
@@ -182,6 +181,12 @@ describe("sending on Slack", () => {
     now,
   ) as Reply;
   const sending = claimForSending(approved, "thread-send-1", now) as Reply;
+  const report = {
+    sentMessageId: "1700000000.000300",
+    sentBody: draft,
+    channelId: "C123",
+    threadTs: "1700000000.000100",
+  };
 
   it("claims a reply with clean channel and message ids, and keeps its thread", () => {
     expect(sending.status).toBe("sending");
@@ -197,25 +202,46 @@ describe("sending on Slack", () => {
       expect(claimForSending(reply, "t", now)?.status).toBe("failed");
   });
 
-  it("is sent when Slack's mrkdwn copy starts with the approved text", () => {
-    const readBack =
-      "Sure, *Thursday* works. See <https://x.co/a?b=1&amp;c=2|the doc> &amp; <@U1> - ok?\nSent using @Claude";
-    expect(normalizeSlackText(readBack).startsWith(normalizeSlackText(draft))).toBe(true);
-    const sent = recordSendReport(
-      sending,
-      { sentMessageId: "1700000000.000300", sentBody: readBack },
-      later,
-    );
+  it("is sent when the report names the reply's channel and thread and the approved text", () => {
+    const sent = recordSendReport(sending, report, later);
     expect(sent.status).toBe("sent");
     expect(sent.sentMessageId).toBe("1700000000.000300");
-    expect(normalizeSlackText("&gt; quoted\n• item a &lt; b")).toBe(
-      normalizeSlackText("> quoted\n- item a < b"),
-    );
   });
 
-  it("fails when Slack sent other words", () => {
-    const mismatch = recordSendReport(sending, { sentBody: "Sure, Friday works." }, later);
-    expect(mismatch.status).toBe("failed");
-    expect(mismatch.failReason).toBe("What Slack sent doesn't match the approved text");
+  it("fails a send to another conversation or thread, or with other words", () => {
+    const cases: ReadonlyArray<[{ [K in keyof typeof report]?: string | undefined }, string]> = [
+      [{ channelId: "C999" }, "Slack posted it in a different conversation than the reply's"],
+      [{ threadTs: "1700000000.000999" }, "Slack posted it outside the reply's thread"],
+      [{ threadTs: undefined }, "Slack posted it outside the reply's thread"],
+      [{ sentMessageId: undefined }, "The send step didn't report the Slack message it posted"],
+      [
+        { sentBody: `${draft}\nAlso see #general` },
+        "What Slack sent doesn't match the approved text",
+      ],
+    ];
+    for (const [patch, reason] of cases) {
+      const result = recordSendReport(sending, { ...report, ...patch }, later);
+      expect(result.status).toBe("failed");
+      expect(result.failReason).toBe(reason);
+    }
+    const { threadTs: _thread, ...dm } = sending;
+    expect(recordSendReport(dm, report, later).failReason).toBe(
+      "Slack posted it in a thread instead of the conversation",
+    );
+    const { threadTs: _sent, ...dmReport } = report;
+    expect(recordSendReport(dm, dmReport, later).status).toBe("sent");
+  });
+
+  it("marks a send that never reported as maybe sent, until the person retries", () => {
+    const stale = expireStaleSend(sending, "2026-12-16T10:15:00Z");
+    expect(stale.status).toBe("failed");
+    expect(stale.maybeSent).toBe(true);
+    const retried = resolveReply(stale, { action: "retry" }, later) as Reply;
+    expect(retried.status).toBe("approved");
+    expect(retried.maybeSent).toBeUndefined();
+    expect(recordSendReport(stale, report, later).maybeSent).toBeUndefined();
+    expect(expireStaleSend({ ...sending, source: "gmail" }, "2026-12-16T10:15:00Z").maybeSent).toBe(
+      undefined,
+    );
   });
 });

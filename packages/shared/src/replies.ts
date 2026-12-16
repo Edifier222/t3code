@@ -40,7 +40,7 @@ type SendState =
   | "sendStartedAt"
   | "sentMessageId"
   | "sentAt";
-type ReplyState = SendState | "snoozedUntil" | "dismissReason" | "failReason";
+type ReplyState = SendState | "snoozedUntil" | "dismissReason" | "failReason" | "maybeSent";
 
 function withoutState(reply: Reply): Omit<Reply, ReplyState> {
   const {
@@ -53,6 +53,7 @@ function withoutState(reply: Reply): Omit<Reply, ReplyState> {
     snoozedUntil: _until,
     dismissReason: _reason,
     failReason: _fail,
+    maybeSent: _maybe,
     ...rest
   } = reply;
   return rest;
@@ -69,6 +70,7 @@ function stateOf(reply: Reply): Pick<Reply, ReplyState> {
     "snoozedUntil",
     "dismissReason",
     "failReason",
+    "maybeSent",
   ];
   return Object.fromEntries(
     keys.flatMap((key) => (reply[key] === undefined ? [] : [[key, reply[key]]])),
@@ -263,46 +265,46 @@ export function expireStaleSend(reply: Reply, now: string): Reply {
   if (reply.status !== "sending") return reply;
   const started = instant(reply.sendStartedAt ?? "");
   return Number.isNaN(started) || instant(now) - started >= SEND_REPORT_TIMEOUT_MS
-    ? failed(reply, "The send step didn't report back", now)
+    ? {
+        ...failed(reply, "The send step didn't report back", now),
+        ...(reply.source === "slack" ? { maybeSent: true } : {}),
+      }
     : reply;
 }
 
 const normalizeBody = (text: string) => text.replace(/\r/g, "").replace(/\s+/g, " ").trim();
 
 /**
- * Slack stores markdown as mrkdwn and reads it back escaped: links become `<url|text>`, `&<>` become
- * entities, bold is `*`. Both sides drop the markup and keep the words, so only the text compares.
- */
-export function normalizeSlackText(text: string): string {
-  return normalizeBody(
-    text
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&amp;/g, "&")
-      .replace(/\[([^\]]*)\]\(([^)\s]*)\)/g, "$1")
-      .replace(/<([^<>|]*)\|([^<>]*)>/g, "$2")
-      .replace(/<([^<>]*)>/g, "$1")
-      .replace(/^\s*(?:>\s?)+/gm, "")
-      .replace(/^\s*(?:[-*•]|#+)\s+/gm, "")
-      .replace(/[*_~`]/g, ""),
-  );
-}
-
-/**
- * Gmail may add the signature and the quoted original after the text, and Slack the "Sent using"
- * line, so what was sent only has to start with the approved draft. A late report still counts:
- * the message did go out.
+ * Gmail may add the signature and the quoted original after the text, so what was sent only has
+ * to start with the approved draft. Slack sends read nothing back: the report must name the
+ * reply's own channel and thread, and exactly the approved text. A late report still counts: the
+ * message did go out.
  */
 export function recordSendReport(reply: Reply, report: ReplySendReport, now: string): Reply {
   const service = reply.source === "slack" ? "Slack" : "Gmail";
-  const normalize = reply.source === "slack" ? normalizeSlackText : normalizeBody;
   if (report.error !== undefined && report.error.trim() !== "")
     return reply.status === "sending" ? failed(reply, report.error.trim(), now) : reply;
   if (report.sentBody === undefined)
     return failed(reply, `The send step didn't report what ${service} sent`, now);
-  if (!normalize(report.sentBody).startsWith(normalize(reply.draft)))
+  if (reply.source === "slack") {
+    if (report.channelId !== reply.sourceRef)
+      return failed(reply, "Slack posted it in a different conversation than the reply's", now);
+    if (report.threadTs !== reply.threadTs)
+      return failed(
+        reply,
+        reply.threadTs === undefined
+          ? "Slack posted it in a thread instead of the conversation"
+          : "Slack posted it outside the reply's thread",
+        now,
+      );
+    if (!SLACK_TS.test(report.sentMessageId ?? ""))
+      return failed(reply, "The send step didn't report the Slack message it posted", now);
+  }
+  const sent = normalizeBody(report.sentBody);
+  const draft = normalizeBody(reply.draft);
+  if (reply.source === "slack" ? sent !== draft : !sent.startsWith(draft))
     return failed(reply, `What ${service} sent doesn't match the approved text`, now);
-  const { failReason: _fail, ...rest } = reply;
+  const { failReason: _fail, maybeSent: _maybe, ...rest } = reply;
   return {
     ...rest,
     status: "sent",

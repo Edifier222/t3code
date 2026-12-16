@@ -67,6 +67,11 @@ export const Reply = Schema.Struct({
   sentMessageId: Schema.optionalKey(Schema.String),
   sentAt: Schema.optionalKey(Schema.String),
   failReason: Schema.optionalKey(Schema.String),
+  /**
+   * A Slack send thread stopped without reporting. Slack sends read nothing back, so it may have
+   * posted: the page asks the person to check before retrying.
+   */
+  maybeSent: Schema.optionalKey(Schema.Boolean),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -126,9 +131,14 @@ export const ReplyResolution = Schema.Struct({
 export type ReplyResolution = typeof ReplyResolution.Type;
 
 export const ReplySendReport = Schema.Struct({
+  /** The Gmail message id, or the Slack message ts. */
   sentMessageId: Schema.optional(Schema.String),
-  /** The text of the sent message, as Gmail or Slack returns it. */
+  /** Gmail: the sent message's body as Gmail returns it. Slack: the exact text passed to send. */
   sentBody: Schema.optional(Schema.String),
+  /** Slack: the channel id `slack_send_message` returned. */
+  channelId: Schema.optional(Schema.String),
+  /** Slack: the `thread_ts` passed to `slack_send_message`, when one was. */
+  threadTs: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
 });
 export type ReplySendReport = typeof ReplySendReport.Type;
