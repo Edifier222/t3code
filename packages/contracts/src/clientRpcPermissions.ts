@@ -89,6 +89,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lazosRepliesResolve]: AuthOrchestrationOperateScope,
   // Starts an agent thread that rewrites a draft.
   [WS_METHODS.lazosRepliesPolish]: AuthOrchestrationOperateScope,
+  // Changes what LazOS agents may do without asking, pauses them, or writes a backup.
+  [WS_METHODS.lazosControl]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

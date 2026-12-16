@@ -21,6 +21,8 @@ export interface GateScriptInput {
   readonly runsPath: string;
   /** A file holding the epoch second the job may run again after a usage limit. */
   readonly holdPath: string;
+  /** Present while the person has paused all LazOS agents. */
+  readonly pausedPath: string;
   readonly precheck?: {
     /** Shell command whose stdout is the job's input. A non-zero exit skips the run as failed. */
     readonly command: string;
@@ -31,7 +33,7 @@ export interface GateScriptInput {
 
 /**
  * The gate T3 runs before each scheduled run: exit 0 runs it, anything else skips it. It skips
- * while a usage-limit hold lasts and, with a precheck, when the precheck's output matches what the
+ * while the person has paused all agents, while a usage-limit hold lasts and, with a precheck, when the precheck's output matches what the
  * last successful run saw. Each skip is a ledger line. The upkeep service promotes `pending` to
  * `sha` only when the run succeeds, so a failed run sees the same input again.
  */
@@ -42,9 +44,11 @@ export function buildGateScript(input: GateScriptInput): string {
     `job=${shellQuote(input.job)}`,
     `runs=${shellQuote(input.runsPath)}`,
     `hold=${shellQuote(input.holdPath)}`,
+    `paused=${shellQuote(input.pausedPath)}`,
     "now() { date -u +%Y-%m-%dT%H:%M:%SZ; }",
     `skip() { printf '{"job":"%s","startedAt":"%s","outcome":"skipped","skipReason":"%s"}\\n' "$job" "$(now)" "$1" >> "$runs"; exit 1; }`,
     `fail() { printf '{"job":"%s","startedAt":"%s","outcome":"failed","error":"%s"}\\n' "$job" "$(now)" "$1" >> "$runs"; exit 1; }`,
+    '[ -s "$paused" ] && skip paused',
     'if [ -f "$hold" ]; then',
     '  until=$(cat "$hold" 2>/dev/null)',
     "  case \"$until\" in ''|*[!0-9]*) until=0 ;; esac",

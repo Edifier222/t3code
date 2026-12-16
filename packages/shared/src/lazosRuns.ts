@@ -27,8 +27,8 @@ export const LazosRunEntry = Schema.Struct({
   startedAt: Schema.String,
   endedAt: Schema.optionalKey(Schema.String),
   outcome: Schema.Literals(["succeeded", "failed", "skipped"]),
-  /** Why a run was skipped: its precheck saw nothing new, or the job waits for a usage reset. */
-  skipReason: Schema.optionalKey(Schema.Literals(["precheck", "hold"])),
+  /** Why a run was skipped: its precheck saw nothing new, the job waits for a usage reset, or the person paused all agents. */
+  skipReason: Schema.optionalKey(Schema.Literals(["precheck", "hold", "paused"])),
   /** `catch-up`: the one run for slots missed while the server was off or asleep. `retry`: after a usage reset. */
   trigger: Schema.optionalKey(Schema.Literals(["scheduled", "catch-up", "retry"])),
   /** Slots this run stood in for besides its own. */

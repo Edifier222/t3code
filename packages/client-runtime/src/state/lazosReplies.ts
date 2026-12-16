@@ -17,5 +17,10 @@ export function createLazosRepliesAtoms<R, E>(
       label: "environment-data:lazos:replies-polish",
       tag: WS_METHODS.lazosRepliesPolish,
     }),
+    /** Gates, Pause all agents and backups. */
+    control: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:lazos:control",
+      tag: WS_METHODS.lazosControl,
+    }),
   };
 }

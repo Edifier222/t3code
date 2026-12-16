@@ -26,6 +26,7 @@ describe("buildGateScript", () => {
       dir,
       runs: NodePath.join(dir, "runs.jsonl"),
       hold: NodePath.join(dir, "hold"),
+      paused: NodePath.join(dir, "paused"),
       input: NodePath.join(dir, "input.txt"),
       script: NodePath.join(dir, "gate.sh"),
     };
@@ -35,6 +36,7 @@ describe("buildGateScript", () => {
         job: "github-prs",
         runsPath: paths.runs,
         holdPath: paths.hold,
+        pausedPath: paths.paused,
         ...(precheck ? { precheck: { command: `cat '${paths.input}'`, dir } } : {}),
       }),
     );
@@ -51,6 +53,19 @@ describe("buildGateScript", () => {
     expect(gate()).toBe(1);
     expect(ledger()).toMatchObject([{ job: "github-prs", outcome: "skipped", skipReason: "hold" }]);
     NodeFS.writeFileSync(paths.hold, "1");
+    expect(gate()).toBe(0);
+  });
+
+  it("skips every run while all agents are paused, before its precheck", () => {
+    const { paths, gate, ledger } = setup(true);
+    NodeFS.writeFileSync(paths.input, "pr-1 SUCCESS\n");
+    NodeFS.writeFileSync(paths.paused, "2026-12-16T09:00:00.000Z");
+    expect(gate()).toBe(1);
+    expect(ledger()).toMatchObject([
+      { job: "github-prs", outcome: "skipped", skipReason: "paused" },
+    ]);
+    expect(NodeFS.existsSync(NodePath.join(paths.dir, PRECHECK_OUT))).toBe(false);
+    NodeFS.rmSync(paths.paused);
     expect(gate()).toBe(0);
   });
 

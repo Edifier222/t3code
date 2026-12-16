@@ -254,3 +254,45 @@ export class LazosRepliesError extends Schema.TaggedError<LazosRepliesError>()(
   "LazosRepliesError",
   { message: Schema.String },
 ) {}
+
+/**
+ * LazOS Gates: each kind of action an agent can take has one level. Messages to people never go
+ * below `approve`; deleting mail is never allowed. `<lazosDir>/gates.json` holds the person's levels.
+ */
+export const LazosGateKind = Schema.Literals([
+  "email",
+  "slack-message",
+  "jira-comment",
+  "pr-comment",
+  "pr-reviewer-request",
+  "calendar-invite",
+  "pr-push",
+  "jira-status",
+  "board-move",
+  "mark-read",
+  "mail-delete",
+]);
+export type LazosGateKind = typeof LazosGateKind.Type;
+
+/** `run`: no prompt. `approve`: the person approves each. `draft-only`: the agent may only prepare. */
+export const LazosGateLevel = Schema.Literals(["run", "approve", "draft-only"]);
+export type LazosGateLevel = typeof LazosGateLevel.Type;
+
+export const LazosControlInput = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literal("setGate"),
+    kind: LazosGateKind,
+    level: LazosGateLevel,
+  }),
+  /** Hides the current promotion suggestion for a kind until a new clean streak. */
+  Schema.Struct({ action: Schema.Literal("dismissPromotion"), kind: LazosGateKind }),
+  Schema.Struct({ action: Schema.Literal("setPaused"), paused: Schema.Boolean }),
+  Schema.Struct({ action: Schema.Literal("backUpNow") }),
+]);
+export type LazosControlInput = typeof LazosControlInput.Type;
+
+export const LazosControlResult = Schema.Struct({
+  /** The backup written by `backUpNow`. */
+  backupPath: Schema.optionalKey(Schema.String),
+});
+export type LazosControlResult = typeof LazosControlResult.Type;

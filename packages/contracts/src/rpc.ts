@@ -519,6 +519,8 @@ import {
   LazosRepliesResolveInput,
   LazosRepliesResolveResult,
   LazosReplyPolishInput,
+  LazosControlInput,
+  LazosControlResult,
   Reply,
 } from "./lazosReplies.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
@@ -701,6 +703,7 @@ export const WS_METHODS = {
 
   lazosRepliesResolve: "lazos.replies.resolve",
   lazosRepliesPolish: "lazos.replies.polish",
+  lazosControl: "lazos.control",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2626,6 +2629,13 @@ const WsLazosRepliesPolishRpc = Rpc.make(WS_METHODS.lazosRepliesPolish, {
   error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
 });
 
+/** LazOS Gates, Pause all agents and backups. The server owns gates.json and the agents' rules. */
+const WsLazosControlRpc = Rpc.make(WS_METHODS.lazosControl, {
+  payload: LazosControlInput,
+  success: LazosControlResult,
+  error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2822,6 +2832,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksUpsertRpc,
   WsLazosRepliesResolveRpc,
   WsLazosRepliesPolishRpc,
+  WsLazosControlRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

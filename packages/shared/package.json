@@ -672,6 +672,10 @@
       "types": "./src/lazosRuns.ts",
       "import": "./src/lazosRuns.ts"
     },
+    "./lazosControl": {
+      "types": "./src/lazosControl.ts",
+      "import": "./src/lazosControl.ts"
+    },
     "./atomicWrite": {
       "types": "./src/atomicWrite.ts",
       "import": "./src/atomicWrite.ts"

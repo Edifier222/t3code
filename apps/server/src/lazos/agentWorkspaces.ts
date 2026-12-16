@@ -1,3 +1,10 @@
+import {
+  DEFAULT_GATES,
+  GATE_KINDS,
+  type GateRules,
+  type LazosGateKind,
+} from "@t3tools/shared/lazosControl";
+
 /**
  * The folders LazOS's mail and Slack agents run in. All read untrusted messages, so each folder's
  * Claude project settings allow only the tools its role needs and deny the dangerous rest; anything
@@ -227,6 +234,11 @@ const ROLE_TOOLS: Record<
     readonly t3: ReadonlyArray<string>;
     /** Full names of other connectors' tools the role may call. */
     readonly others?: ReadonlyArray<string>;
+    /**
+     * Gate kinds the role carries out only after the person approved that exact action in LazOS,
+     * so `approve` is already met. A role without this reads outside text and may only read and draft.
+     */
+    readonly executes?: ReadonlyArray<LazosGateKind>;
   }
 > = {
   inbox: {
@@ -238,6 +250,7 @@ const ROLE_TOOLS: Record<
     connector: "gmail",
     allowed: ["get_thread", "get_message", "reply", "update_message_labels"],
     t3: ["lazos_reply_send_report"],
+    executes: ["email"],
   },
   "slack-inbox": {
     connector: "slack",
@@ -257,12 +270,14 @@ const ROLE_TOOLS: Record<
     connector: "slack",
     allowed: ["slack_send_message"],
     t3: ["lazos_reply_send_report"],
+    executes: ["slack-message"],
   },
   // Same as slack-send, but it can only save to the person's drafts, never post.
   "slack-draft": {
     connector: "slack",
     allowed: ["slack_send_message_draft"],
     t3: ["lazos_reply_send_report"],
+    executes: [],
   },
   // Rewrites one draft from its brief alone: no mail, no Slack, and it can change only that draft.
   polish: {
@@ -302,16 +317,100 @@ const BUILTIN_DENIED = [
   "Agent",
 ];
 
+const atlassian = (tool: string) => `mcp__claude_ai_Atlassian_MCP__${tool}`;
+const calendar = (tool: string) => `mcp__claude_ai_Google_Calendar__${tool}`;
+
+/**
+ * The tools behind each Gate kind. Gmail can't tell archiving from other label changes, so
+ * archiving is held off only by the roles' own lists; trash and spam are always denied.
+ */
+export const GATE_TOOLS: Readonly<Record<LazosGateKind, ReadonlyArray<string>>> = {
+  email: [gmail("reply"), gmail("send_message"), gmail("forward")],
+  "slack-message": [slack("slack_send_message"), slack("slack_schedule_message")],
+  "jira-comment": [atlassian("addOrEditJiraIssueComment")],
+  "pr-comment": [
+    t3("pull_request_respond"),
+    t3("pull_request_review"),
+    t3("comment_on_issue"),
+    "Bash(gh pr comment:*)",
+    "Bash(gh pr review:*)",
+    "Bash(gh issue comment:*)",
+  ],
+  "pr-reviewer-request": [t3("pull_request_update"), "Bash(gh pr edit:*)"],
+  "calendar-invite": [
+    calendar("create_event"),
+    calendar("update_event"),
+    calendar("delete_event"),
+    calendar("respond_to_event"),
+  ],
+  "pr-push": ["Bash(git push:*)", "Bash(gh pr create:*)", t3("pull_request_create")],
+  "jira-status": [atlassian("transitionJiraIssue")],
+  "board-move": [t3("t3_board_move")],
+  "mark-read": [gmail("update_message_labels"), gmail("unlabel_message"), gmail("unlabel_thread")],
+  "mail-delete": [
+    gmail("trash_message"),
+    gmail("trash_thread"),
+    gmail("mark_message_spam"),
+    gmail("mark_thread_spam"),
+  ],
+};
+
 export interface LazosAgentSettings {
   readonly permissions: {
     readonly allow: ReadonlyArray<string>;
     readonly deny: ReadonlyArray<string>;
+    readonly ask: ReadonlyArray<string>;
     readonly disableBypassPermissionsMode: "disable";
   };
 }
 
+/** A deny rule for a whole server or for Bash already covers this tool. */
+const coveredBy = (deny: ReadonlyArray<string>, tool: string) =>
+  deny.some(
+    (rule) =>
+      rule === tool ||
+      tool.startsWith(`${rule}__`) ||
+      (rule === "Bash" && tool.startsWith("Bash(")),
+  );
+
+/**
+ * Applies the Gates to a role's lists. Gates only tighten a role, never widen it: `draft-only`
+ * and forbidden kinds are denied, `approve` asks unless the role carries out an action the person
+ * already approved in LazOS, and roles that read outside text may take no gated action at all.
+ */
+function applyGates(
+  role: LazosAgentRole,
+  rules: GateRules,
+  lists: { readonly allow: ReadonlyArray<string>; readonly deny: ReadonlyArray<string> },
+) {
+  const { executes } = ROLE_TOOLS[role];
+  const allow = [...lists.allow];
+  const deny = [...lists.deny];
+  const ask: string[] = [];
+  for (const kind of GATE_KINDS) {
+    const rule = rules[kind];
+    for (const tool of GATE_TOOLS[kind]) {
+      const approvedInLazos = executes?.includes(kind) === true && allow.includes(tool);
+      const target =
+        rule === "forbidden" || rule === "draft-only" || executes === undefined
+          ? deny
+          : rule === "approve" && !approvedInLazos
+            ? ask
+            : null;
+      if (target === null) continue;
+      const index = allow.indexOf(tool);
+      if (index !== -1) allow.splice(index, 1);
+      if (!coveredBy(deny, tool) && !target.includes(tool)) target.push(tool);
+    }
+  }
+  return { allow, deny, ask };
+}
+
 /** `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. */
-export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
+export function lazosAgentSettings(
+  role: LazosAgentRole,
+  rules: GateRules = DEFAULT_GATES,
+): LazosAgentSettings {
   const { connector, allowed, t3: t3Allowed, others = [] } = ROLE_TOOLS[role];
   const [tools, name, otherServers] =
     connector === "gmail"
@@ -319,15 +418,20 @@ export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
       : connector === "slack"
         ? ([SLACK_TOOLS, slack, [GMAIL_SERVER]] as const)
         : ([[], slack, [GMAIL_SERVER, SLACK_SERVER]] as const);
+  const { allow, deny, ask } = applyGates(role, rules, {
+    allow: [...allowed.map(name), ...others, ...t3Allowed.map(t3)],
+    deny: [
+      ...BUILTIN_DENIED,
+      ...tools.filter((tool) => !allowed.includes(tool)).map(name),
+      ...otherServers,
+      ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
+    ],
+  });
   return {
     permissions: {
-      allow: [...allowed.map(name), ...others, ...t3Allowed.map(t3)],
-      deny: [
-        ...BUILTIN_DENIED,
-        ...tools.filter((tool) => !allowed.includes(tool)).map(name),
-        ...otherServers,
-        ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
-      ],
+      allow,
+      deny,
+      ask,
       // Even if the person switches a thread here to Full access, nothing skips these rules.
       disableBypassPermissionsMode: "disable",
     },
@@ -407,4 +511,22 @@ export function planAboutMeSync(
     ...(promoteFrom === undefined ? {} : { promoteFrom }),
     writeTo: LAZOS_PROFILE_ROLES.filter((role) => copies.get(role) !== contents),
   };
+}
+
+/**
+ * The Gate kind an approval prompt was about, from the tool or command it names. Claude's prompt
+ * text isn't a contract, so an unmatched prompt counts toward nothing.
+ */
+export function gateKindOfRequest(text: string): LazosGateKind | null {
+  const needles = (short: boolean) =>
+    GATE_KINDS.flatMap((kind) =>
+      GATE_TOOLS[kind].map((tool) => {
+        if (tool.startsWith("Bash(")) return [kind, tool.slice(5, tool.indexOf(":"))] as const;
+        return [kind, short ? tool.slice(tool.lastIndexOf("__") + 2) : tool] as const;
+      }),
+    );
+  // Full tool names first, so a short name inside another tool's name can't win.
+  for (const short of [false, true])
+    for (const [kind, needle] of needles(short)) if (text.includes(needle)) return kind;
+  return null;
 }

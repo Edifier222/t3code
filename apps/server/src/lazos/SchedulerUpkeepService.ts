@@ -21,6 +21,7 @@ import {
   serializeRunEntry,
   trimRunsFile,
 } from "@t3tools/shared/lazosRuns";
+import { PAUSED_FILE_NAME } from "@t3tools/shared/lazosControl";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
   LAZOS_CONFIG_FILE_NAME,
@@ -45,6 +46,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { LAZOS_AGENTS_DIR, type LazosAgentRole } from "./agentWorkspaces.ts";
+import * as LazosControlService from "./LazosControlService.ts";
 import {
   buildGateScript,
   gateCommand,
@@ -106,6 +108,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
+  const control = yield* LazosControlService.LazosControlService;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const upkeepDir = path.join(config.lazosDir, UPKEEP_DIR);
@@ -154,6 +157,7 @@ const make = Effect.gen(function* () {
           job,
           runsPath,
           holdPath: holdPath(job),
+          pausedPath: path.join(config.lazosDir, PAUSED_FILE_NAME),
           ...(precheck === undefined ? {} : { precheck: { command: precheck, dir: roleDir(job) } }),
         }),
       }).pipe(Effect.provide(context));
@@ -357,6 +361,7 @@ const make = Effect.gen(function* () {
         Math.max(lastStart.get(entry.job) ?? 0, Date.parse(entry.startedAt) || 0),
       );
     const previous = new Map<string, ScheduledTask>();
+    const launched = new Set<string>();
     const catchingUp = new Set<string>();
 
     /** Keeps each LazOS task's gate current, for setups made before gates existed. */
@@ -405,6 +410,22 @@ const make = Effect.gen(function* () {
               .pipe(Effect.tapCause(() => Effect.sync(() => catchingUp.delete(task.id)))),
           );
           continue;
+        }
+
+        // Why it runs, for Home: the schedule, or LazOS's catch-up or retry.
+        if (task.lastRunStatus === "running" && task.lastRunAt !== null && task.threadId !== null) {
+          const key = `${task.id}@${task.lastRunAt}`;
+          if (!launched.has(key)) {
+            launched.add(key);
+            const trigger = (yield* Ref.get(pending)).get(task.id);
+            yield* control.recordLaunch({
+              threadId: task.threadId,
+              at: task.lastRunAt,
+              cause: trigger?.trigger ?? "scheduled",
+              taskId: task.id,
+              subject: task.title,
+            });
+          }
         }
 
         const startedAt = task.lastRunAt;

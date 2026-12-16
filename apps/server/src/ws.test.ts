@@ -180,6 +180,7 @@ import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
+import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -1678,6 +1679,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Layer.mock(RepliesService.RepliesService)({ path: "" }),
   Layer.mock(LazosAgentsService.LazosAgentsService)({}),
+  Layer.mock(LazosControlService.LazosControlService)({}),
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),

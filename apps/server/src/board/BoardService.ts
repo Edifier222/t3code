@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { PAUSED_FILE_NAME, pausedSince } from "@t3tools/shared/lazosControl";
 import {
   agentFor,
   autoMove,
@@ -213,6 +214,7 @@ const make = Effect.gen(function* () {
     states: ReadonlyMap<string, BoardThreadState>,
     environmentId: string,
     inFlight: ReadonlySet<string>,
+    paused: boolean,
   ) {
     const now = yield* DateTime.now;
     const stamp = DateTime.formatIso(now);
@@ -263,7 +265,8 @@ const make = Effect.gen(function* () {
         .filter((card) => usesProjectFolder(card, latestRun(card)?.role))
         .map((card) => card.projectId),
     );
-    let slots = MAX_RUNNING_AGENTS - running.length;
+    // While LazOS agents are paused, cards still move but no new step starts.
+    let slots = paused ? 0 : MAX_RUNNING_AGENTS - running.length;
     const claims: Claim[] = [];
     const blocks: Array<{ cardId: string; reason: string }> = [];
     for (const card of sortCards(own())) {
@@ -402,8 +405,13 @@ const make = Effect.gen(function* () {
     const board = yield* parse(text);
     const states = yield* threadStates(liveCards(board));
     const inFlight = yield* Ref.get(launching);
+    const paused = pausedSince(
+      yield* fs
+        .readFileString(path.join(config.lazosDir, PAUSED_FILE_NAME))
+        .pipe(Effect.orElseSucceed(() => "")),
+    );
     const [, claims] = yield* updateWith((current) =>
-      plan(current, states, environmentId, inFlight),
+      plan(current, states, environmentId, inFlight, paused !== null),
     );
     if (claims.length === 0) return;
     yield* Ref.update(launching, (current) => {

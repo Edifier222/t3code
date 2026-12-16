@@ -131,6 +131,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.lazosRepliesResolve]: "lazos",
   [WS_METHODS.lazosRepliesPolish]: "lazos",
+  [WS_METHODS.lazosControl]: "lazos",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",
   [WS_METHODS.scheduledTasksDelete]: "scheduledTasks",
   [WS_METHODS.scheduledTasksRunNow]: "scheduledTasks",

@@ -2,7 +2,14 @@ import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
 import { ReplyAgentResolution } from "../mcp/toolkits/lazos/tools.ts";
-import { lazosAgentSettings, planAboutMeSync, trustClaudeProjects } from "./agentWorkspaces.ts";
+import { DEFAULT_GATES, parseGatesFile } from "@t3tools/shared/lazosControl";
+
+import {
+  gateKindOfRequest,
+  lazosAgentSettings,
+  planAboutMeSync,
+  trustClaudeProjects,
+} from "./agentWorkspaces.ts";
 
 it("lets each mail and Slack agent use only its own tools", () => {
   const inbox = lazosAgentSettings("inbox");
@@ -181,4 +188,69 @@ it("moves the first role's profile up when there is no top-level one yet", () =>
     ),
   ).toEqual({ contents: "slack me", promoteFrom: "slack-inbox", writeTo: ["inbox", "polish"] });
   expect(planAboutMeSync(null, new Map([["inbox", null]]))).toBeNull();
+});
+
+it("turns the Gates into each folder's Claude allow, ask and deny lists", () => {
+  const send = lazosAgentSettings("send").permissions;
+  // The person approved the exact reply in LazOS; marking it read runs by default.
+  expect(send.allow).toContain("mcp__claude_ai_Gmail__reply");
+  expect(send.allow).toContain("mcp__claude_ai_Gmail__update_message_labels");
+  // Other approve-level actions always ask, even where the person's own settings allow them.
+  expect(send.ask).toContain("mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment");
+  expect(send.ask).not.toContain("mcp__claude_ai_Gmail__reply");
+  expect(send.ask).not.toContain("mcp__claude_ai_Gmail__update_message_labels");
+
+  const asked = lazosAgentSettings("send", {
+    ...DEFAULT_GATES,
+    "mark-read": "approve",
+  }).permissions;
+  expect(asked.allow).not.toContain("mcp__claude_ai_Gmail__update_message_labels");
+  expect(asked.ask).toContain("mcp__claude_ai_Gmail__update_message_labels");
+
+  const draftOnly = lazosAgentSettings("send", {
+    ...DEFAULT_GATES,
+    email: "draft-only",
+  }).permissions;
+  expect(draftOnly.allow).not.toContain("mcp__claude_ai_Gmail__reply");
+  expect(draftOnly.deny).toContain("mcp__claude_ai_Gmail__reply");
+
+  // Agents that read outside text take no gated action, even one set to run.
+  const meetingPrep = lazosAgentSettings("meeting-prep", {
+    ...DEFAULT_GATES,
+    "jira-status": "run",
+  }).permissions;
+  expect(meetingPrep.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Google_Calendar__create_event",
+      "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+    ]),
+  );
+  // Deny rules already covered by a whole server or by Bash aren't repeated.
+  expect(meetingPrep.deny).not.toContain("Bash(git push:*)");
+  expect(meetingPrep.deny).not.toContain("mcp__claude_ai_Gmail__trash_thread");
+});
+
+it("never lets a hand-edited gates.json loosen a message or allow deleting mail", () => {
+  const gates = parseGatesFile(
+    JSON.stringify({ rules: { email: "run", "slack-message": "run", "mail-delete": "run" } }),
+  );
+  expect(gates.rules.email).toBe("approve");
+  expect(gates.rules["mail-delete"]).toBe("forbidden");
+  const slackSend = lazosAgentSettings("slack-send", gates.rules).permissions;
+  expect(slackSend.allow).toContain("mcp__claude_ai_Slack__slack_send_message");
+  const send = lazosAgentSettings("send", gates.rules).permissions;
+  expect(send.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Gmail__trash_message",
+      "mcp__claude_ai_Gmail__trash_thread",
+    ]),
+  );
+});
+
+it("finds the Gate kind an approval prompt names", () => {
+  expect(gateKindOfRequest("Claude wants to use mcp__claude_ai_Gmail__update_message_labels")).toBe(
+    "mark-read",
+  );
+  expect(gateKindOfRequest("git push origin feature")).toBe("pr-push");
+  expect(gateKindOfRequest("Read about-me.md")).toBeNull();
 });

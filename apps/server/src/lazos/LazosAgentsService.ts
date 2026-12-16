@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { GATES_FILE_NAME, type GateRules, type LazosGateKind } from "@t3tools/shared/lazosControl";
 import {
   ABOUT_ME_FILE_NAME,
   sendingReady,
@@ -29,6 +30,7 @@ import {
 } from "@t3tools/shared/replies";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -44,6 +46,7 @@ import * as NodeOS from "node:os";
 
 import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -57,6 +60,7 @@ import {
   SLACK_TASK_TITLE,
 } from "./slackPrompts.ts";
 import {
+  gateKindOfRequest,
   LAZOS_AGENT_ROLES,
   LAZOS_AGENTS_DIR,
   LAZOS_PROFILE_ROLES,
@@ -66,6 +70,7 @@ import {
   serializeLazosAgentSettings,
   trustClaudeProjects,
 } from "./agentWorkspaces.ts";
+import * as LazosControlService from "./LazosControlService.ts";
 import * as RepliesService from "./RepliesService.ts";
 import {
   buildGithubPrsPrompt,
@@ -151,6 +156,12 @@ const SOURCE_ROLES = {
   slack: { inbox: "slack-inbox", send: "slack-send" },
 } as const satisfies Record<ReplySource, { inbox: LazosAgentRole; send: LazosAgentRole }>;
 const SLACK_USER_ID = /^[UW][A-Z0-9]+$/;
+/** The Gate each source's sends pass. */
+const SOURCE_GATE = { gmail: "email", slack: "slack-message" } as const satisfies Record<
+  ReplySource,
+  LazosGateKind
+>;
+const SEND_WAIT_MS = 6 * 60 * 60_000;
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -162,6 +173,8 @@ const make = Effect.gen(function* () {
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const projects = yield* ProjectService.ProjectService;
   const upkeep = yield* SchedulerUpkeepService.SchedulerUpkeepService;
+  const control = yield* LazosControlService.LazosControlService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const configPath = path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME);
@@ -208,14 +221,18 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  /** Watches the folder, not the file: editors that save by renaming replace the file itself. */
-  const watchAboutMe = fs.watch(config.lazosDir).pipe(
-    Stream.filter((event) => path.basename(event.path) === ABOUT_ME_FILE_NAME),
+  /**
+   * Watches the folder, not the files: editors that save by renaming replace the file itself. A
+   * change to gates.json, from Home or by hand, rewrites every agent folder's Claude rules.
+   */
+  const watchLazosDir = fs.watch(config.lazosDir).pipe(
+    Stream.map((event) => path.basename(event.path)),
+    Stream.filter((name) => name === ABOUT_ME_FILE_NAME || name === GATES_FILE_NAME),
     // A save emits several events, and fs.watch can fire before content is flushed.
     Stream.debounce(Duration.millis(200)),
-    Stream.runForEach(() => syncAboutMe),
+    Stream.runForEach((name) => (name === GATES_FILE_NAME ? refreshAgentFolders : syncAboutMe)),
     Effect.catchCause((cause) =>
-      Effect.logWarning("LazOS is not watching about-me.md for changes", { cause }),
+      Effect.logWarning("LazOS is not watching about-me.md and gates.json for changes", { cause }),
     ),
   );
 
@@ -244,24 +261,37 @@ const make = Effect.gen(function* () {
   );
 
   /** (Re)writes each role's folder, its Claude permission rules and its copy of the profile. */
-  const writeAgentWorkspaces = Effect.forEach(
-    LAZOS_AGENT_ROLES,
-    (role) =>
-      Effect.gen(function* () {
-        const claudeDir = path.join(roleDir(role), ".claude");
-        yield* fs.makeDirectory(claudeDir, { recursive: true });
-        yield* writeFileStringAtomically({
-          filePath: path.join(claudeDir, "settings.json"),
-          contents: serializeLazosAgentSettings(lazosAgentSettings(role)),
-        }).pipe(Effect.provide(context));
-      }),
-    { discard: true },
+  const writeAgentWorkspaces = Effect.flatMap(control.gates, ({ rules }: { rules: GateRules }) =>
+    Effect.forEach(
+      LAZOS_AGENT_ROLES,
+      (role) =>
+        Effect.gen(function* () {
+          const claudeDir = path.join(roleDir(role), ".claude");
+          yield* fs.makeDirectory(claudeDir, { recursive: true });
+          yield* writeFileStringAtomically({
+            filePath: path.join(claudeDir, "settings.json"),
+            contents: serializeLazosAgentSettings(lazosAgentSettings(role, rules)),
+          }).pipe(Effect.provide(context));
+        }),
+      { discard: true },
+    ),
   ).pipe(
     Effect.mapError(
       (cause) => new LazosSetupError({ detail: "The LazOS agent folders can't be written", cause }),
     ),
     Effect.andThen(() => syncAboutMe),
     Effect.andThen(() => trustAgentWorkspaces),
+  );
+
+  /** Rewrites the agent folders once a source is set up; before that only the profile is copied. */
+  const refreshAgentFolders = Effect.gen(function* () {
+    const lazos = yield* readConfig;
+    if (lazos?.gmail !== undefined || lazos?.slack !== undefined) yield* writeAgentWorkspaces;
+    else yield* syncAboutMe;
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LazOS could not apply its gates to the agent folders", { cause }),
+    ),
   );
 
   const roleProject = Effect.fn("LazosAgentsService.roleProject")(function* (role: LazosAgentRole) {
@@ -328,8 +358,44 @@ const make = Effect.gen(function* () {
     return projectId;
   }, setupLock.withPermits(1));
 
+  /**
+   * Once a send thread ends, each approval the person gave in it goes to the approvals ledger
+   * under the Gate kind it names, so a clean record can be suggested for promotion.
+   */
+  const observeApprovals = Effect.fn("LazosAgentsService.observeApprovals")(
+    function* (projectId: string, threadId: string) {
+      const thread = { projectId: ProjectId.make(projectId), threadId: ThreadId.make(threadId) };
+      yield* threads.waitForThread({ ...thread, timeoutMs: SEND_WAIT_MS });
+      const { runtimeRequests, turnItems } = yield* threads.getProjectThreadRecords(
+        thread,
+        ["runtimeRequests", "turnItems"],
+        { turnItemTypes: ["approval_request"] },
+      );
+      for (const item of turnItems) {
+        if (item.type !== "approval_request") continue;
+        const request = runtimeRequests.find((entry) => entry.id === item.requestId);
+        const kind = gateKindOfRequest(`${item.prompt ?? ""}\n${item.title ?? ""}`);
+        if (request?.decision === undefined || request.resolvedAt === null || kind === null)
+          continue;
+        yield* control.recordApproval({
+          kind,
+          at: DateTime.formatIso(request.resolvedAt),
+          outcome: request.decision.startsWith("accept") ? "approved" : "declined",
+          threadId,
+        });
+      }
+    },
+    (effect, _projectId, threadId) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not read a send thread's approvals", { threadId, cause }),
+        ),
+        Effect.forkDetach,
+      ),
+  );
+
   const launchSend = Effect.fn("LazosAgentsService.launchSend")(
-    function* (reply: Reply, lazos: LazosConfig) {
+    function* (reply: Reply, lazos: LazosConfig, rules: GateRules) {
       const threadId = reply.sendThreadId ?? "";
       const source = reply.source === "slack" ? lazos.slack : lazos.gmail;
       if (source === undefined) return;
@@ -365,6 +431,25 @@ const make = Effect.gen(function* () {
         createdBy: "system",
         creationSource: "server",
       });
+      const gate = SOURCE_GATE[reply.source];
+      const at = DateTime.formatIso(yield* DateTime.now);
+      yield* control.recordLaunch({
+        threadId,
+        at,
+        cause: asDraft ? "slack-draft" : "reply-send",
+        ...(asDraft ? {} : { gate, level: rules[gate] }),
+        approvedBy: "you",
+        ...(reply.approvedAt === undefined ? {} : { approvedAt: reply.approvedAt }),
+        subject: reply.from.name,
+      });
+      if (!asDraft)
+        yield* control.recordApproval({
+          kind: gate,
+          at: reply.approvedAt ?? at,
+          outcome: reply.previousDraft === undefined ? "approved" : "edited",
+          threadId,
+        });
+      yield* observeApprovals(projectId, threadId);
     },
     (effect, reply) =>
       effect.pipe(
@@ -386,18 +471,25 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  /** A source that is unset or disabled leaves its approved replies waiting; the page says why. */
+  /**
+   * A source that is unset or disabled leaves its approved replies waiting; the page says why.
+   * So does Pause all agents, and a source whose messages are set to draft only.
+   */
   const tick = Effect.gen(function* () {
+    if (yield* control.paused) return;
     const lazos = yield* readConfig;
     if (lazos === null) return;
-    const sources = (["gmail", "slack"] as const).filter((source) => sendingReady(lazos, source));
+    const { rules } = yield* control.gates;
+    const sources = (["gmail", "slack"] as const).filter(
+      (source) => sendingReady(lazos, source) && rules[SOURCE_GATE[source]] !== "draft-only",
+    );
     if (sources.length === 0) return;
     const claimed = yield* replies.claimSends({
       sources,
       slots: MAX_SENDS_IN_FLIGHT,
       newThreadId: randomUuidV4.pipe(Effect.map((id) => `thread:lazos-send:${id}`)),
     });
-    yield* Effect.forEach(claimed, (reply) => launchSend(reply, lazos), {
+    yield* Effect.forEach(claimed, (reply) => launchSend(reply, lazos, rules), {
       concurrency: "unbounded",
       discard: true,
     });
@@ -496,7 +588,8 @@ const make = Effect.gen(function* () {
 
   const start: LazosAgentsService["Service"]["start"] = () =>
     upkeep.start().pipe(
-      Effect.andThen(forkParked(watchAboutMe)),
+      Effect.andThen(control.start()),
+      Effect.andThen(forkParked(watchLazosDir)),
       Effect.andThen(
         forkParked(
           Effect.gen(function* () {
@@ -658,6 +751,10 @@ const make = Effect.gen(function* () {
       )).replies[id];
       if (reply === undefined)
         return yield* new LazosSetupError({ detail: `No reply with id ${id}.` });
+      if (yield* control.paused)
+        return yield* new LazosSetupError({
+          detail: "LazOS agents are paused. Unpause them on Home to polish.",
+        });
       const lazos = yield* readConfig;
       // Any source's setup will do: the polish agent uses no connector, only the instance.
       const source = lazos?.[reply.source] ?? lazos?.gmail ?? lazos?.slack;
@@ -707,6 +804,15 @@ const make = Effect.gen(function* () {
               ),
           ),
         );
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* control.recordLaunch({
+        threadId,
+        at: now,
+        cause: "polish",
+        approvedBy: "you",
+        approvedAt: now,
+        subject: reply.from.name,
+      });
       return started;
     },
   );
@@ -716,4 +822,5 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(LazosAgentsService, make).pipe(
   Layer.provideMerge(SchedulerUpkeepService.layer),
+  Layer.provideMerge(LazosControlService.layer),
 );
