@@ -6,10 +6,11 @@
 import { Option, Schema } from "effect";
 import {
   type Signal,
-  TodayFile,
-  type TodayHat,
-  type TodayItem,
-  type TodayMeeting,
+  type TodayFile,
+  TodayHat,
+  TodayItem,
+  TodayMeeting,
+  TodayMeetings,
   type TodayProposalInput,
   type TodayResolution,
   type TodayStatus,
@@ -17,9 +18,9 @@ import {
 
 import {
   addressesAgent,
-  dateOf,
   extractKeys,
   isDate,
+  localDayOf,
   normalizeKey,
   oneLine,
 } from "./lazosBrain.ts";
@@ -60,17 +61,52 @@ export const TODAY_LIMITS = {
   pending: 30,
   meetings: 40,
   attendees: 20,
+  /** Ids, addresses, source refs and hard keys. */
+  refChars: 200,
+  links: 20,
+  /** An ISO 8601 time with an offset is at most this long. */
+  timeChars: 40,
 } as const;
 
 export const emptyToday = (): TodayFile => ({ version: 1, hats: [...DEFAULT_HATS], items: {} });
 
-const decodeTodayFile = Schema.decodeUnknownOption(Schema.fromJsonString(TodayFile));
+const TodayFileShell = Schema.Struct({
+  version: Schema.Literal(1),
+  hats: Schema.optional(Schema.Unknown),
+  items: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  meetings: Schema.optional(Schema.Unknown),
+});
+const decodeShell = Schema.decodeUnknownOption(Schema.fromJsonString(TodayFileShell));
+const decodeHats = Schema.decodeUnknownOption(Schema.Array(TodayHat));
+const decodeItem = Schema.decodeUnknownOption(TodayItem);
+const decodeMeetings = Schema.decodeUnknownOption(TodayMeetings);
 
-/** A file that does not parse is kept on disk untouched; callers refuse to overwrite it. */
+/**
+ * A file that isn't a Today file at all is `null`: kept on disk untouched, and callers refuse to
+ * overwrite it. Inside one, an entry that doesn't read is left out (and goes at the next write),
+ * so one bad hand edit can't stop the whole list.
+ */
 export function parseTodayFile(contents: string): TodayFile | null {
   if (contents.trim() === "") return emptyToday();
-  return Option.getOrNull(decodeTodayFile(contents));
+  const shell = Option.getOrNull(decodeShell(contents));
+  if (shell === null) return null;
+  const items: Record<string, TodayItem> = {};
+  for (const [id, raw] of Object.entries(shell.items ?? {})) {
+    const item = Option.getOrNull(decodeItem(raw));
+    if (item !== null && item.id === id && isItemKey(id)) items[id] = item;
+  }
+  const meetings = Option.getOrNull(decodeMeetings(shell.meetings));
+  return {
+    version: 1,
+    hats: Option.getOrElse(decodeHats(shell.hats), () => [...DEFAULT_HATS]),
+    items,
+    ...(meetings === null ? {} : { meetings }),
+  };
 }
+
+/** Own entries only: an id like `constructor` must not find `Object.prototype`'s. */
+export const itemOf = (file: TodayFile, id: string): TodayItem | undefined =>
+  Object.hasOwn(file.items, id) ? file.items[id] : undefined;
 
 export function serializeTodayFile(file: TodayFile): string {
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -93,6 +129,15 @@ export function pendingProposals(file: TodayFile): TodayItem[] {
 }
 
 const KEY = /^[\w:.@/-]+$/;
+function isItemKey(key: string) {
+  return key.length <= TODAY_LIMITS.keyChars && KEY.test(key) && key !== "__proto__";
+}
+/** An id, address or ref from a source: one line, bounded. */
+const refOk = (value: string) => value.length <= TODAY_LIMITS.refChars && !/[\r\n]/.test(value);
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+/** An ISO 8601 time with an offset that names a real instant. */
+export const isTime = (value: string) =>
+  value.length <= TODAY_LIMITS.timeChars && TIME.test(value) && !Number.isNaN(Date.parse(value));
 
 function textRefusal(field: string, text: string, limit: number): string | null {
   if (oneLine(text) === "") return `\`${field}\` is empty.`;
@@ -108,24 +153,37 @@ function hatRefusal(file: TodayFile, hat: string | undefined): string | null {
 }
 
 /** Why an agent's proposal can't be stored, or `null`. */
-export function proposalRefusal(file: TodayFile, input: TodayProposalInput, now: string) {
-  if (input.key.length > TODAY_LIMITS.keyChars || !KEY.test(input.key))
+export function proposalRefusal(
+  file: TodayFile,
+  input: TodayProposalInput,
+  now: string,
+  today = localDayOf(Date.parse(now)),
+) {
+  if (!isItemKey(input.key))
     return `\`key\` must be up to ${TODAY_LIMITS.keyChars} letters, digits and : . @ / - _.`;
   const text =
     textRefusal("title", input.title, TODAY_LIMITS.titleChars) ??
     textRefusal("why", input.why, TODAY_LIMITS.whyChars);
   if (text !== null) return text;
   if (input.due !== undefined && !isDate(input.due)) return "`due` must be a `YYYY-MM-DD` day.";
-  if (input.person !== undefined && input.person.name.length > TODAY_LIMITS.nameChars)
-    return `\`person.name\` is over ${TODAY_LIMITS.nameChars} characters.`;
-  if ((input.links ?? []).length > 20) return "At most 20 `links`.";
+  if (input.person !== undefined) {
+    const name = textRefusal("person.name", input.person.name, TODAY_LIMITS.nameChars);
+    if (name !== null) return name;
+    if (!refOk(input.person.address))
+      return `\`person.address\` must be one line of at most ${TODAY_LIMITS.refChars} characters.`;
+  }
+  if (input.source !== undefined && !refOk(input.source.ref))
+    return `\`source.ref\` must be one line of at most ${TODAY_LIMITS.refChars} characters.`;
+  const links = input.links ?? [];
+  if (links.length > TODAY_LIMITS.links) return `At most ${TODAY_LIMITS.links} \`links\`.`;
+  if (!links.every(refOk))
+    return `Each link must be one line of at most ${TODAY_LIMITS.refChars} characters.`;
   const hat = hatRefusal(file, input.hat);
   if (hat !== null) return hat;
   const items = Object.values(file.items);
-  const day = dateOf(now);
   if (
-    items.filter((item) => item.inferred && dateOf(item.createdAt) === day).length >=
-    TODAY_LIMITS.proposalsPerDay
+    items.filter((item) => item.inferred && localDayOf(Date.parse(item.createdAt)) === today)
+      .length >= TODAY_LIMITS.proposalsPerDay
   )
     return `Today already holds ${TODAY_LIMITS.proposalsPerDay} proposals from today; wait for tomorrow.`;
   if (items.filter((item) => item.status === "proposed").length >= TODAY_LIMITS.pending)
@@ -163,7 +221,7 @@ export function proposeItem(
   brainLinks: ReadonlyArray<string>,
   proposedBy: string,
 ): { readonly file: TodayFile; readonly item: TodayItem } | string {
-  const existing = file.items[input.key];
+  const existing = itemOf(file, input.key);
   if (existing !== undefined) return { file, item: existing };
   const refusal = proposalRefusal(file, input, now);
   if (refusal !== null) return refusal;
@@ -231,7 +289,7 @@ export function resolveToday(
       updatedAt: now,
     });
   }
-  const item = file.items[resolution.id];
+  const item = itemOf(file, resolution.id);
   if (item === undefined) return `No To-do or Follow-up with id ${resolution.id}.`;
   const status = todayStatus(item, now);
   const base = { ...withoutState(item), updatedAt: now };
@@ -291,34 +349,61 @@ export function resolveToday(
   }
 }
 
-/** Why the look-around's meetings can't be stored, or the file with them. */
+/** Why a meeting can't be stored, or `null`. */
+function meetingRefusal(meeting: TodayMeeting, date: string): string | null {
+  if (meeting.id === "" || !refOk(meeting.id)) return "its id is empty or too long";
+  if (meeting.granolaId !== undefined && !refOk(meeting.granolaId))
+    return "`granolaId` is too long";
+  if (!isTime(meeting.startsAt)) return "`startsAt` isn't an ISO 8601 time with an offset";
+  if (meeting.endsAt !== undefined && !isTime(meeting.endsAt))
+    return "`endsAt` isn't an ISO 8601 time with an offset";
+  if (localDayOf(Date.parse(meeting.startsAt)) !== date) return `it isn't on ${date}`;
+  if (meeting.attendees.length > TODAY_LIMITS.attendees)
+    return `it has over ${TODAY_LIMITS.attendees} attendees`;
+  return (
+    textRefusal("title", meeting.title, TODAY_LIMITS.titleChars) ??
+    meeting.attendees
+      .map((name) => textRefusal("attendee", name, TODAY_LIMITS.nameChars))
+      .find((refusal) => refusal !== null) ??
+    null
+  );
+}
+
+/**
+ * The file with the day's meetings, and each meeting left out with why; or why none can be stored.
+ * `today` is the server's own day: only it and the days either side may be recorded.
+ */
 export function setMeetings(
   file: TodayFile,
   date: string,
   meetings: ReadonlyArray<TodayMeeting>,
   now: string,
-): TodayFile | string {
+  today: string,
+): { readonly file: TodayFile; readonly dropped: ReadonlyArray<string> } | string {
   if (!isDate(date)) return "`date` must be a `YYYY-MM-DD` day.";
+  const offset = (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  if (Math.abs(offset) > 1) return `\`date\` must be today (${today}) or a day either side.`;
   if (meetings.length > TODAY_LIMITS.meetings)
     return `At most ${TODAY_LIMITS.meetings} meetings a day.`;
+  const known = new Set(file.hats.map((hat) => hat.id));
+  const dropped: string[] = [];
+  const list: TodayMeeting[] = [];
   for (const meeting of meetings) {
-    if (Number.isNaN(instant(meeting.startsAt)))
-      return `Meeting ${meeting.id}: \`startsAt\` must be an ISO 8601 time.`;
-    const refusal = textRefusal("title", meeting.title, TODAY_LIMITS.titleChars);
-    if (refusal !== null) return `Meeting ${meeting.id}: ${refusal}`;
-    if (meeting.attendees.length > TODAY_LIMITS.attendees)
-      return `Meeting ${meeting.id}: at most ${TODAY_LIMITS.attendees} attendees.`;
-    const hat = hatRefusal(file, meeting.hat);
-    if (hat !== null) return `Meeting ${meeting.id}: ${hat}`;
-  }
-  const list = [...meetings]
-    .map((meeting) => ({
-      ...meeting,
+    const refusal = meetingRefusal(meeting, date);
+    if (refusal !== null) {
+      dropped.push(`${meeting.id.slice(0, 80)}: ${refusal}`);
+      continue;
+    }
+    const { hat, ...rest } = meeting;
+    list.push({
+      ...rest,
+      ...(hat !== undefined && known.has(hat) ? { hat } : {}),
       title: oneLine(meeting.title),
-      attendees: meeting.attendees.map((name) => oneLine(name).slice(0, TODAY_LIMITS.nameChars)),
-    }))
-    .sort((a, b) => instant(a.startsAt) - instant(b.startsAt));
-  return { ...file, meetings: { date, readAt: now, list } };
+      attendees: meeting.attendees.map(oneLine),
+    });
+  }
+  list.sort((a, b) => instant(a.startsAt) - instant(b.startsAt));
+  return { file: { ...file, meetings: { date, readAt: now, list } }, dropped };
 }
 
 export interface HatGroup {

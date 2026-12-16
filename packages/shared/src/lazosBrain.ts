@@ -59,7 +59,20 @@ export const isDate = (value: string) => {
 };
 /** Titles, sources and other one-line fields: a newline could start a fact line in the file. */
 export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+/** The calendar day an ISO time names as written; for stored dates, not for "today". */
 export const dateOf = (iso: string) => iso.slice(0, 10);
+/** The day it is at `ms` where this code runs: the person's own day on their Mac. */
+const localDayFormat = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export function localDayOf(ms: number): string {
+  const parts = Object.fromEntries(
+    localDayFormat.formatToParts(ms).map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
 export function slugify(text: string): string {
   const slug = text
