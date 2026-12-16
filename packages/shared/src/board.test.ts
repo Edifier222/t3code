@@ -1,0 +1,245 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  agentFor,
+  autoMove,
+  autoStart,
+  buildAgentBrief,
+  MAX_BUILD_ATTEMPTS,
+  type BoardCard,
+  emptyBoard,
+  mergeBoards,
+  parseBoardFile,
+  serializeBoardFile,
+  type BoardThreadState,
+} from "./board.ts";
+
+const card = (patch: Partial<BoardCard> = {}): BoardCard => ({
+  id: "c1",
+  title: "Task",
+  details: "",
+  column: "in_progress",
+  kind: "eng",
+  priority: "normal",
+  environmentId: "env",
+  projectId: "p1",
+  ticket: "",
+  agent: { instanceId: "claudeAgent", model: "claude-haiku-5-5" },
+  effort: "low",
+  plan: false,
+  baseBranch: "",
+  runtimeMode: "auto",
+  runs: [
+    { role: "build", environmentId: "env", threadId: "t1", startedAt: "2026-12-16T00:00:00Z" },
+  ],
+  autoKey: "",
+  createdAt: "2026-12-16T00:00:00Z",
+  updatedAt: "2026-12-16T00:00:00Z",
+  ...patch,
+});
+
+const thread = (status: string, patch: Partial<BoardThreadState> = {}): BoardThreadState => ({
+  status,
+  runId: "r1",
+  needsInput: false,
+  worktreePath: null,
+  branch: null,
+  title: "Thread",
+  ...patch,
+});
+
+describe("autoMove", () => {
+  it("moves a finished build to Review once, so a card moved back stays put", () => {
+    const move = autoMove(card(), thread("completed"));
+    expect(move?.column).toBe("review");
+    expect(
+      autoMove(card({ column: "in_progress", autoKey: move?.autoKey ?? "" }), thread("completed")),
+    ).toBeNull();
+  });
+
+  it("never pulls a card back from a later column", () => {
+    expect(autoMove(card({ column: "done" }), thread("completed"))).toBeNull();
+    expect(autoMove(card({ column: "qa" }), thread("failed"))).toBeNull();
+  });
+
+  it("sends a failed build to Blocked", () => {
+    expect(autoMove(card(), thread("failed"))?.column).toBe("blocked");
+  });
+
+  it("walks a finished step to the next column and stops in QA", () => {
+    const run = (role: "build" | "review" | "qa") => [
+      { role, environmentId: "env", threadId: "t1", startedAt: "2026-12-16T00:00:00Z" },
+    ];
+    const done = thread("completed");
+    expect(autoMove(card({ runs: run("build") }), done)?.column).toBe("review");
+    expect(autoMove(card({ column: "review", runs: run("review") }), done)?.column).toBe("qa");
+    expect(autoMove(card({ column: "qa", runs: run("qa") }), done)).toBeNull();
+  });
+});
+
+describe("autoStart", () => {
+  it("starts investigation for a new card in To do, never in Backlog", () => {
+    expect(autoStart(card({ column: "todo", runs: [] }), undefined)).toBe("investigate");
+    expect(autoStart(card({ column: "backlog", runs: [] }), undefined)).toBeNull();
+  });
+
+  it("starts the column's step only after the previous step finished", () => {
+    const moved = card({ column: "review" });
+    expect(autoStart(moved, thread("completed"))).toBe("review");
+    expect(autoStart(moved, thread("running"))).toBeNull();
+    expect(autoStart(moved, thread("completed", { needsInput: true }))).toBeNull();
+    expect(autoStart(card(), thread("completed"))).toBeNull();
+  });
+
+  it("keeps a card in investigation until the person gives the go-ahead", () => {
+    const chatting = card({
+      column: "todo",
+      runs: [
+        {
+          role: "investigate",
+          environmentId: "env",
+          threadId: "t1",
+          startedAt: "2026-12-16T00:00:00Z",
+        },
+      ],
+    });
+    expect(autoMove(chatting, thread("completed"))).toBeNull();
+    expect(autoStart(chatting, thread("completed"))).toBeNull();
+    const building = { ...chatting, column: "in_progress" as const };
+    expect(autoStart(building, thread("completed", { needsInput: true }))).toBe("build");
+    expect(autoStart(building, thread("running"))).toBeNull();
+  });
+
+  it("stops PM cards after the build step", () => {
+    expect(autoStart(card({ column: "review", kind: "pm" }), thread("completed"))).toBeNull();
+  });
+});
+
+describe("team behaviour", () => {
+  const build = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      role: "build" as const,
+      environmentId: "env",
+      threadId: `b${i}`,
+      startedAt: "2026-12-16T00:00:00Z",
+    }));
+  const reviewRun = {
+    role: "review" as const,
+    environmentId: "env",
+    threadId: "r1",
+    startedAt: "2026-12-16T00:00:00Z",
+  };
+
+  it("runs each step on its own model, falling back to the card's agent", () => {
+    const qa = { instanceId: "claudeAgent", model: "claude-sonnet-5-5", effort: "low" };
+    const withOverride = card({ stepAgents: { qa } });
+    expect(agentFor(withOverride, "qa")).toEqual(qa);
+    expect(agentFor(withOverride, "build")).toEqual({
+      instanceId: "claudeAgent",
+      model: "claude-haiku-5-5",
+      effort: "low",
+    });
+    expect(agentFor(card({ agent: null }), "build")).toBeNull();
+  });
+
+  it("restarts the build when review sends the card back, up to the build limit", () => {
+    const sentBack = card({ column: "in_progress", runs: [...build(1), reviewRun] });
+    expect(autoStart(sentBack, thread("completed"))).toBe("build");
+    const exhausted = card({
+      column: "in_progress",
+      runs: [...build(MAX_BUILD_ATTEMPTS), reviewRun],
+    });
+    expect(autoStart(exhausted, thread("completed"))).toBeNull();
+  });
+
+  it("does not move a card the reviewer already sent back", () => {
+    const sentBack = card({ column: "in_progress", runs: [...build(1), reviewRun] });
+    expect(autoMove(sentBack, thread("completed"))).toBeNull();
+  });
+
+  it("tells review and QA how to send work back, and to block at the limit", () => {
+    const once = buildAgentBrief(card({ runs: build(1) }), "review");
+    expect(once).toContain("card `c1` and column `in_progress`");
+    const atLimit = buildAgentBrief(card({ runs: build(MAX_BUILD_ATTEMPTS) }), "qa");
+    expect(atLimit).toContain("card `c1` and column `blocked`");
+    expect(buildAgentBrief(card({ runs: [] }), "investigate")).toContain(
+      "card `c1` and column `in_progress`",
+    );
+  });
+});
+
+describe("review fixes", () => {
+  const runOf = (role: "build" | "review" | "qa", i = 0) => ({
+    role,
+    environmentId: "env",
+    threadId: `${role}${i}`,
+    startedAt: "2026-12-16T00:00:00Z",
+  });
+
+  it("leaves cards untouched since the upgrade alone", () => {
+    const old = card({ column: "todo", runs: [], updatedAt: "2026-12-01T00:00:00Z" });
+    expect(autoStart(old, undefined, "2026-12-10T00:00:00Z")).toBeNull();
+    expect(
+      autoStart({ ...old, updatedAt: "2026-12-11T00:00:00Z" }, undefined, "2026-12-10T00:00:00Z"),
+    ).toBe("investigate");
+  });
+
+  it("blocks a sent-back card whose reviewer failed or that hit the build limit", () => {
+    const failed = card({ column: "in_progress", runs: [runOf("build"), runOf("review")] });
+    expect(autoMove(failed, thread("failed"))?.column).toBe("blocked");
+    const capped = card({
+      column: "in_progress",
+      runs: [runOf("build", 0), runOf("build", 1), runOf("build", 2), runOf("qa")],
+    });
+    expect(autoMove(capped, thread("completed"))?.column).toBe("blocked");
+    // QA finishing in its own column records nothing, so the later send-back still blocks.
+    const passed = { ...capped, column: "qa" as const };
+    expect(autoMove(passed, thread("completed"))).toBeNull();
+  });
+
+  it("does not hand off to the build while the investigation thread is unknown", () => {
+    const handedOff = card({
+      column: "in_progress",
+      runs: [{ role: "investigate", environmentId: "env", threadId: "i", startedAt: "x" }],
+    });
+    expect(autoStart(handedOff, undefined)).toBeNull();
+  });
+});
+
+describe("board file", () => {
+  it("keeps the later edit of each card and round-trips through JSON", () => {
+    const older = { ...emptyBoard(), cards: { c1: card({ title: "old" }) } };
+    const newer = {
+      ...emptyBoard(),
+      cards: { c1: card({ title: "new", updatedAt: "2026-12-16T01:00:00Z" }) },
+    };
+    const merged = mergeBoards(newer, older);
+    expect(merged.cards.c1?.title).toBe("new");
+    expect(parseBoardFile(serializeBoardFile(merged))).toEqual(merged);
+    expect(parseBoardFile("{ not json")).toBeNull();
+  });
+});
+
+describe("stopping and restarting steps", () => {
+  it("keeps a stopped step in its column, and moves it on once a resumed turn finishes", () => {
+    expect(autoMove(card(), thread("interrupted"))).toBeNull();
+    expect(autoStart(card(), thread("interrupted"))).toBeNull();
+    expect(autoMove(card(), thread("completed", { runId: "r2" }))?.column).toBe("review");
+  });
+
+  it("restarts a failed step when the person moves the card back from Blocked", () => {
+    const failed = card();
+    const move = autoMove(failed, thread("failed"));
+    expect(move?.column).toBe("blocked");
+    const movedBack = { ...failed, autoKey: move?.autoKey ?? "" };
+    expect(autoMove(movedBack, thread("failed"))).toBeNull();
+    expect(autoStart(movedBack, thread("failed"))).toBe("build");
+  });
+
+  it("runs the column's step again on request, once the current one is not busy", () => {
+    const asked = card({ column: "review", rerunAt: "2026-12-16T01:00:00Z" });
+    expect(autoStart(asked, thread("running"))).toBeNull();
+    expect(autoStart(asked, thread("completed"))).toBe("review");
+    expect(autoStart({ ...asked, column: "backlog" }, thread("completed"))).toBeNull();
+  });
+});

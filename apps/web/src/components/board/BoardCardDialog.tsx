@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "../ui/button";
@@ -16,11 +16,33 @@ import {
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
-import { BOARD_COLUMNS, type BoardCard, type BoardColumnId, type BoardRunRole } from "./boardModel";
+import {
+  BOARD_COLUMNS,
+  type BoardCard,
+  type BoardColumnId,
+  type BoardRunRole,
+  MAX_BUILD_ATTEMPTS,
+} from "./boardModel";
+import { ROLE_LABEL } from "./BoardPipeline";
+
+const STEPS = [
+  "investigate",
+  "build",
+  "review",
+  "qa",
+] as const satisfies ReadonlyArray<BoardRunRole>;
+
+export interface BoardRunEntry {
+  readonly key: string;
+  readonly role: BoardRunRole;
+  readonly title: string;
+  readonly startedAt: string;
+  readonly status: string | null;
+}
 
 export type CardDraft = Omit<
   BoardCard,
-  "id" | "runs" | "autoKey" | "createdAt" | "updatedAt" | "deletedAt"
+  "id" | "runs" | "autoKey" | "createdAt" | "updatedAt" | "deletedAt" | "blockedReason" | "rerunAt"
 >;
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -66,21 +88,37 @@ export function BoardCardDialog(props: {
   primaryEnvironmentId: EnvironmentId | null;
   projects: ReadonlyArray<EnvironmentProject>;
   providersByEnvironment: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>;
-  hasThread: boolean;
+  history: ReadonlyArray<BoardRunEntry>;
   onClose: () => void;
-  onSave: (draft: CardDraft, start: BoardRunRole | null) => Promise<void>;
-  onOpenThread: () => void;
+  onSave: (draft: CardDraft, start: boolean) => Promise<void>;
+  onOpenRun: (index: number) => void;
   onDelete: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const { card } = props;
-  const projects = props.projects.filter((project) => project.isScratch !== true);
-  const firstProject =
-    projects.find((project) => project.environmentId === props.primaryEnvironmentId) ?? projects[0];
+  // The primary server runs the pipeline, so cards use its projects. A card made on another
+  // machine keeps its own project listed, so the dialog still shows it.
+  const projects = props.projects.filter(
+    (project) =>
+      project.isScratch !== true &&
+      (project.environmentId === props.primaryEnvironmentId ||
+        (project.environmentId === card?.environmentId && project.id === card.projectId)),
+  );
+  const firstProject = projects[0];
   const [draft, setDraft] = useState<CardDraft>(() => {
     if (card) {
-      const { id: _id, runs: _runs, autoKey: _a, createdAt: _c, updatedAt: _u, ...rest } = card;
+      const {
+        id: _id,
+        runs: _runs,
+        autoKey: _a,
+        createdAt: _c,
+        updatedAt: _u,
+        deletedAt: _d,
+        blockedReason: _b,
+        rerunAt: _r,
+        ...rest
+      } = card;
       return rest;
     }
     const options = agentOptions(
@@ -114,7 +152,7 @@ export function BoardCardDialog(props: {
   const agentValue = draft.agent ? `${draft.agent.instanceId}${SEP}${draft.agent.model}` : "";
   const canStart = draft.title.trim() !== "" && draft.agent !== null && draft.projectId !== "";
 
-  const save = async (start: BoardRunRole | null) => {
+  const save = async (start: boolean) => {
     if (draft.title.trim() === "") return;
     setBusy(true);
     await props.onSave({ ...draft, title: draft.title.trim() }, start);
@@ -142,7 +180,7 @@ export function BoardCardDialog(props: {
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            void save(null);
+            void save(false);
           }}
         >
           <DialogHeader>
@@ -352,6 +390,88 @@ export function BoardCardDialog(props: {
                   <T>Plan first (you approve the plan)</T>
                 </label>
               </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">
+                  <T>Model per step (a cheaper model often does well for review or QA)</T>
+                </span>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {STEPS.map((step) => {
+                    const override = draft.stepAgents?.[step];
+                    const value = override ? `${override.instanceId}${SEP}${override.model}` : "";
+                    return (
+                      <Field key={step} label={m(ROLE_LABEL[step])}>
+                        <Select
+                          value={value}
+                          onValueChange={(next) => {
+                            if (next === null) return;
+                            const [instanceId = "", model = ""] = next.split(SEP);
+                            const { [step]: _previous, ...others } = draft.stepAgents ?? {};
+                            set({
+                              stepAgents:
+                                next === ""
+                                  ? others
+                                  : {
+                                      ...others,
+                                      [step]: { instanceId, model, effort: draft.effort },
+                                    },
+                            });
+                          }}
+                        >
+                          <SelectTrigger size="sm">
+                            <SelectValue>
+                              {agents.find((agent) => agent.value === value)?.label ??
+                                gt`Same as the card`}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectPopup>
+                            <SelectItem value="">
+                              <T>Same as the card</T>
+                            </SelectItem>
+                            {agents.map((agent) => (
+                              <SelectItem key={agent.value} value={agent.value}>
+                                {agent.label}
+                              </SelectItem>
+                            ))}
+                          </SelectPopup>
+                        </Select>
+                      </Field>
+                    );
+                  })}
+                </div>
+              </div>
+              {props.history.length > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">
+                    <T>
+                      Steps so far (review and QA can send work back to the engineer, up to{" "}
+                      <Var>{MAX_BUILD_ATTEMPTS}</Var> builds)
+                    </T>
+                  </span>
+                  <ol className="flex flex-col divide-y rounded-md border">
+                    {props.history.map((entry, index) => (
+                      <li key={entry.key} className="flex items-center gap-2 px-2.5 py-1.5 text-sm">
+                        <span className="w-24 shrink-0 font-medium">
+                          {m(ROLE_LABEL[entry.role])}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{entry.title}</span>
+                        {entry.status ? (
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {entry.status}
+                          </span>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => props.onOpenRun(index)}
+                        >
+                          <T>Open</T>
+                        </Button>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
             </div>
           </DialogPanel>
           <DialogFooter className="flex-wrap">
@@ -365,28 +485,13 @@ export function BoardCardDialog(props: {
                 {confirmDelete ? <T>Click again to delete</T> : <T>Delete</T>}
               </Button>
             ) : null}
-            {props.hasThread ? (
-              <Button type="button" variant="outline" onClick={props.onOpenThread}>
-                <T>Open thread</T>
-              </Button>
-            ) : null}
-            {card && card.runs.length > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || !canStart}
-                onClick={() => void save("qa")}
-              >
-                <T>Start QA agent</T>
-              </Button>
-            ) : null}
             <Button
               type="button"
               variant="outline"
               disabled={busy || !canStart}
-              onClick={() => void save("build")}
+              onClick={() => void save(true)}
             >
-              {card && card.runs.length > 0 ? <T>Run agent again</T> : <T>Start agent</T>}
+              {card && card.runs.length > 0 ? <T>Run this step again</T> : <T>Start agent</T>}
             </Button>
             <Button type="submit" disabled={busy || draft.title.trim() === ""}>
               <T>Save</T>

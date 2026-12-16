@@ -8,7 +8,7 @@ import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
-  BOARD_FILE_PATH,
+  BOARD_FILE_NAME,
   type BoardFile,
   emptyBoard,
   mergeBoards,
@@ -17,6 +17,8 @@ import {
 } from "./boardModel";
 
 const REFRESH_MS = 5_000;
+/** A hidden window still checks, just less often. */
+const HIDDEN_REFRESH_MS = 30_000;
 
 export type BoardLoad =
   | { readonly state: "loading" }
@@ -27,14 +29,16 @@ export type BoardLoad =
 async function readBoard(
   environmentId: EnvironmentId,
   root: string,
+  fileName: string,
 ): Promise<BoardFile | null | "failed"> {
   const result = await executeAtomQuery(
     appAtomRegistry,
     projectEnvironment.readFile({
       environmentId,
-      input: { cwd: root, relativePath: BOARD_FILE_PATH, allowMissing: true },
+      input: { cwd: root, relativePath: fileName, allowMissing: true },
     }),
-    { reportDefect: false, reportFailure: false },
+    // The query keeps its last answer for a while; every poll and pre-write read needs the disk.
+    { refresh: true, reportDefect: false, reportFailure: false },
   );
   if (result._tag !== "Success") return "failed";
   if (result.value.exists === false) return emptyBoard();
@@ -45,11 +49,12 @@ async function readBoard(
 interface Loaded {
   readonly key: string;
   readonly board: BoardFile | null;
+  readonly text: string;
 }
 
 /**
- * The board lives as one JSON file in the primary machine's T3 folder (`~/.t3/kanban`), next to
- * the scratch folder. Not inside it: storage cleanup may delete scratch folders no thread uses.
+ * The board lives as one JSON file on the primary machine (`~/.t3/kanban/board.json`), where that
+ * server runs its agent pipeline. This hook only shows and edits cards.
  */
 export function useBoard() {
   const environmentId = usePrimaryEnvironmentId();
@@ -58,22 +63,37 @@ export function useBoard() {
     environment?.connection.phase,
     environment?.serverConfig,
   );
-  const root = scratchRoot === null ? null : scratchRoot.replace(/[\\/][^\\/]+[\\/]?$/, "");
+  // Older servers do not send the path; theirs sits next to the scratch folder.
+  const boardPath =
+    scratchRoot === null
+      ? null
+      : (environment?.serverConfig?.boardPath ??
+        `${scratchRoot.replace(/[\\/][^\\/]+[\\/]?$/, "")}/kanban/${BOARD_FILE_NAME}`);
+  const root = boardPath === null ? null : boardPath.replace(/[\\/][^\\/]+$/, "");
+  const fileName = boardPath === null ? BOARD_FILE_NAME : boardPath.slice((root?.length ?? 0) + 1);
   const key = environmentId !== null && root !== null ? `${environmentId}\n${root}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the file also changes outside this client (the /kanban skill, other devices), so it is polled.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the file also changes outside this client (the server pipeline, agents, other devices), so it is polled.
   useEffect(() => {
     if (environmentId === null || root === null) return;
     const readKey = `${environmentId}\n${root}`;
     let cancelled = false;
+    let lastRead = 0;
     const refresh = async () => {
-      if (document.visibilityState === "hidden") return;
+      const hidden = document.visibilityState === "hidden";
+      if (hidden && Date.now() - lastRead < HIDDEN_REFRESH_MS) return;
+      lastRead = Date.now();
       await queue.current;
-      const board = await readBoard(environmentId, root);
-      if (!cancelled && board !== "failed") setLoaded({ key: readKey, board });
+      const board = await readBoard(environmentId, root, fileName);
+      if (cancelled || board === "failed") return;
+      // An unchanged file keeps the same object, so the board does not re-render.
+      const text = board === null ? "" : serializeBoardFile(board);
+      setLoaded((current) =>
+        current?.key === readKey && current.text === text ? current : { key: readKey, board, text },
+      );
     };
     void refresh();
     const timer = window.setInterval(() => void refresh(), REFRESH_MS);
@@ -81,9 +101,9 @@ export function useBoard() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [environmentId, root]);
+  }, [environmentId, root, fileName]);
 
-  const path = root === null ? "" : `${root}/${BOARD_FILE_PATH}`;
+  const path = boardPath ?? "";
   const load: BoardLoad =
     key === null
       ? { state: environment === null ? "loading" : "unavailable" }
@@ -93,18 +113,28 @@ export function useBoard() {
           ? { state: "unreadable", path }
           : { state: "ready", board: loaded.board, path };
 
+  /** The latest file merged with what this client holds, without writing anything. */
+  const read = async (): Promise<BoardFile | null> => {
+    if (environmentId === null || root === null) return null;
+    await queue.current;
+    const onDisk = await readBoard(environmentId, root, fileName);
+    if (onDisk === null || onDisk === "failed") return null;
+    const local = load.state === "ready" ? load.board : null;
+    return local ? mergeBoards(onDisk, local) : onDisk;
+  };
+
   /** Applies `change` on top of the latest file, so edits made elsewhere are kept. */
   const update = (change: (board: BoardFile) => BoardFile): Promise<boolean> => {
     if (environmentId === null || root === null || key === null) return Promise.resolve(false);
     const local = load.state === "ready" ? load.board : null;
     const run = queue.current.then(async () => {
-      const onDisk = await readBoard(environmentId, root);
+      const onDisk = await readBoard(environmentId, root, fileName);
       if (onDisk === null || onDisk === "failed") return false;
       const next = change(local ? mergeBoards(onDisk, local) : onDisk);
-      setLoaded({ key, board: next });
+      setLoaded({ key, board: next, text: serializeBoardFile(next) });
       const result = await writeFile({
         environmentId,
-        input: { cwd: root, relativePath: BOARD_FILE_PATH, contents: serializeBoardFile(next) },
+        input: { cwd: root, relativePath: fileName, contents: serializeBoardFile(next) },
       });
       return result._tag === "Success";
     });
@@ -112,5 +142,5 @@ export function useBoard() {
     return run;
   };
 
-  return { load, update, environmentId };
+  return { load, update, read, environmentId };
 }

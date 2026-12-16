@@ -1,50 +1,42 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  type ModelSelection,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { KanbanSquareIcon, PlusIcon } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useState, type DragEvent } from "react";
 
 import { isElectron } from "~/env";
-import { newMessageId, newThreadId } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { useProjects, useThreadShells } from "~/state/entities";
+import { useProjects } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
-import { threadEnvironment } from "~/state/threads";
-import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { SidebarInset } from "../ui/sidebar";
-import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { BoardCardDialog, type CardDraft } from "./BoardCardDialog";
+import { BoardCardDialog, type BoardRunEntry, type CardDraft } from "./BoardCardDialog";
 import {
-  autoMove,
   BOARD_COLUMNS,
   type BoardCard,
   type BoardColumnId,
-  type BoardFile,
-  type BoardRunRole,
-  buildAgentBrief,
+  autoStart,
+  type BoardRun,
+  type BoardThreadState,
+  buildAttempts,
+  type CardActivity,
   cardActivity,
+  MAX_BUILD_ATTEMPTS,
+  columnRole,
   latestRun,
   liveCards,
+  moveCard as movedCard,
   newCardId,
   sortCards,
 } from "./boardModel";
-import { useBoard } from "./useBoard";
-
-const threadKey = (environmentId: string, threadId: string) => `${environmentId}\n${threadId}`;
+import { ROLE_LABEL, useBoardPipeline } from "./BoardPipeline";
 
 type KindFilter = "all" | "eng" | "pm";
 
@@ -52,13 +44,18 @@ export function BoardPage() {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
-  const { load, update, environmentId: primaryEnvironmentId } = useBoard();
-  const threads = useThreadShells();
+  const {
+    load,
+    update,
+    environmentId: primaryEnvironmentId,
+    runStep,
+    runThread,
+    stateFor,
+    runState,
+    pipelineSince,
+  } = useBoardPipeline();
   const projects = useProjects();
   const providersByEnvironment = useEnvironmentProviders();
-  const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
-    reportFailure: false,
-  });
   const [kind, setKind] = useState<KindFilter>("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ card: BoardCard | null; column: BoardColumnId } | null>(
@@ -66,30 +63,8 @@ export function BoardPage() {
   );
   const [dropColumn, setDropColumn] = useState<BoardColumnId | null>(null);
 
-  const threadsByKey = new Map<string, EnvironmentThreadShell>();
-  for (const thread of threads)
-    threadsByKey.set(threadKey(thread.environmentId, thread.id), thread);
-  const threadFor = (card: BoardCard) => {
-    const run = latestRun(card);
-    return run ? threadsByKey.get(threadKey(run.environmentId, run.threadId)) : undefined;
-  };
-
   const board = load.state === "ready" ? load.board : null;
   const cards = board ? liveCards(board) : [];
-
-  // Thread changes move cards (started → In progress, finished → Review). Applied when seen.
-  const moves = cards.flatMap((card) => {
-    const move = autoMove(card, threadFor(card));
-    return move ? [{ id: card.id, ...move }] : [];
-  });
-  const movesKey = moves.map((move) => `${move.id}\n${move.autoKey}`).join("\n");
-  const appliedMovesKey = useRef("");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes thread progress into the board file, which lives outside React.
-  useEffect(() => {
-    if (movesKey === "" || appliedMovesKey.current === movesKey) return;
-    appliedMovesKey.current = movesKey;
-    void update((current) => applyMoves(current, moves));
-  }, [movesKey, moves, update, appliedMovesKey]);
 
   const needle = query.trim().toLowerCase();
   const visible = cards.filter(
@@ -103,9 +78,7 @@ export function BoardPage() {
     projects.find((p) => p.environmentId === card.environmentId && p.id === card.projectId)
       ?.title ?? null;
 
-  const openThread = (card: BoardCard) => {
-    const run = latestRun(card);
-    if (!run) return;
+  const openRun = (run: BoardRun) => {
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(
@@ -114,11 +87,33 @@ export function BoardPage() {
     });
   };
 
+  const activityText: Partial<Record<CardActivity["kind"], string>> = {
+    working: gt`Working`,
+    "needs-you": gt`Waiting on you`,
+    finished: gt`Finished`,
+    stopped: gt`Stopped`,
+    failed: gt`Failed`,
+    missing: gt`Not loaded`,
+  };
+  const historyFor = (card: BoardCard | null): BoardRunEntry[] =>
+    (card === null ? [] : card.runs).map((run) => {
+      const thread = runThread(run);
+      const activity =
+        card === null ? "none" : cardActivity({ ...card, runs: [run] }, runState(run)).kind;
+      return {
+        key: run.threadId,
+        role: run.role,
+        title: thread?.title ?? gt`Thread not loaded`,
+        startedAt: run.startedAt,
+        status: activityText[activity] ?? null,
+      };
+    });
+
   const saveCard = async (draft: CardDraft, existing: BoardCard | null): Promise<BoardCard> => {
     const now = new Date();
-    const card: BoardCard = {
+    let saved: BoardCard = {
       ...(existing ?? {
-        id: newCardId(now),
+        id: newCardId(now.toISOString(), Math.random().toString(36).slice(2)),
         runs: [],
         autoKey: "",
         createdAt: now.toISOString(),
@@ -126,108 +121,22 @@ export function BoardPage() {
       ...draft,
       updatedAt: now.toISOString(),
     };
-    await update((current) => ({ ...current, cards: { ...current.cards, [card.id]: card } }));
-    return card;
-  };
-
-  const startAgent = async (card: BoardCard, role: BoardRunRole) => {
-    const project = projects.find(
-      (p) => p.environmentId === card.environmentId && p.id === card.projectId,
-    );
-    if (!project || !card.agent) {
-      toastManager.add({
-        type: "error",
-        title: gt`Pick a project and an agent first`,
-      });
-      return;
-    }
-    const provider = providersByEnvironment
-      .get(project.environmentId)
-      ?.find((entry) => entry.instanceId === card.agent?.instanceId);
-    const modelSelection: ModelSelection = {
-      instanceId: ProviderInstanceId.make(card.agent.instanceId),
-      model: card.agent.model,
-      ...(provider?.driver === "claudeAgent" && card.effort
-        ? { options: [{ id: "effort", value: card.effort }] }
-        : {}),
-    };
-    const buildRun = card.runs.findLast((run) => run.role === "build");
-    const buildTitle = buildRun
-      ? threadsByKey.get(threadKey(buildRun.environmentId, buildRun.threadId))?.title
-      : undefined;
-    const threadId = newThreadId();
-    const createdAt = new Date().toISOString();
-    const title = role === "qa" ? `QA: ${card.title}` : card.title;
-    const interactionMode = card.plan && role === "build" ? "plan" : "default";
-    const baseBranch = card.baseBranch.trim();
-    const result = await startThreadTurn({
-      environmentId: project.environmentId,
-      input: {
-        threadId,
-        message: {
-          messageId: newMessageId(),
-          role: "user",
-          text: buildAgentBrief(card, role, buildTitle),
-          attachments: [],
-        },
-        modelSelection,
-        titleSeed: title,
-        runtimeMode: card.runtimeMode,
-        interactionMode,
-        bootstrap: {
-          createThread: {
-            projectId: ProjectId.make(project.id),
-            title,
-            modelSelection,
-            runtimeMode: card.runtimeMode,
-            interactionMode,
-            branch: baseBranch || null,
-            worktreePath: null,
-            createdAt,
-          },
-          ...(baseBranch
-            ? {
-                prepareWorktree: {
-                  projectCwd: project.workspaceRoot,
-                  baseBranch,
-                  requireWorktree: true,
-                  startFromOrigin: true,
-                },
-              }
-            : {}),
-          runSetupScript: true,
-        },
-        createdAt,
-      },
-    });
-    if (result._tag !== "Success") {
-      toastManager.add({ type: "error", title: gt`The agent could not start` });
-      return;
-    }
-    const now = new Date().toISOString();
     await update((current) => {
-      const latest = current.cards[card.id] ?? card;
-      return {
-        ...current,
-        cards: {
-          ...current.cards,
-          [card.id]: {
-            ...latest,
-            column: role === "qa" ? "qa" : "in_progress",
-            runs: [
-              ...latest.runs,
-              { role, environmentId: project.environmentId, threadId, startedAt: now },
-            ],
-            autoKey: "",
-            updatedAt: now,
-          },
-        },
-      };
+      const latest = existing ? current.cards[existing.id] : undefined;
+      if (existing && latest) {
+        // Only the fields edited in the dialog: agents may have moved the card or added a run
+        // (or deleted it) since the dialog opened.
+        const edited = Object.fromEntries(
+          Object.entries(draft).filter(
+            ([field, value]) =>
+              JSON.stringify(value) !== JSON.stringify(existing[field as keyof CardDraft]),
+          ),
+        );
+        saved = { ...latest, ...edited, updatedAt: saved.updatedAt };
+      }
+      return { ...current, cards: { ...current.cards, [saved.id]: saved } };
     });
-    toastManager.add({
-      type: "success",
-      title: role === "qa" ? gt`QA agent started` : gt`Agent started`,
-    });
+    return saved;
   };
 
   const moveCard = (id: string, column: BoardColumnId) => {
@@ -238,7 +147,10 @@ export function BoardPage() {
       const latest = current.cards[id] ?? card;
       return {
         ...current,
-        cards: { ...current.cards, [id]: { ...latest, column, updatedAt: now } },
+        cards: {
+          ...current.cards,
+          [id]: movedCard(latest, column, now),
+        },
       };
     });
   };
@@ -247,7 +159,10 @@ export function BoardPage() {
     const now = new Date().toISOString();
     void update((current) => ({
       ...current,
-      cards: { ...current.cards, [card.id]: { ...card, deletedAt: now, updatedAt: now } },
+      cards: {
+        ...current.cards,
+        [card.id]: { ...(current.cards[card.id] ?? card), deletedAt: now, updatedAt: now },
+      },
     }));
   };
 
@@ -274,7 +189,7 @@ export function BoardPage() {
           <Button
             size="sm"
             disabled={board === null}
-            onClick={() => setEditing({ card: null, column: "todo" })}
+            onClick={() => setEditing({ card: null, column: "backlog" })}
           >
             <PlusIcon />
             <T>New task</T>
@@ -312,7 +227,10 @@ export function BoardPage() {
           </div>
           {load.state === "ready" ? (
             <span className="ml-auto truncate text-xs text-muted-foreground">
-              <T>Agents move cards as they work. Drag cards to change status.</T>
+              <T>
+                To do opens an investigation chat. Give the go-ahead there and agents build, review
+                and QA it.
+              </T>
             </span>
           ) : null}
         </div>
@@ -358,8 +276,12 @@ export function BoardPage() {
                       <BoardCardView
                         key={card.id}
                         card={card}
-                        thread={threadFor(card)}
+                        thread={stateFor(card)}
+                        pr={card.runs
+                          .map((run) => runThread(run)?.pullRequests[0])
+                          .findLast((entry) => entry !== undefined)}
                         projectTitle={projectTitle(card)}
+                        pipelineSince={pipelineSince}
                         onOpen={() => setEditing({ card, column: card.column })}
                       />
                     ))}
@@ -391,15 +313,21 @@ export function BoardPage() {
           primaryEnvironmentId={primaryEnvironmentId}
           projects={projects}
           providersByEnvironment={providersByEnvironment}
-          hasThread={editing.card !== null && threadFor(editing.card) !== undefined}
+          history={historyFor(editing.card)}
           onClose={() => setEditing(null)}
           onSave={async (draft, start) => {
             const saved = await saveCard(draft, editing.card);
             setEditing(null);
-            if (start) await startAgent(saved, start);
+            if (!start) return;
+            // "Run this step": the card's column picks the step; Backlog and Blocked re-run
+            // the last step, or start the pipeline from investigation.
+            const role =
+              columnRole(saved.column) ?? latestRun(saved)?.role ?? ("investigate" as const);
+            await runStep(saved, role);
           }}
-          onOpenThread={() => {
-            if (editing.card) openThread(editing.card);
+          onOpenRun={(index) => {
+            const run = editing.card?.runs[index];
+            if (run) openRun(run);
             setEditing(null);
           }}
           onDelete={() => {
@@ -412,49 +340,57 @@ export function BoardPage() {
   );
 }
 
-function applyMoves(
-  board: BoardFile,
-  moves: ReadonlyArray<{ id: string; column: BoardColumnId; autoKey: string }>,
-): BoardFile {
-  const cards = { ...board.cards };
-  const now = new Date().toISOString();
-  for (const move of moves) {
-    const card = cards[move.id];
-    if (card && card.autoKey !== move.autoKey)
-      cards[move.id] = { ...card, column: move.column, autoKey: move.autoKey, updatedAt: now };
-  }
-  return { ...board, cards };
-}
-
 function BoardCardView({
   card,
   thread,
+  pr,
   projectTitle,
+  pipelineSince,
   onOpen,
 }: {
   card: BoardCard;
-  thread: EnvironmentThreadShell | undefined;
+  thread: BoardThreadState | undefined;
+  pr: EnvironmentThreadShell["pullRequests"][number] | undefined;
   projectTitle: string | null;
+  pipelineSince: string;
   onOpen: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const activity = cardActivity(card, thread);
-  const pr = thread?.pullRequests[0];
+  const due = autoStart(card, thread, pipelineSince);
+  const atBuildLimit =
+    (card.column === "in_progress" || card.column === "blocked") &&
+    activity.kind !== "working" &&
+    buildAttempts(card) >= MAX_BUILD_ATTEMPTS;
   const status =
-    activity.kind === "working"
-      ? { text: activity.role === "qa" ? gt`QA agent working` : gt`Agent working`, tone: "info" }
-      : activity.kind === "needs-you"
-        ? { text: gt`Needs you`, tone: "warning" }
-        : activity.kind === "finished"
-          ? {
-              text: activity.role === "qa" ? gt`QA agent finished` : gt`Agent finished`,
-              tone: "success",
-            }
-          : activity.kind === "failed"
-            ? { text: gt`Agent stopped: ${{ status: activity.status }}`, tone: "error" }
-            : activity.kind === "missing"
-              ? { text: gt`Thread not loaded`, tone: "muted" }
-              : null;
+    card.column === "blocked" && card.blockedReason
+      ? { text: card.blockedReason, tone: "error" }
+      : due !== null && activity.kind !== "working"
+        ? { text: gt`${{ step: m(ROLE_LABEL[due]) }}: waiting for a free agent`, tone: "muted" }
+        : atBuildLimit
+          ? { text: gt`Build limit reached: your call`, tone: "warning" }
+          : activity.kind === "working"
+            ? { text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent working`, tone: "info" }
+            : activity.kind === "needs-you"
+              ? { text: gt`Needs you`, tone: "warning" }
+              : activity.kind === "finished" && activity.role === "investigate"
+                ? { text: gt`Waiting on you`, tone: "warning" }
+                : activity.kind === "finished"
+                  ? {
+                      text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent finished`,
+                      tone: "success",
+                    }
+                  : activity.kind === "stopped"
+                    ? { text: gt`Stopped: continue in the chat`, tone: "warning" }
+                    : activity.kind === "failed"
+                      ? {
+                          text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent failed: move the card back to retry`,
+                          tone: "error",
+                        }
+                      : activity.kind === "missing"
+                        ? { text: gt`Thread not loaded`, tone: "muted" }
+                        : null;
   const toneClass = {
     info: "text-info-foreground",
     warning: "text-warning-foreground",

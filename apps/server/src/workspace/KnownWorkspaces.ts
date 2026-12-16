@@ -81,7 +81,7 @@ export const make = Effect.gen(function* () {
         path,
         home,
       );
-      const managed = (yield* Effect.forEach(managedDirectories, (root) =>
+      const managed = (yield* Effect.forEach([...managedDirectories, config.boardDir], (root) =>
         resolveRoot(root),
       )).filter((root) => root !== null);
       if (managed.some(within)) return true;
