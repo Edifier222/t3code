@@ -1,5 +1,13 @@
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import { parseBoardFile } from "@t3tools/shared/board";
+import {
+  APPROVALS_FILE_NAME,
+  GATES_FILE_NAME,
+  LAUNCHES_FILE_NAME,
+  parseApprovalsFile,
+  parseGatesFile,
+  parseLaunchesFile,
+} from "@t3tools/shared/lazosControl";
 import { parseRunsFile, RUNS_FILE_NAME } from "@t3tools/shared/lazosRuns";
 import { parseRepliesFile } from "@t3tools/shared/replies";
 import * as Schema from "effect/Schema";
@@ -33,11 +41,14 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
   );
   const connected = scratchRoot !== null;
   const repliesPath = connected ? (environment?.serverConfig?.repliesPath ?? null) : null;
-  // The ledger sits next to the replies file in the server's LazOS folder.
-  const runsText = usePolledFile(
-    environmentId,
-    repliesPath === null ? null : repliesPath.replace(/[^\\/]+$/, RUNS_FILE_NAME),
-  );
+  // The ledgers and gates sit next to the replies file in the server's LazOS folder.
+  const lazosPath = (fileName: string) =>
+    repliesPath === null ? null : repliesPath.replace(/[^\\/]+$/, fileName);
+  const runsText = usePolledFile(environmentId, lazosPath(RUNS_FILE_NAME));
+  const gatesPath = lazosPath(GATES_FILE_NAME);
+  const gatesText = usePolledFile(environmentId, gatesPath);
+  const approvalsText = usePolledFile(environmentId, lazosPath(APPROVALS_FILE_NAME));
+  const launchesText = usePolledFile(environmentId, lazosPath(LAUNCHES_FILE_NAME));
   const repliesText = usePolledFile(environmentId, repliesPath);
   const boardText = usePolledFile(
     environmentId,
@@ -59,6 +70,9 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     board: typeof boardText === "string" ? parseBoardFile(boardText) : null,
     tasks: tasksQuery.data?.tasks ?? [],
     runs: typeof runsText === "string" ? parseRunsFile(runsText) : null,
+    gates: typeof gatesText === "string" ? parseGatesFile(gatesText) : null,
+    approvals: typeof approvalsText === "string" ? parseApprovalsFile(approvalsText) : null,
+    launches: typeof launchesText === "string" ? parseLaunchesFile(launchesText) : null,
   };
   const done = new Set(doneKeys);
   const markDone = (key: string) =>
@@ -67,6 +81,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
   return {
     environmentId,
     sources,
+    gatesPath,
     needsYou: needsYouItems(sources, done),
     markDone,
     repliesUnreadable:

@@ -91,7 +91,10 @@ import {
   KanbanSquareIcon,
   MailIcon,
   HouseIcon,
+  PauseIcon,
+  PlayIcon,
 } from "lucide-react";
+import { useLazosControl } from "./home/useLazosControl";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -472,6 +475,7 @@ function OpenCommandPaletteDialog(props: {
   readonly initialContext: CommandPaletteReturnContext | undefined;
 }) {
   const gt = useGT();
+  const lazosControl = useLazosControl();
   const messages = useMessages();
   const router = useRouter();
   const navigate = useNavigate();
@@ -2067,6 +2071,30 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/replies" });
     },
   });
+
+  if (lazosControl.available && lazosControl.pausedSince !== undefined) {
+    const paused = lazosControl.pausedSince !== null;
+    actionItems.push({
+      kind: "action",
+      value: "action:lazos-pause",
+      searchTerms: ["pause", "unpause", "resume", "stop", "agents", "lazos"],
+      title: paused ? gt`Unpause all agents` : gt`Pause all agents`,
+      icon: paused ? (
+        <PlayIcon className={ITEM_ICON_CLASS} />
+      ) : (
+        <PauseIcon className={ITEM_ICON_CLASS} />
+      ),
+      run: async () => {
+        const outcome = await lazosControl.setPaused(!paused);
+        if (!outcome.ok)
+          toastManager.add({
+            type: "error",
+            title: paused ? gt`Couldn't unpause the agents.` : gt`Couldn't pause the agents.`,
+            description: outcome.error,
+          });
+      },
+    });
+  }
 
   actionItems.push({
     kind: "action",

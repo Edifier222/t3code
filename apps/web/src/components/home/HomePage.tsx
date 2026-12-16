@@ -11,15 +11,18 @@ import {
 import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
+  type LazosControlInput,
+  type LazosGateKind,
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
+import type { LaunchEntry } from "@t3tools/shared/lazosControl";
 import { failureGroups, type JobSummary, summarizeJobs } from "@t3tools/shared/lazosRuns";
 import type { Reply, ReplyResolution } from "@t3tools/shared/replies";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { HouseIcon } from "lucide-react";
+import { HouseIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { isElectron } from "~/env";
@@ -61,7 +64,9 @@ import {
   type RunningItem,
   runningItems,
 } from "./homeModel";
+import { GatesPanel, gateKindLabel, gateLevelLabel } from "./GatesPanel";
 import { useHomeSources } from "./useHome";
+import { useLazosControl } from "./useLazosControl";
 
 const LAST_SEEN_KEY = "lazos:home:lastSeenAt";
 const LastSeen = Schema.NullOr(Schema.String);
@@ -76,6 +81,7 @@ const TOP_ERRORS = 3;
 
 export function HomePage() {
   const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const home = useHomeSources({ withTasks: true });
   const { sources, environmentId } = home;
@@ -100,6 +106,21 @@ export function HomePage() {
       ),
     [openedAt],
   );
+
+  const control = useLazosControl();
+  const [pausing, setPausing] = useState(false);
+  const paused = control.pausedSince ?? null;
+  const setPaused = async (next: boolean) => {
+    setPausing(true);
+    const outcome = await control.setPaused(next);
+    setPausing(false);
+    if (!outcome.ok)
+      toastManager.add({
+        type: "error",
+        title: next ? gt`Couldn't pause the agents.` : gt`Couldn't unpause the agents.`,
+        description: outcome.error,
+      });
+  };
 
   const running = runningItems(sources);
   const weekAgo = new Date(nowMs - JOBS_WINDOW_MS).toISOString();
@@ -146,8 +167,40 @@ export function HomePage() {
             <h1 className="truncate text-sm font-medium">
               <T>Home</T>
             </h1>
+            <span className="flex-1" />
+            {control.pausedSince !== undefined ? (
+              <Button
+                size="xs"
+                variant={paused === null ? "outline" : "default"}
+                disabled={!control.available || pausing}
+                aria-pressed={paused !== null}
+                onClick={() => void setPaused(paused === null)}
+              >
+                {paused === null ? <PauseIcon /> : <PlayIcon />}
+                {paused === null ? <T>Pause all agents</T> : <T>Unpause agents</T>}
+              </Button>
+            ) : null}
           </div>
         </WorkspacePageHeader>
+        {paused !== null ? (
+          <div
+            role="status"
+            className="flex items-center gap-3 border-b bg-warning/8 px-4 py-2 text-warning-foreground"
+          >
+            <PauseIcon className="size-4 shrink-0" />
+            <p className="min-w-0 flex-1 text-xs">
+              {gt`All LazOS agents are paused since ${{ since: formatRelativeTimeLabel(paused, nowMs, messages) }}. Scheduled jobs skip, approved replies wait and the Board starts no new step; threads already running finish.`}
+            </p>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!control.available || pausing}
+              onClick={() => void setPaused(false)}
+            >
+              <T>Unpause</T>
+            </Button>
+          </div>
+        ) : null}
         <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6">
             <Section
@@ -229,6 +282,15 @@ export function HomePage() {
               <Section title={gt`Scheduled jobs this week`} count={jobs.length} empty="">
                 <JobsTable jobs={jobs} errors={errors} />
               </Section>
+            ) : null}
+
+            {home.gatesPath !== null ? (
+              <section aria-label={gt`Gates`} className="flex flex-col gap-2">
+                <h2 className="text-sm font-medium">
+                  <T>Gates</T>
+                </h2>
+                <GatesPanel gates={sources.gates} gatesPath={home.gatesPath} />
+              </section>
             ) : null}
           </div>
         </div>
@@ -496,6 +558,8 @@ function NeedsYouRow({
         </Row>
       );
     }
+    case "promotion":
+      return <PromotionRow kind={item.suggestion.kind} streak={item.suggestion.streak} age={age} />;
     case "usage-limit": {
       const count = item.threads.length;
       return (
@@ -802,16 +866,19 @@ function RunningRow({
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-3 py-2 text-left hover:border-ring"
+      className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-background px-3 py-2 text-left hover:border-ring"
     >
-      <Badge size="sm" variant="outline">
-        {source}
-      </Badge>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
-      <span className="shrink-0 text-xs text-info-foreground">{status}</span>
-      <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-        {formatElapsedDurationLabel(item.startedAt, nowMs, m)}
+      <span className="flex min-w-0 items-center gap-2">
+        <Badge size="sm" variant="outline">
+          {source}
+        </Badge>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
+        <span className="shrink-0 text-xs text-info-foreground">{status}</span>
+        <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+          {formatElapsedDurationLabel(item.startedAt, nowMs, m)}
+        </span>
       </span>
+      <LaunchReason launch={item.launch} nowMs={nowMs} />
     </button>
   );
 }
@@ -842,24 +909,121 @@ function CatchUpRow({
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-left hover:bg-accent"
+      className="flex min-w-0 flex-col gap-0.5 rounded-md px-3 py-1.5 text-left hover:bg-accent"
     >
-      <Badge size="sm" variant="outline">
-        {source}
-      </Badge>
-      <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
-      <span
-        className={
-          failed
-            ? "max-w-60 shrink-0 truncate text-xs text-destructive-foreground"
-            : "shrink-0 text-xs text-muted-foreground"
-        }
-      >
-        {outcome}
+      <span className="flex min-w-0 items-center gap-2">
+        <Badge size="sm" variant="outline">
+          {source}
+        </Badge>
+        <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
+        <span
+          className={
+            failed
+              ? "max-w-60 shrink-0 truncate text-xs text-destructive-foreground"
+              : "shrink-0 text-xs text-muted-foreground"
+          }
+        >
+          {outcome}
+        </span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {formatRelativeTimeLabel(item.at, nowMs, m)}
+        </span>
       </span>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {formatRelativeTimeLabel(item.at, nowMs, m)}
-      </span>
+      {item.kind === "card-done" ? null : <LaunchReason launch={item.launch} nowMs={nowMs} />}
     </button>
+  );
+}
+
+/** Why LazOS started a thread: which approval, schedule or retry, and who approved it when. */
+function LaunchReason({ launch, nowMs }: { launch: LaunchEntry | null; nowMs: number }) {
+  const gt = useGT();
+  const m = useMessages();
+  if (launch === null) return null;
+  const when =
+    launch.approvedAt === undefined ? null : formatRelativeTimeLabel(launch.approvedAt, nowMs, m);
+  let reason: string;
+  switch (launch.cause) {
+    case "reply-send":
+      reason =
+        when === null
+          ? gt`Sends a reply you approved`
+          : gt`Sends the reply you approved ${{ when }}`;
+      break;
+    case "slack-draft":
+      reason =
+        when === null
+          ? gt`Saves a Slack draft you approved`
+          : gt`Saves the Slack draft you approved ${{ when }}`;
+      break;
+    case "polish":
+      reason = when === null ? gt`You asked for a polish` : gt`You asked for a polish ${{ when }}`;
+      break;
+    case "scheduled":
+      reason = gt`Started by its schedule, which you turned on`;
+      break;
+    case "catch-up":
+      reason = gt`Catch-up for runs missed while the Mac slept or T3 Code was off`;
+      break;
+    case "retry":
+      reason = gt`Retry after the usage limit reset`;
+      break;
+  }
+  const gate =
+    launch.gate === undefined
+      ? null
+      : gt`Gate: ${{ gate: gateKindLabel(launch.gate, gt) }} (${{ level: gateLevelLabel(launch.level ?? "", gt) }})`;
+  return (
+    <span className="truncate text-xs text-muted-foreground">
+      {gate === null ? reason : `${reason} · ${gate}`}
+    </span>
+  );
+}
+
+/** A gate kind the person keeps approving unchanged: let it run, or keep asking. */
+function PromotionRow({ kind, streak, age }: { kind: LazosGateKind; streak: number; age: string }) {
+  const gt = useGT();
+  const control = useLazosControl();
+  const [busy, setBusy] = useState(false);
+  const act = async (input: LazosControlInput) => {
+    setBusy(true);
+    const outcome = await control.run(input, [control.gatesPath]);
+    setBusy(false);
+    if (!outcome.ok)
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn't change that gate.`,
+        description: outcome.error,
+      });
+  };
+  return (
+    <Row
+      source={gt`Gates`}
+      title={gateKindLabel(kind, gt)}
+      age={age}
+      actions={
+        <>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy || !control.available}
+            onClick={() => void act({ action: "setGate", kind, level: "run" })}
+          >
+            <T>Let it run without asking</T>
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={busy || !control.available}
+            onClick={() => void act({ action: "dismissPromotion", kind })}
+          >
+            <T>Keep asking</T>
+          </Button>
+        </>
+      }
+    >
+      <span className="text-xs text-muted-foreground">
+        {gt`You approved this ${{ streak }} times in a row without changes.`}
+      </span>
+    </Row>
   );
 }

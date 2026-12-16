@@ -13,6 +13,7 @@ type Snapshot = string | null | undefined;
 interface Store {
   readonly subscribe: (listener: () => void) => () => void;
   readonly getSnapshot: () => Snapshot;
+  readonly refresh: () => Promise<void>;
 }
 
 const stores = new Map<string, Store>();
@@ -56,12 +57,25 @@ function storeFor(environmentId: EnvironmentId, path: string): Store {
       };
     },
     getSnapshot: () => snapshot,
+    refresh: () => {
+      lastRead = 0;
+      return refresh();
+    },
   };
   stores.set(key, store);
   return store;
 }
 
-const NO_FILE: Store = { subscribe: () => () => undefined, getSnapshot: () => undefined };
+const NO_FILE: Store = {
+  subscribe: () => () => undefined,
+  getSnapshot: () => undefined,
+  refresh: () => Promise.resolve(),
+};
+
+/** Reads a polled file now, after this client changed it through the server. */
+export function refreshPolledFile(environmentId: EnvironmentId, path: string): Promise<void> {
+  return stores.get(`${environmentId}\n${path}`)?.refresh() ?? Promise.resolve();
+}
 
 export function usePolledFile(environmentId: EnvironmentId | null, path: string | null): Snapshot {
   const store = environmentId === null || path === null ? NO_FILE : storeFor(environmentId, path);

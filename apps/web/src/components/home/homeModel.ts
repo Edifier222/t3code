@@ -16,6 +16,14 @@ import {
   type LazosRunEntry,
   summarizeJobs,
 } from "@t3tools/shared/lazosRuns";
+import {
+  type ApprovalEntry,
+  type Gates,
+  type LaunchEntry,
+  launchesByThread,
+  type PromotionSuggestion,
+  promotionSuggestions,
+} from "@t3tools/shared/lazosControl";
 import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
 
 import { threadState } from "../board/boardModel";
@@ -104,6 +112,12 @@ export type NeedsYouItem =
       readonly summary: JobSummary;
     }
   | {
+      readonly kind: "promotion";
+      readonly key: string;
+      readonly at: string;
+      readonly suggestion: PromotionSuggestion;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -130,6 +144,7 @@ function urgency(item: NeedsYouItem): number {
     case "card":
     case "usage-limit":
     case "job-failing":
+    case "promotion":
       return 1;
     case "drafts":
       return 2;
@@ -166,6 +181,32 @@ export interface HomeSources {
   readonly tasks: ReadonlyArray<HomeTask>;
   /** The LazOS run ledger; `null` while it is loading or unreadable. */
   readonly runs: ReadonlyArray<LazosRunEntry> | null;
+  /** The gates in force; `null` while loading. */
+  readonly gates: Gates | null;
+  readonly approvals: ReadonlyArray<ApprovalEntry> | null;
+  /** Why each LazOS thread was started. */
+  readonly launches: ReadonlyArray<LaunchEntry> | null;
+}
+
+/** Why a LazOS thread ran: its launch entry, or for an older send, the approval on the reply. */
+function launchOf(
+  byThread: ReadonlyMap<string, LaunchEntry>,
+  threadId: string | null | undefined,
+  fallback?: { readonly taskId?: string; readonly reply?: Reply },
+): LaunchEntry | null {
+  const entry = threadId == null ? undefined : byThread.get(threadId);
+  if (entry !== undefined && (fallback?.taskId === undefined || entry.taskId === fallback.taskId))
+    return entry;
+  const reply = fallback?.reply;
+  if (reply?.approvedAt === undefined || reply.sendThreadId === undefined) return null;
+  return {
+    threadId: reply.sendThreadId,
+    at: reply.sendStartedAt ?? reply.approvedAt,
+    cause: reply.saveAsDraft === true ? "slack-draft" : "reply-send",
+    approvedBy: "you",
+    approvedAt: reply.approvedAt,
+    subject: reply.from.name,
+  };
 }
 
 function cardsByThread(board: BoardFile | null): Map<string, BoardCard> {
@@ -296,6 +337,16 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
     });
   }
 
+  // A gate kind approved often enough without change; the person accepts or dismisses it.
+  if (sources.gates !== null)
+    for (const suggestion of promotionSuggestions(sources.approvals ?? [], sources.gates))
+      items.push({
+        kind: "promotion",
+        key: `promotion:${suggestion.kind}:${suggestion.lastAt}`,
+        at: suggestion.lastAt,
+        suggestion,
+      });
+
   return sortNeedsYou(items.filter((item) => needsAnswer(item) || !done.has(item.key)));
 }
 
@@ -324,6 +375,8 @@ export type RunningItem = {
   readonly startedAt: string;
   readonly title: string;
   readonly thread: HomeThread | null;
+  /** Why LazOS started it, when it did. */
+  readonly launch: LaunchEntry | null;
 } & (
   | { readonly source: "board"; readonly card: BoardCard }
   | { readonly source: "send"; readonly reply: Reply }
@@ -340,6 +393,7 @@ export function runningItems(sources: HomeSources): RunningItem[] {
     if (reply.sendThreadId !== undefined) sendOf.set(reply.sendThreadId, reply);
   const taskOf = new Map<string, HomeTask>();
   for (const task of tasks) if (task.threadId !== null) taskOf.set(task.threadId, task);
+  const launches = launchesByThread(sources.launches ?? []);
 
   const items: RunningItem[] = [];
   const seenTasks = new Set<string>();
@@ -353,10 +407,14 @@ export function runningItems(sources: HomeSources): RunningItem[] {
       thread.latestRun?.startedAt ??
       thread.latestRun?.requestedAt ??
       thread.updatedAt;
-    const base = { key, startedAt, thread };
     const card = cardOf.get(key);
     const reply = sendOf.get(thread.id);
     const task = taskOf.get(thread.id);
+    const launch = launchOf(launches, thread.id, {
+      ...(task === undefined ? {} : { taskId: task.id }),
+      ...(reply === undefined ? {} : { reply }),
+    });
+    const base = { key, startedAt, thread, launch };
     if (card !== undefined) items.push({ ...base, title: card.title, source: "board", card });
     else if (reply !== undefined)
       items.push({ ...base, title: reply.from.name, source: "send", reply });
@@ -372,6 +430,7 @@ export function runningItems(sources: HomeSources): RunningItem[] {
       startedAt: task.lastRunAt ?? now,
       title: task.title,
       thread: null,
+      launch: null,
       source: "scheduled",
       task,
     });
@@ -385,6 +444,7 @@ export type CatchUpItem =
       readonly key: string;
       readonly at: string;
       readonly reply: Reply;
+      readonly launch: LaunchEntry | null;
     }
   | {
       readonly kind: "card-done";
@@ -398,6 +458,7 @@ export type CatchUpItem =
       readonly at: string;
       readonly task: HomeTask;
       readonly ok: boolean;
+      readonly launch: LaunchEntry | null;
     };
 
 export const CATCH_UP_LIMIT = 20;
@@ -406,11 +467,18 @@ export const CATCH_UP_LIMIT = 20;
 export function catchUpItems(sources: HomeSources, since: string): CatchUpItem[] {
   const after = (at: string | null | undefined) => instant(at) > instant(since);
   const items: CatchUpItem[] = [];
+  const launches = launchesByThread(sources.launches ?? []);
   for (const reply of sources.replies === null
     ? []
     : repliesWithStatus(sources.replies, "sent", sources.now))
     if (after(reply.sentAt))
-      items.push({ kind: "reply-sent", key: `reply:${reply.id}`, at: reply.sentAt!, reply });
+      items.push({
+        kind: "reply-sent",
+        key: `reply:${reply.id}`,
+        at: reply.sentAt!,
+        reply,
+        launch: launchOf(launches, reply.sendThreadId, { reply }),
+      });
   for (const card of sources.board === null ? [] : liveCards(sources.board))
     if (card.column === "done" && after(card.updatedAt))
       items.push({ kind: "card-done", key: `card:${card.id}`, at: card.updatedAt, card });
@@ -425,6 +493,7 @@ export function catchUpItems(sources: HomeSources, since: string): CatchUpItem[]
         at: task.lastRunAt!,
         task,
         ok: task.lastRunStatus === "succeeded",
+        launch: launchOf(launches, task.threadId, { taskId: task.id }),
       });
   return items.sort((a, b) => instant(b.at) - instant(a.at)).slice(0, CATCH_UP_LIMIT);
 }

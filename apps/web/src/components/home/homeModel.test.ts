@@ -1,4 +1,5 @@
 import type { BoardCard, BoardFile } from "@t3tools/shared/board";
+import { type ApprovalEntry, parseGatesFile } from "@t3tools/shared/lazosControl";
 import type { RepliesFile, Reply } from "@t3tools/shared/replies";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -108,6 +109,9 @@ const sources = (patch: Partial<HomeSources>): HomeSources => ({
   board: null,
   tasks: [],
   runs: null,
+  gates: null,
+  approvals: null,
+  launches: null,
   ...patch,
 });
 
@@ -219,6 +223,23 @@ describe("needsYouItems", () => {
   });
 });
 
+describe("promotion suggestions", () => {
+  it("asks once a non-message kind was approved five times in a row, never for a message", () => {
+    const approvals = (kind: string): ApprovalEntry[] =>
+      Array.from({ length: 5 }, (_, index) => ({
+        kind,
+        outcome: "approved" as const,
+        at: `2026-12-16T0${index}:00:00.000Z`,
+      }));
+    const gates = parseGatesFile(JSON.stringify({ rules: { "mark-read": "approve" } }));
+    const items = needsYouItems(
+      sources({ gates, approvals: [...approvals("mark-read"), ...approvals("email")] }),
+      new Set(),
+    );
+    expect(items.map((item) => item.key)).toEqual(["promotion:mark-read:2026-12-16T04:00:00.000Z"]);
+  });
+});
+
 describe("runningItems", () => {
   it("names each working thread by what started it", () => {
     const run = { role: "build" as const, environmentId: "env", threadId: "b", startedAt: NOW };
@@ -251,6 +272,40 @@ describe("runningItems", () => {
       ["scheduled", "Read Gmail"],
       ["board", "Card c"],
     ]);
+  });
+
+  it("says why each LazOS thread runs", () => {
+    const items = runningItems(
+      sources({
+        threads: [
+          thread("s", { runtime: runtime("running") }),
+          thread("t", { runtime: runtime("running") }),
+        ],
+        replies: repliesFile(
+          reply("r", {
+            status: "sending",
+            sendThreadId: "s",
+            approvedAt: "2026-12-16T11:58:00.000Z",
+          }),
+        ),
+        launches: [
+          {
+            threadId: "t",
+            at: "2026-12-16T11:00:00.000Z",
+            cause: "catch-up",
+            subject: "Read Gmail",
+          },
+        ],
+      }),
+    );
+    expect(
+      items.map((item) => [item.thread?.id, item.launch?.cause, item.launch?.approvedAt]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["s", "reply-send", "2026-12-16T11:58:00.000Z"],
+        ["t", "catch-up", undefined],
+      ]),
+    );
   });
 });
 
