@@ -380,5 +380,9 @@ export function parseLazosConfig(contents: string): LazosConfig | null {
   return Option.getOrNull(decodeLazosConfig(contents));
 }
 
+export function serializeLazosConfig(config: LazosConfig): string {
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
 /** Sending runs only with an enabled Gmail setup. */
 export const gmailSendingReady = (config: LazosConfig | null) => config?.gmail?.enabled === true;

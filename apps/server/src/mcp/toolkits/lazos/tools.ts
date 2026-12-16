@@ -1,8 +1,16 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
-import { Reply, ReplyInput, ReplyResolution, ReplyStatus } from "@t3tools/shared/replies";
+import {
+  LazosGmailConfig,
+  Reply,
+  ReplyInput,
+  ReplyResolution,
+  ReplySendReport,
+  ReplyStatus,
+} from "@t3tools/shared/replies";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
 
+import * as GmailService from "../../../lazos/GmailService.ts";
 import * as RepliesService from "../../../lazos/RepliesService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -10,6 +18,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 const dependencies = [
   McpInvocationContext.McpInvocationContext,
   RepliesService.RepliesService,
+  GmailService.GmailService,
   ThreadManagementService.ThreadManagementService,
 ];
 
@@ -47,7 +56,7 @@ const ReplyUpsertTool = Tool.make("lazos_reply_upsert", {
 
 const ReplyResolveTool = Tool.make("lazos_reply_resolve", {
   description:
-    "Record the person's decision on a LazOS reply: approve (with the final `draft`), dismiss (optional `dismissReason`), snooze (`snoozedUntil`, ISO time), edit the draft, or reopen. Only on the person's word. Approving does not send anything yet.",
+    "Record the person's decision on a LazOS reply: approve (with the final `draft`; Gmail replies are then sent), dismiss (optional `dismissReason`), snooze (`snoozedUntil`, ISO time), edit the draft, reopen, retry a failed send, or answered (they replied outside LazOS). Approve only on the person's word.",
   parameters: Schema.Struct({ id: Schema.String, ...ReplyResolution.fields }),
   success: Reply,
   failure: OrchestratorMcpFailure,
@@ -61,4 +70,49 @@ const ReplyResolveTool = Tool.make("lazos_reply_resolve", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-export const LazosRepliesToolkit = Toolkit.make(RepliesListTool, ReplyUpsertTool, ReplyResolveTool);
+const ReplySendReportTool = Tool.make("lazos_reply_send_report", {
+  description:
+    "Report the result of a LazOS send thread: what Gmail sent (`sentMessageId`, `sentBody` as Gmail returns it) or `error`. Only for the reply this thread was started to send.",
+  parameters: Schema.Struct({ id: Schema.String, ...ReplySendReport.fields }),
+  success: Reply,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Report a reply's send")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const GmailSetupTool = Tool.make("lazos_gmail_setup", {
+  description:
+    "Set up LazOS Gmail: a scheduled task drafts Replies from new mail, and approved replies are sent. `instanceId` is a Claude Code instance with the Gmail connector. Re-run to change it; `enabled: false` pauses it.",
+  parameters: Schema.Struct({
+    projectId: Schema.String,
+    instanceId: Schema.String,
+    draftModel: Schema.optional(Schema.String),
+    sendModel: Schema.optional(Schema.String),
+    intervalMinutes: Schema.optional(Schema.Int).annotate({ description: "Default 5." }),
+    enabled: Schema.optional(Schema.Boolean),
+  }),
+  success: LazosGmailConfig,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Set up LazOS Gmail")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+export const LazosRepliesToolkit = Toolkit.make(
+  RepliesListTool,
+  ReplyUpsertTool,
+  ReplyResolveTool,
+  ReplySendReportTool,
+  GmailSetupTool,
+);

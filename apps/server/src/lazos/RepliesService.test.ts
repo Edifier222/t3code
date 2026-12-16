@@ -43,3 +43,52 @@ it.effect("resolves replies in the file and never overwrites one it cannot read"
     expect(yield* fs.readFileString(replies.path)).toBe(broken);
   }).pipe(Effect.provide(layer)),
 );
+
+it.effect(
+  "claims approved Gmail replies up to the limit and takes the report only from its thread",
+  () =>
+    Effect.gen(function* () {
+      const replies = yield* RepliesService.RepliesService;
+      const fs = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      yield* fs.makeDirectory(config.lazosDir, { recursive: true });
+      for (const id of ["gmail:a", "gmail:b"]) {
+        yield* replies.upsert({
+          id,
+          source: "gmail",
+          sourceRef: id.slice(6),
+          messageId: `m-${id}`,
+          from: { name: "Jordan Patel", address: "jordan@example.com" },
+          where: "Acme",
+          receivedAt: "2026-12-16T09:00:00Z",
+          tab: "vendors",
+          kind: "reply",
+          wants: "A call",
+          body: "Can we talk?",
+          draft: "Thursday works.",
+        });
+        yield* replies.resolve(id, { action: "approve" });
+      }
+
+      let next = 0;
+      const newThreadId = Effect.sync(() => `thread-${++next}`);
+      const claimed = yield* replies.claimSends({ slots: 1, newThreadId });
+      expect(claimed.map((reply) => [reply.status, reply.sendThreadId])).toEqual([
+        ["sending", "thread-1"],
+      ]);
+      expect(yield* replies.claimSends({ slots: 1, newThreadId })).toEqual([]);
+
+      const id = claimed[0]!.id;
+      const stranger = yield* replies
+        .recordSendReport(id, { sentBody: "Thursday works." }, "thread-9")
+        .pipe(Effect.flip);
+      expect(stranger._tag).toBe("ReplyRequestError");
+      const sent = yield* replies.recordSendReport(
+        id,
+        { sentMessageId: "m-sent", sentBody: "Thursday works.\n--\nLaz" },
+        "thread-1",
+      );
+      expect(sent.status).toBe("sent");
+      expect((yield* replies.claimSends({ slots: 1, newThreadId })).length).toBe(1);
+    }).pipe(Effect.provide(layer)),
+);

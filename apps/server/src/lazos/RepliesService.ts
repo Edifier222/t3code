@@ -1,10 +1,12 @@
 /**
- * LazOS Replies on the server, for agents and scheduled tasks: they fill the list and read it here.
- * The list is one JSON file that the Replies page also edits, so every write is a short
- * read-check-write that keeps edits made elsewhere.
+ * LazOS Replies on the server: agents and scheduled tasks fill the list, the Replies page resolves
+ * it through RPC, and the Gmail sender claims approved replies. The list is one JSON file, so
+ * every write is a short read-check-write that keeps edits made elsewhere.
  */
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
+  claimForSending,
+  expireStaleSend,
   isTimestamp,
   parseRepliesFile,
   REPLIES_FILE_NAME,
@@ -12,6 +14,8 @@ import {
   type Reply,
   type ReplyInput,
   type ReplyResolution,
+  type ReplySendReport,
+  recordSendReport,
   resolveReply,
   serializeRepliesFile,
   upsertReply,
@@ -22,6 +26,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -59,6 +64,22 @@ export class RepliesService extends Context.Service<
       id: string,
       resolution: ReplyResolution,
     ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
+    /** The send thread's report; only that thread may make it. */
+    readonly recordSendReport: (
+      id: string,
+      report: ReplySendReport,
+      fromThreadId: string,
+    ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
+    /**
+     * Fails sends that never reported back, then claims approved Gmail replies up to `slots` sends
+     * in flight, one new thread id each. Returns the claimed replies.
+     */
+    readonly claimSends: (input: {
+      readonly slots: number;
+      readonly newThreadId: Effect.Effect<string>;
+    }) => Effect.Effect<ReadonlyArray<Reply>, RepliesFileError>;
+    /** Completes when a reply is approved, so the sender starts it without waiting a tick. */
+    readonly approvals: Effect.Effect<void>;
   }
 >()("t3/lazos/RepliesService") {}
 
@@ -70,6 +91,7 @@ const make = Effect.gen(function* () {
 
   const filePath = path.join(config.lazosDir, REPLIES_FILE_NAME);
   const lock = yield* Semaphore.make(1);
+  const approved = yield* Queue.sliding<void>(1);
 
   const readText = fs.readFileString(filePath).pipe(
     Effect.catchTags({
@@ -89,18 +111,16 @@ const make = Effect.gen(function* () {
   const read = readText.pipe(Effect.flatMap(parse));
 
   /** Write only if nobody wrote the file meanwhile; on a clash, start over from their version. */
-  const updateOne = Effect.fn("RepliesService.updateOne")(function* (
-    change: (file: RepliesFile, now: string) => Effect.Effect<Reply, ReplyRequestError>,
+  const updateFile = Effect.fn("RepliesService.updateFile")(function* <A, E>(
+    change: (file: RepliesFile, now: string) => Effect.Effect<readonly [RepliesFile, A], E>,
   ) {
     const now = DateTime.formatIso(yield* DateTime.now);
     for (let attempt = 0; ; attempt++) {
       const text = yield* readText;
       const file = yield* parse(text);
-      const reply = yield* change(file, now);
-      const contents = serializeRepliesFile({
-        ...file,
-        replies: { ...file.replies, [reply.id]: reply },
-      });
+      const [next, result] = yield* change(file, now);
+      if (next === file) return result;
+      const contents = serializeRepliesFile(next);
       if ((yield* readText) !== text && attempt < 3) continue;
       yield* writeFileStringAtomically({ filePath, contents }).pipe(
         Effect.provide(context),
@@ -108,9 +128,27 @@ const make = Effect.gen(function* () {
           (cause) => new RepliesFileError({ path: filePath, detail: "can't be written", cause }),
         ),
       );
-      return reply;
+      return result;
     }
   }, lock.withPermits(1));
+
+  const updateOne = (
+    change: (file: RepliesFile, now: string) => Effect.Effect<Reply, ReplyRequestError>,
+  ) =>
+    updateFile((file, now) =>
+      change(file, now).pipe(
+        Effect.map(
+          (reply) => [{ ...file, replies: { ...file.replies, [reply.id]: reply } }, reply] as const,
+        ),
+      ),
+    );
+
+  const existing = (file: RepliesFile, id: string): Effect.Effect<Reply, ReplyRequestError> => {
+    const reply = file.replies[id];
+    return reply === undefined
+      ? Effect.fail(new ReplyRequestError({ detail: `No reply with id ${id}.` }))
+      : Effect.succeed(reply);
+  };
 
   const upsert: RepliesService["Service"]["upsert"] = Effect.fn("RepliesService.upsert")(
     function* (input) {
@@ -126,19 +164,80 @@ const make = Effect.gen(function* () {
 
   const resolve: RepliesService["Service"]["resolve"] = Effect.fn("RepliesService.resolve")(
     function* (id, resolution) {
-      return yield* updateOne((file, now) => {
-        const reply = file.replies[id];
-        if (reply === undefined)
-          return Effect.fail(new ReplyRequestError({ detail: `No reply with id ${id}.` }));
-        const next = resolveReply(reply, resolution, now);
-        return typeof next === "string"
-          ? Effect.fail(new ReplyRequestError({ detail: next }))
-          : Effect.succeed(next);
-      });
+      const reply = yield* updateOne((file, now) =>
+        existing(file, id).pipe(
+          Effect.flatMap((current) => {
+            const next = resolveReply(current, resolution, now);
+            return typeof next === "string"
+              ? Effect.fail(new ReplyRequestError({ detail: next }))
+              : Effect.succeed(next);
+          }),
+        ),
+      );
+      if (reply.status === "approved") yield* Queue.offer(approved, undefined);
+      return reply;
     },
   );
 
-  return RepliesService.of({ path: filePath, read, upsert, resolve });
+  const recordReport: RepliesService["Service"]["recordSendReport"] = Effect.fn(
+    "RepliesService.recordSendReport",
+  )(function* (id, report, fromThreadId) {
+    return yield* updateOne((file, now) =>
+      existing(file, id).pipe(
+        Effect.flatMap((current) =>
+          current.sendThreadId === fromThreadId
+            ? Effect.succeed(recordSendReport(current, report, now))
+            : Effect.fail(
+                new ReplyRequestError({
+                  detail: "Only the thread LazOS started to send this reply can report on it.",
+                }),
+              ),
+        ),
+      ),
+    );
+  });
+
+  const claimSends: RepliesService["Service"]["claimSends"] = Effect.fn(
+    "RepliesService.claimSends",
+  )(function* ({ slots, newThreadId }) {
+    return yield* updateFile((file, now) =>
+      Effect.gen(function* () {
+        const replies = { ...file.replies };
+        let changed = false;
+        for (const reply of Object.values(file.replies)) {
+          const next = expireStaleSend(reply, now);
+          if (next !== reply) {
+            replies[reply.id] = next;
+            changed = true;
+          }
+        }
+        const inFlight = Object.values(replies).filter((reply) => reply.status === "sending");
+        const waiting = Object.values(replies)
+          .filter((reply) => reply.status === "approved" && reply.source === "gmail")
+          .sort((a, b) => (a.approvedAt ?? "").localeCompare(b.approvedAt ?? ""))
+          .slice(0, Math.max(0, slots - inFlight.length));
+        const claimed: Reply[] = [];
+        for (const reply of waiting) {
+          const next = claimForSending(reply, yield* newThreadId, now);
+          if (next === null) continue;
+          replies[reply.id] = next;
+          claimed.push(next);
+          changed = true;
+        }
+        return [changed ? { ...file, replies } : file, claimed] as const;
+      }),
+    );
+  });
+
+  return RepliesService.of({
+    path: filePath,
+    read,
+    upsert,
+    resolve,
+    recordSendReport: recordReport,
+    claimSends,
+    approvals: Queue.take(approved),
+  });
 });
 
 export const layer = Layer.effect(RepliesService, make);

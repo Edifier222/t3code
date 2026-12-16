@@ -3,6 +3,7 @@ import { repliesWithStatus } from "@t3tools/shared/replies";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import * as GmailService from "../../../lazos/GmailService.ts";
 import * as RepliesService from "../../../lazos/RepliesService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -43,6 +44,29 @@ const handlers = {
     Effect.gen(function* () {
       const replies = yield* requireReplies;
       return yield* replies.resolve(id, resolution).pipe(Effect.mapError(toFailure));
+    }),
+  ),
+  lazos_reply_send_report: McpToolAccess.actsAsCaller(({ id, ...report }) =>
+    Effect.gen(function* () {
+      const replies = yield* requireReplies;
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      return yield* replies
+        .recordSendReport(id, report, scope.thread?.threadId ?? "")
+        .pipe(Effect.mapError(toFailure));
+    }),
+  ),
+  lazos_gmail_setup: McpToolAccess.writesOwnerWork("set up LazOS Gmail", (input) =>
+    Effect.gen(function* () {
+      yield* requireReplies;
+      const gmail = yield* GmailService.GmailService;
+      return yield* gmail
+        .setup(input)
+        .pipe(
+          Effect.mapError(
+            (error) =>
+              new OrchestratorMcpFailure({ code: "invalid_request", message: error.detail }),
+          ),
+        );
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof LazosRepliesToolkit.tools>;
