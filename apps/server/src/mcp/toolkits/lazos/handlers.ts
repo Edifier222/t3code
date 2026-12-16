@@ -31,10 +31,14 @@ const toSetupFailure = (error: LazosAgentsService.LazosSetupError) =>
 const handlers = {
   lazos_replies_list: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
-      const replies = yield* requireReplies;
-      const file = yield* replies.read.pipe(Effect.mapError(unavailable));
+      const service = yield* requireReplies;
+      const file = yield* service.read.pipe(Effect.mapError(unavailable));
       const now = DateTime.formatIso(yield* DateTime.now);
-      return { replies: repliesWithStatus(file, input.status ?? "open", now) };
+      // Errands are the person's own messages; inbox agents never see where they went.
+      const replies = repliesWithStatus(file, input.status ?? "open", now).filter(
+        (reply) => reply.errandId === undefined,
+      );
+      return { replies };
     }),
   ),
   lazos_reply_upsert: McpToolAccess.actsAsCaller((input) =>

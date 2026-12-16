@@ -55,12 +55,22 @@ export function buildAskInstructions(input: {
   ].join("\n");
 }
 
-/** An inbox agent picks a reply's id, so only a plain one is repeated to the Ask thread. */
-const PLAIN_ID = /^[\w:.@-]{1,120}$/;
+/** An inbox agent picks a reply's id, so only a Gmail or Slack id of the usual shape is repeated. */
+const ANSWER_ID = /^(gmail:[A-Za-z0-9_-]{1,64}|slack:[A-Z0-9]{1,20}:\d{1,12}\.\d{1,8})$/;
+
+/** One plain line, quoted, so a name or ask can't pass for another notice or instruction. */
+const quoted = (text: string, limit: number) =>
+  JSON.stringify(
+    text
+      .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, limit),
+  );
 
 /** Built only from what the Ask thread itself gave: no text from the answer reaches it. */
 export function buildErrandNotice(errand: Errand): string {
   const id = errand.answerReplyId ?? "";
-  const where = PLAIN_ID.test(id) ? `Replies: /replies?reply=${id}` : "Replies";
-  return `${ASK_NOTICE_PREFIX} ${errand.to.name} answered your errand "${errand.ask}". Their reply is in ${where}`;
+  const where = ANSWER_ID.test(id) ? `Replies: /replies?reply=${id}` : "Replies";
+  return `${ASK_NOTICE_PREFIX} ${quoted(errand.to.name, 120)} answered your errand ${quoted(errand.ask, 300)}. Their reply is in ${where}`;
 }

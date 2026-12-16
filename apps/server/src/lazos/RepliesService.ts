@@ -297,8 +297,13 @@ const make = Effect.gen(function* () {
     return after;
   });
 
+  // An errand's message is the person's own: no inbox agent may close it.
   const markAnswered: RepliesService["Service"]["markAnswered"] = (id) =>
-    resolve(id, { action: "answered" });
+    id.startsWith("errand:")
+      ? Effect.fail(
+          new ReplyRequestError({ detail: "`errand:` ids belong to Ask errands; leave them." }),
+        )
+      : resolve(id, { action: "answered" });
 
   const resolveAll: RepliesService["Service"]["resolveAll"] = Effect.fn(
     "RepliesService.resolveAll",

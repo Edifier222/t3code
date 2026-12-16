@@ -173,6 +173,9 @@ export function sortCounts(replies: ReadonlyArray<Reply>): Record<ReplySortFilte
   ) as Record<ReplySortFilter, number>;
 }
 
+/** An errand's new email: the sender can't read back whether it went out. */
+const isNewMail = (reply: Reply) => reply.errandId !== undefined && reply.source === "gmail";
+
 /** A send in flight: nothing an agent writes may change it. */
 export const isSendInFlight = (reply: Reply) =>
   reply.status === "approved" || reply.status === "sending";
@@ -244,6 +247,9 @@ export function resolveReply(
         ...(resolution.saveAsDraft === true ? { saveAsDraft: true } : {}),
       };
     case "retry":
+      // A new email that may have gone out can't be retried blind: the sender reads no mail.
+      if (reply.maybeSent === true && isNewMail(reply))
+        return "This email may already have been sent. Check your Sent mail; to send it anyway, reopen it and approve it again.";
       return reply.status === "failed"
         ? {
             ...base,
@@ -455,7 +461,7 @@ export function expireStaleSend(reply: Reply, now: string): Reply {
   return Number.isNaN(started) || instant(now) - started >= SEND_REPORT_TIMEOUT_MS
     ? {
         ...failed(reply, "The send step didn't report back", now),
-        ...(reply.source === "slack" ? { maybeSent: true } : {}),
+        ...(reply.source === "slack" || isNewMail(reply) ? { maybeSent: true } : {}),
       }
     : reply;
 }
@@ -492,6 +498,13 @@ export function recordSendReport(reply: Reply, report: ReplySendReport, now: str
   if (reply.saveAsDraft === true) return recordDraftReport(reply, report, now);
   if (report.sentBody === undefined)
     return failed(reply, `The send step didn't report what ${service} sent`, now);
+  // An errand goes exactly where the person approved: the report names what was passed to send.
+  if (reply.errandId !== undefined) {
+    if (report.to !== reply.sourceRef)
+      return failed(reply, `${service} was given a different recipient than the approved one`, now);
+    if (reply.source === "gmail" && report.subject !== reply.subject)
+      return failed(reply, "Gmail was given a different subject than the approved one", now);
+  }
   // An errand to a Slack user id posts in the DM, whose own channel id Slack reports back.
   const toUser = reply.errandId !== undefined && SLACK_USER.test(reply.sourceRef);
   if (reply.source === "slack") {
@@ -514,8 +527,7 @@ export function recordSendReport(reply: Reply, report: ReplySendReport, now: str
   const draft = normalizeBody(reply.draft);
   if (reply.source === "slack" ? sent !== draft : !sent.startsWith(draft))
     return failed(reply, `What ${service} sent doesn't match the approved text`, now);
-  const isNewMail = reply.errandId !== undefined && reply.source === "gmail";
-  if (isNewMail && !GMAIL_ID.test(report.sentThreadId ?? ""))
+  if (isNewMail(reply) && !GMAIL_ID.test(report.sentThreadId ?? ""))
     return failed(reply, "The send step didn't report the Gmail thread it started", now);
   const sentRef =
     reply.errandId === undefined

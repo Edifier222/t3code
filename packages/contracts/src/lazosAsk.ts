@@ -82,6 +82,8 @@ export const Answer = Schema.Struct({
   confidence: AnswerConfidence,
   status: AnswerStatus,
   threadId: Schema.String,
+  /** Saved by a thread that had read SOPs, whatever sources it named: it never leaves LazOS. */
+  fromSops: Schema.optionalKey(Schema.Boolean),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });

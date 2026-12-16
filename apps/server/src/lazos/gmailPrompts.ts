@@ -39,8 +39,9 @@ export function buildSendBrief(reply: Reply): string {
 }
 
 /**
- * The brief for the thread that sends one approved errand email: a new message, not a reply.
- * Call it only on a claimed reply (`claimForSending` checked the address and subject).
+ * The brief for the thread that sends one approved errand email: a new message, not a reply. Its
+ * folder allows only `send_message` and the report, so nothing it could read steers it. Call it
+ * only on a claimed reply (`claimForSending` checked the address and subject).
  */
 export function buildNewMailSendBrief(reply: Reply): string {
   return [
@@ -54,10 +55,9 @@ export function buildNewMailSendBrief(reply: Reply): string {
     `Body: ${JSON.stringify(reply.draft)}`,
     "",
     `1. Call Gmail \`send_message\` once with to ["${reply.from.address}"], subject set to the decoded subject, body set to the decoded approved text EXACTLY, character for character (no greeting, sign-off, markdown or any other edit), includeSignature: true. Do not pass cc or bcc.`,
-    "2. Call Gmail `get_message` on the id `send_message` returned.",
-    `3. Call \`lazos_reply_send_report\` with id "${reply.id}", sentMessageId set to that message's id, sentThreadId set to its threadId, and sentBody set to its plaintextBody exactly as returned.`,
+    `2. Call \`lazos_reply_send_report\` with id "${reply.id}", to "${reply.from.address}", subject set to the decoded subject, sentMessageId and sentThreadId set to the id and threadId \`send_message\` returned, and sentBody set to the exact text you passed as body.`,
     "",
-    `Never reply, forward, archive, trash, label, draft or send anything else. If any step fails, call \`lazos_reply_send_report\` with id "${reply.id}" and \`error\` (one short sentence on what failed), then stop. Do not retry a send.`,
+    `Never reply, forward, read, draft or send anything else. If the send fails or you are unsure whether it went out, call \`lazos_reply_send_report\` with id "${reply.id}" and \`error\` (one short sentence on what happened), then stop. Never call \`send_message\` a second time: a second call could send the email twice.`,
   ].join("\n");
 }
 

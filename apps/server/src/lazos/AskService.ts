@@ -16,10 +16,12 @@ import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
   ASK_FILE_NAME,
   answerReadsSops,
+  checkRecipient,
   createErrand,
   markNotified,
   markSopRead,
   parseAskFile,
+  recipientKey,
   resolveAsk,
   saveAnswer,
   searchAnswers,
@@ -41,6 +43,7 @@ import * as NodeOS from "node:os";
 
 import * as ServerConfig from "../config.ts";
 import { askRoots } from "./agentWorkspaces.ts";
+import * as BrainService from "./BrainService.ts";
 import * as RepliesService from "./RepliesService.ts";
 
 export class AskFileError extends Schema.TaggedError<AskFileError>()("AskFileError", {
@@ -116,6 +119,7 @@ const SOP_TEXT = /\.(md|markdown|txt|csv)$/i;
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const replies = yield* RepliesService.RepliesService;
+  const brain = yield* BrainService.BrainService;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
@@ -192,6 +196,27 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /** The Brain entities that carry the recipient's address; none when the Brain can't say. */
+  const brainFor = Effect.fn("AskService.brainFor")(function* (input: ErrandInput, now: string) {
+    const key = recipientKey(input.channel, input.to.address.trim());
+    if (key === null) return [];
+    const ids = yield* brain.linkSignal({
+      source: input.channel,
+      ref: "",
+      from: input.to,
+      to: [],
+      at: now,
+      text: "",
+      links: [key],
+    });
+    return yield* Effect.forEach(ids, (id) =>
+      brain.get(id).pipe(
+        Effect.map((entity) => [entity]),
+        Effect.orElseSucceed(() => []),
+      ),
+    ).pipe(Effect.map((found) => found.flat()));
+  });
+
   const createOne: AskService["Service"]["createErrand"] = Effect.fn("AskService.createErrand")(
     function* (input, threadId) {
       const current = yield* fromReplies(replies.read);
@@ -201,8 +226,14 @@ const make = Effect.gen(function* () {
           Effect.map((result) => [result.file, result] as const),
         ),
       );
+      // The person approving sees whether the Brain knows this address under this name.
+      const entities = yield* brainFor(input, made.reply.createdAt);
+      const reply: Reply = {
+        ...made.reply,
+        recipientCheck: checkRecipient(made.errand.to.name, entities),
+      };
       // The errand is written first; if its draft can't be, the errand goes with it.
-      yield* fromReplies(replies.addErrandDraft(made.reply)).pipe(
+      yield* fromReplies(replies.addErrandDraft(reply)).pipe(
         Effect.tapError(() =>
           updateFile((file) => {
             const { [id]: _gone, ...errands } = file.errands;
@@ -210,7 +241,7 @@ const make = Effect.gen(function* () {
           }).pipe(Effect.ignore),
         ),
       );
-      return { errand: made.errand, reply: made.reply };
+      return { errand: made.errand, reply };
     },
   );
 
@@ -335,41 +366,46 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /**
+   * Cancelling withdraws the errand's message unless the sender already took it: an approved one
+   * not yet claimed is dismissed too, and one being sent or sent is too late to stop.
+   */
+  const withdraw = Effect.fn("AskService.withdraw")(function* (id: string) {
+    const errand = (yield* read).errands[id];
+    const reply =
+      errand === undefined ? undefined : (yield* fromReplies(replies.read)).replies[errand.replyId];
+    if (reply === undefined || reply.status === "dismissed") return;
+    if (["open", "snoozed", "failed", "approved"].includes(reply.status)) {
+      const { refused: tooLate } = yield* fromReplies(
+        replies.resolveAll([reply.id], { action: "dismiss", dismissReason: "Errand cancelled" }),
+      );
+      if (tooLate.length === 0) return;
+    }
+    return yield* new AskRequestError({
+      detail:
+        "Too late to cancel: the message is already being sent or was sent. Mark the errand Done instead.",
+    });
+  });
+
   const resolve: AskService["Service"]["resolve"] = Effect.fn("AskService.resolve")(
     function* (resolution) {
+      if (resolution.action === "errand-cancel") yield* withdraw(resolution.id);
       const next = yield* updateFile((file, now) =>
         refused(resolveAsk(file, resolution, now)).pipe(
           Effect.map((result) => [result, result] as const),
         ),
       );
-      if (!resolution.action.startsWith("errand-")) return next;
+      if (resolution.action !== "errand-reopen") return next;
       const errand = next.errands[resolution.id];
       const reply =
         errand === undefined
           ? undefined
           : (yield* fromReplies(replies.read)).replies[errand.replyId];
-      if (reply === undefined) return next;
-      // Cancelling drops a draft not yet sent; reopening brings back one that cancelling dropped.
-      if (
-        resolution.action === "errand-cancel" &&
-        ["open", "snoozed", "failed"].includes(reply.status)
-      )
-        yield* replies.resolveAll([reply.id], {
-          action: "dismiss",
-          dismissReason: "Errand cancelled",
-        });
-      if (resolution.action === "errand-reopen" && reply.status === "dismissed")
-        yield* replies.resolveAll([reply.id], { action: "reopen" });
+      // Reopening brings back the draft that cancelling dropped.
+      if (reply?.status === "dismissed")
+        yield* fromReplies(replies.resolveAll([reply.id], { action: "reopen" }));
       return next;
     },
-    (effect) =>
-      effect.pipe(
-        Effect.mapError((error) =>
-          error._tag === "RepliesFileError"
-            ? new AskFileError({ path: error.path, detail: error.detail })
-            : error,
-        ),
-      ),
   );
 
   const sync: AskService["Service"]["sync"] = Effect.gen(function* () {

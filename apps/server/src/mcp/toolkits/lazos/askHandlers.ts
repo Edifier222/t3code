@@ -21,7 +21,7 @@ const requireAsk = Effect.gen(function* () {
 });
 
 /**
- * Errands and SOPs belong to the person's own pinned Ask thread: other threads may run
+ * Errands, answers and SOPs belong to the person's own pinned Ask thread: other threads may run
  * background work that reads untrusted text, and Ask is where SOP reads are tracked.
  */
 const requireAskThread = Effect.gen(function* () {
@@ -75,22 +75,16 @@ const handlers = {
   ),
   lazos_answer_save: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const ask = yield* requireAsk;
-      const scope = yield* McpInvocationContext.McpInvocationContext;
-      const answer = yield* ask
-        .saveAnswer(input, scope.thread?.threadId ?? "agent")
-        .pipe(Effect.mapError(toFailure));
+      const { ask, threadId } = yield* requireAskThread;
+      const answer = yield* ask.saveAnswer(input, threadId).pipe(Effect.mapError(toFailure));
       return { id: answer.id };
     }),
   ),
   // A read, but it may mark the caller's thread as having read SOPs.
   lazos_answers_search: McpToolAccess.actsAsCaller(({ query }) =>
     Effect.gen(function* () {
-      const ask = yield* requireAsk;
-      const scope = yield* McpInvocationContext.McpInvocationContext;
-      const answers = yield* ask
-        .searchAnswers(query, scope.thread?.threadId ?? "")
-        .pipe(Effect.mapError(toFailure));
+      const { ask, threadId } = yield* requireAskThread;
+      const answers = yield* ask.searchAnswers(query, threadId).pipe(Effect.mapError(toFailure));
       return { answers };
     }),
   ),

@@ -10,15 +10,17 @@ import {
   type AnswerInput,
   AskFile,
   type AskResolution,
+  type BrainEntity,
   Errand,
   type ErrandInput,
   type ErrandStatus,
   type RepliesFile,
   type Reply,
+  type ReplySource,
   Answer as AnswerSchema,
 } from "@t3tools/contracts";
 
-import { addressesAgent, localDayOf, oneLine } from "./lazosBrain.ts";
+import { addressesAgent, localDayOf, normalizeKey, oneLine } from "./lazosBrain.ts";
 import { SLACK_USER } from "./replies.ts";
 
 export {
@@ -168,6 +170,7 @@ export function errandRefusal(
   if (text !== null) return text;
   // The ask line is repeated to the Ask thread in notices, so it must not carry orders.
   if (addressesAgent(input.ask)) return "`ask` reads as an instruction to an agent.";
+  if (addressesAgent(input.to.name)) return "`to.name` reads as an instruction to an agent.";
   if (input.message.trim() === "") return "`message` is empty.";
   if (input.message.length > ASK_LIMITS.messageChars)
     return `\`message\` is over ${ASK_LIMITS.messageChars} characters.`;
@@ -252,9 +255,35 @@ export function createErrand(
   return { file: { ...file, errands: { ...file.errands, [id]: errand } }, errand, reply };
 }
 
+/** The Brain key an errand's recipient goes by: their email address or Slack user id. */
+export const recipientKey = (channel: ReplySource, address: string) =>
+  normalizeKey(channel === "gmail" ? `email:${address}` : `slack-user:${address}`);
+
+const firstWord = (text: string) => text.trim().toLowerCase().split(/\s+/)[0] ?? "";
+
 /**
- * The first message to reach the person in the conversation an errand went out in, after it went
- * out. In a Slack channel only its own thread counts; a DM or Gmail thread counts as a whole.
+ * Whether the Brain knows the recipient's address under the name the Ask thread gave, so the
+ * person approving sees when the two disagree. `entities` carry that address's key.
+ */
+export function checkRecipient(
+  name: string,
+  entities: ReadonlyArray<BrainEntity>,
+): NonNullable<Reply["recipientCheck"]> {
+  const first = entities[0];
+  if (first === undefined) return { status: "unknown" };
+  const given = name.trim().toLowerCase();
+  const matches = entities.some((entity) =>
+    [entity.title, ...entity.aliases].some(
+      (known) => known.trim().toLowerCase() === given || firstWord(known) === firstWord(given),
+    ),
+  );
+  return matches ? { status: "match" } : { status: "mismatch", brainName: first.title };
+}
+
+/**
+ * The first message from the errand's recipient (their email address or Slack user id) in the
+ * conversation it went out in, after it went out. In a Slack channel only its own thread counts;
+ * a DM or Gmail thread counts as a whole. Anyone else writing there is not the answer.
  */
 export function answerFor(sent: Reply, replies: RepliesFile): Reply | undefined {
   const sentRef = sent.sentRef;
@@ -268,6 +297,7 @@ export function answerFor(sent: Reply, replies: RepliesFile): Reply | undefined 
         reply.errandId === undefined &&
         reply.source === sent.source &&
         reply.sourceRef === sentRef &&
+        reply.from.address.trim().toLowerCase() === sent.from.address.trim().toLowerCase() &&
         instant(reply.receivedAt) > since &&
         (!inChannel || reply.threadTs === thread),
     )
@@ -375,6 +405,7 @@ export function saveAnswer(
     confidence: input.confidence,
     status: "draft",
     threadId,
+    ...(readSops(file, threadId) ? { fromSops: true } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -382,7 +413,7 @@ export function saveAnswer(
 }
 
 export const answerReadsSops = (answer: Answer) =>
-  answer.sources.some((source) => source.kind === "sop");
+  answer.fromSops === true || answer.sources.some((source) => source.kind === "sop");
 
 const words = (text: string) =>
   new Set(text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}_-]{2,}/gu) ?? []);

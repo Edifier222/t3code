@@ -956,7 +956,14 @@ function FailedSendRow({ reply, age }: { reply: Reply; age: string }) {
       </span>
       {reply.maybeSent === true ? (
         <span className="text-xs text-warning-foreground">
-          <T>This may already have been sent on Slack; check before retrying.</T>
+          {reply.source === "slack" ? (
+            <T>This may already have been sent on Slack; check before retrying.</T>
+          ) : (
+            <T>
+              This email may already have been sent. Check your Sent mail; to send it anyway, reopen
+              it and approve it again.
+            </T>
+          )}
         </span>
       ) : null}
     </Row>

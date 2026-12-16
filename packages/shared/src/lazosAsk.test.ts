@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  answerReadsSops,
   type AskFile,
   createErrand,
   emptyAsk,
@@ -16,6 +17,7 @@ import {
 } from "./lazosAsk.ts";
 import {
   claimForSending,
+  expireStaleSend,
   type RepliesFile,
   type Reply,
   recordSendReport,
@@ -64,6 +66,7 @@ describe("errands", () => {
     const sent = sendSlack(reply, {
       sentMessageId: "1765900000.000100",
       channelId: "D0DM",
+      to: "U0ALLEAH",
       sentBody: "Could you send the Q4 vendor list?",
     });
     expect(sent.status).toBe("sent");
@@ -73,9 +76,17 @@ describe("errands", () => {
     const elsewhere = sendSlack(reply, {
       sentMessageId: "1765900000.000100",
       channelId: "C0OTHER",
+      to: "U0ALLEAH",
       sentBody: "Could you send the Q4 vendor list?",
     });
     expect(elsewhere.status).toBe("failed");
+    const otherPerson = sendSlack(reply, {
+      sentMessageId: "1765900000.000100",
+      channelId: "D0OTHER",
+      to: "U0SOMEONE",
+      sentBody: "Could you send the Q4 vendor list?",
+    });
+    expect(otherPerson.failReason).toMatch(/recipient/);
   });
 
   it("links the first later message in that DM, and asks once to tell the person", () => {
@@ -83,6 +94,7 @@ describe("errands", () => {
     const sent = sendSlack(made.reply, {
       sentMessageId: "1765900000.000100",
       channelId: "D0DM",
+      to: "U0ALLEAH",
       sentBody: "Could you send the Q4 vendor list?",
     });
     const answer: Reply = {
@@ -107,6 +119,7 @@ describe("errands", () => {
     const sent = sendSlack(made.reply, {
       sentMessageId: "1765900000.000100",
       channelId: "C0OPS",
+      to: "C0OPS",
       sentBody: "Could you send the Q4 vendor list?",
     });
     const { errandId: _errand, ...base } = made.reply;
@@ -118,7 +131,14 @@ describe("errands", () => {
     };
     const inThread: Reply = { ...mention, id: "slack:C0OPS:2", threadTs: "1765900000.000100" };
     const early: Reply = { ...inThread, id: "slack:C0OPS:3", receivedAt: "2026-12-16T14:00:00Z" };
-    expect(syncErrands(made.file, repliesOf(sent, mention, early), now).notices).toEqual([]);
+    const bystander: Reply = {
+      ...inThread,
+      id: "slack:C0OPS:4",
+      from: { name: "Mallory", address: "U0MALLORY" },
+    };
+    expect(syncErrands(made.file, repliesOf(sent, mention, early, bystander), now).notices).toEqual(
+      [],
+    );
     expect(
       syncErrands(made.file, repliesOf(sent, inThread), now).file.errands.e1?.answerReplyId,
     ).toBe("slack:C0OPS:2");
@@ -183,12 +203,28 @@ describe("errands", () => {
       now,
     );
     expect(noThread.status).toBe("failed");
-    const sent = recordSendReport(
-      claimed,
-      { sentMessageId: "m1", sentThreadId: "t1", sentBody: made.reply.draft },
-      now,
+    const report = {
+      sentMessageId: "m1",
+      sentThreadId: "t1",
+      sentBody: made.reply.draft,
+      to: "bo@example.com",
+      subject: "Q4 list",
+    };
+    expect(recordSendReport(claimed, { ...report, to: "eve@example.com" }, now).failReason).toMatch(
+      /recipient/,
     );
+    expect(recordSendReport(claimed, { ...report, subject: "Other" }, now).failReason).toMatch(
+      /subject/,
+    );
+    const sent = recordSendReport(claimed, report, now);
     expect(sent.sentRef).toBe("t1");
+
+    // A send that never reported may have gone out: no blind retry, only a fresh approval.
+    const stale = expireStaleSend(claimed, "2026-12-16T16:00:00Z");
+    expect(stale).toMatchObject({ status: "failed", maybeSent: true });
+    expect(resolveReply(stale, { action: "retry" }, now)).toMatch(/Sent mail/);
+    const reopened1 = resolveReply(stale, { action: "reopen" }, now) as Reply;
+    expect(reopened1.maybeSent).toBeUndefined();
 
     const done = resolveAsk(made.file, { action: "errand-done", id: "e1" }, now) as AskFile;
     expect(errandStatus(done.errands.e1!, sent)).toBe("done");
@@ -223,6 +259,26 @@ describe("answers", () => {
     expect(searchAnswers(dismissed, "seal rate")).toEqual([]);
     const restored = resolveAsk(dismissed, { action: "answer-restore", id: "a1" }, now) as AskFile;
     expect(restored.answers.a1?.status).toBe("draft");
+    expect(answerReadsSops(saved.answer)).toBe(false);
+  });
+
+  it("are SOP-derived when the thread read SOPs, whatever sources they name", () => {
+    const tainted = markSopRead(emptyAsk(), "thread:ask", now);
+    const saved = saveAnswer(
+      tainted,
+      {
+        question: "What do we do on a chargeback?",
+        answer: "Freeze the payout first.",
+        sources: [{ kind: "wiki", ref: "chargebacks" }],
+        confidence: "medium",
+      },
+      "thread:ask",
+      now,
+      "a1",
+    );
+    if (typeof saved === "string") throw new Error(saved);
+    expect(saved.answer.fromSops).toBe(true);
+    expect(answerReadsSops(saved.answer)).toBe(true);
   });
 
   it("refuses answers without sources above low confidence, or with orders to an agent", () => {

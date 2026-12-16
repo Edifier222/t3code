@@ -9432,6 +9432,40 @@
   "4fc630d6b2bf647f": "Återställ",
   "f81370897dcc6703": "Behåll",
   "a94f4f487f873c7c": "Utkast",
+  "5b5bcba11a3c7e54": ["Till ", ["name"], " <", ["address"], ">, ämne: ", ["subject"]],
+  "38ff17b69e6c7c33": [
+    "Till ",
+    ["name"],
+    " (Slack-användare ",
+    ["address"],
+    ") i ett direktmeddelande"
+  ],
+  "587532d6d95400a6": [
+    "Till ",
+    ["name"],
+    " (Slack-användare ",
+    ["address"],
+    ") i kanalen ",
+    ["channel"]
+  ],
+  "725093d8a5181f8a": [
+    "Till ",
+    ["name"],
+    " (Slack-användare ",
+    ["address"],
+    ") i en tråd i kanalen ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Din Brain känner ",
+    ["address"],
+    " som ",
+    ["brainName"],
+    ", inte ",
+    ["name"],
+    ". Kontrollera mottagaren innan du godkänner."
+  ],
+  "19f021931a19b3e6": "Den här adressen finns inte i din Brain. Kontrollera mottagaren innan du godkänner.",
   "8a511a96f135d4b8": "Kunde inte öppna Ask.",
   "6299380f954608f7": "Kunde inte nå den här miljön. Försök igen.",
   "697606d455431465": "Den här inloggningslänken är ofullständig",
@@ -13358,6 +13392,7 @@
   "e894294b2ff495a3": "Fel den här veckan",
   "dc856482d6366493": "Agenten stoppade. Öppna tråden för att starta om den.",
   "1b9df41db3c78576": "Det här kan redan ha skickats på Slack; kontrollera innan du försöker igen.",
+  "d2d7ff3424221ac4": "Det här mejlet kan redan ha skickats. Kolla Skickat; för att skicka det ändå, öppna det igen och godkänn det på nytt.",
   "581c764d515444cb": "Låt det köras utan att fråga",
   "4b8f180925d9d736": "Fortsätt fråga",
   "bbb158c9f8808458": "Kommentaren kunde inte publiceras",
@@ -16168,7 +16203,6 @@
   "289a80f30c4982e6": "Att skicka via Slack är inte konfigurerat. Be en agent köra lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "Att skicka via Gmail är inte konfigurerat. Be en agent köra lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["Ett nytt mejl för ditt ärende i Ask, ämne: ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

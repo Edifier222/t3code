@@ -174,6 +174,7 @@ const AGENT_RUNTIME_MODE = "approval-required";
 const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   inbox: "LazOS inbox",
   send: "LazOS send",
+  "errand-send": "LazOS errand send",
   "slack-inbox": "LazOS Slack inbox",
   "slack-send": "LazOS Slack send",
   "slack-draft": "LazOS Slack drafts",
@@ -382,18 +383,25 @@ const make = Effect.gen(function* () {
    * an existing setup gets it without running setup again.
    */
   const ensureRoleProject = Effect.fn("LazosAgentsService.ensureRoleProject")(function* (
-    role: "polish" | "slack-draft",
+    role: "polish" | "slack-draft" | "errand-send",
   ) {
     const current = yield* readConfig;
     if (current === null)
       return yield* new LazosSetupError({
         detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
       });
-    const known = role === "polish" ? current.polishProjectId : current.slack?.draftProjectId;
+    const known =
+      role === "polish"
+        ? current.polishProjectId
+        : role === "errand-send"
+          ? current.errandSendProjectId
+          : current.slack?.draftProjectId;
     if (known !== undefined) return known;
     yield* writeAgentWorkspaces;
     const projectId = yield* roleProject(role);
     if (role === "polish") yield* saveConfig({ ...current, polishProjectId: projectId });
+    else if (role === "errand-send")
+      yield* saveConfig({ ...current, errandSendProjectId: projectId });
     else if (current.slack !== undefined)
       yield* saveConfig({ ...current, slack: { ...current.slack, draftProjectId: projectId } });
     return projectId;
@@ -442,7 +450,12 @@ const make = Effect.gen(function* () {
       if (source === undefined) return;
       const asDraft = reply.source === "slack" && reply.saveAsDraft === true;
       const newMail = reply.source === "gmail" && reply.errandId !== undefined;
-      const projectId = asDraft ? yield* ensureRoleProject("slack-draft") : source.sendProjectId;
+      // An errand's new email runs in its own folder, the only one allowed to send a new email.
+      const projectId = asDraft
+        ? yield* ensureRoleProject("slack-draft")
+        : newMail
+          ? yield* ensureRoleProject("errand-send")
+          : source.sendProjectId;
       const modelSelection: ModelSelection = {
         instanceId: ProviderInstanceId.make(source.instanceId),
         model: source.sendModel,

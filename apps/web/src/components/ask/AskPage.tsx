@@ -12,7 +12,7 @@ import {
   errandStatus,
   searchAnswers,
 } from "@t3tools/shared/lazosAsk";
-import type { RepliesFile } from "@t3tools/shared/replies";
+import type { RepliesFile, Reply } from "@t3tools/shared/replies";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
@@ -34,6 +34,7 @@ import { Input } from "../ui/input";
 import { SidebarInset } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { ErrandRecipient } from "./ErrandRecipient";
 import { useOpenAsk } from "./useOpenAsk";
 
 const NOT_PERMITTED = Atom.make(false).pipe(Atom.withLabel("web-ask-resolve:none"));
@@ -184,7 +185,13 @@ function Errands({
   );
   const openReply = (id: string) => void navigate({ to: "/replies", search: { reply: id } });
   const row = (errand: Errand, status: ErrandStatus, actions: ReactNode) => (
-    <ErrandRow key={errand.id} errand={errand} status={status} actions={actions} />
+    <ErrandRow
+      key={errand.id}
+      errand={errand}
+      reply={replies?.replies[errand.replyId]}
+      status={status}
+      actions={actions}
+    />
   );
   return (
     <Section title={gt`Errands`} count={active.length}>
@@ -216,7 +223,8 @@ function Errands({
             >
               <T>Done</T>
             </Button>
-            {status !== "replied" ? (
+            {/* Once the message is out, cancelling is too late: Done closes the errand. */}
+            {status === "draft" || status === "failed" || status === "sending" ? (
               <Button
                 size="xs"
                 variant="ghost"
@@ -249,10 +257,12 @@ function Errands({
 
 function ErrandRow({
   errand,
+  reply,
   status,
   actions,
 }: {
   errand: Errand;
+  reply: Reply | undefined;
   status: ErrandStatus;
   actions: ReactNode;
 }) {
@@ -293,9 +303,15 @@ function ErrandRow({
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {gt`To ${{ name: errand.to.name }} on ${{ channel }}`}
-        </span>
+        <div className="min-w-0 flex-1">
+          {reply === undefined ? (
+            <span className="truncate text-xs text-muted-foreground">
+              {gt`To ${{ name: errand.to.name }} on ${{ channel }}`}
+            </span>
+          ) : (
+            <ErrandRecipient reply={reply} />
+          )}
+        </div>
         <div className="flex items-center gap-1.5">{actions}</div>
       </div>
     </div>

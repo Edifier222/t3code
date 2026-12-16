@@ -9516,6 +9516,40 @@
   "4fc630d6b2bf647f": "Restaurar",
   "f81370897dcc6703": "Manter",
   "a94f4f487f873c7c": "Rascunho",
+  "5b5bcba11a3c7e54": ["Para ", ["name"], " <", ["address"], ">, assunto: ", ["subject"]],
+  "38ff17b69e6c7c33": [
+    "Para ",
+    ["name"],
+    " (usuário do Slack ",
+    ["address"],
+    ") em mensagem direta"
+  ],
+  "587532d6d95400a6": [
+    "Para ",
+    ["name"],
+    " (usuário do Slack ",
+    ["address"],
+    ") no canal ",
+    ["channel"]
+  ],
+  "725093d8a5181f8a": [
+    "Para ",
+    ["name"],
+    " (usuário do Slack ",
+    ["address"],
+    ") em uma conversa no canal ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Seu Brain conhece ",
+    ["address"],
+    " como ",
+    ["brainName"],
+    ", não como ",
+    ["name"],
+    ". Confira o destinatário antes de aprovar."
+  ],
+  "19f021931a19b3e6": "Este endereço não está no seu Brain. Confira o destinatário antes de aprovar.",
   "8a511a96f135d4b8": "Não foi possível abrir o Ask.",
   "6299380f954608f7": "Não foi possível acessar este ambiente. Tente novamente.",
   "697606d455431465": "Este link de login está incompleto",
@@ -13447,6 +13481,7 @@
   "e894294b2ff495a3": "Erros nesta semana",
   "dc856482d6366493": "O agente parou. Abra a thread para reiniciá-lo.",
   "1b9df41db3c78576": "Isso pode já ter sido enviado no Slack; verifique antes de tentar de novo.",
+  "d2d7ff3424221ac4": "Este e-mail pode já ter sido enviado. Confira seus enviados; para enviá-lo mesmo assim, reabra e aprove de novo.",
   "581c764d515444cb": "Deixar executar sem perguntar",
   "4b8f180925d9d736": "Continuar perguntando",
   "bbb158c9f8808458": "Não foi possível publicar o comentário",
@@ -16272,7 +16307,6 @@
   "289a80f30c4982e6": "O envio pelo Slack não está configurado. Peça a um agente para executar lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "O envio pelo Gmail não está configurado. Peça a um agente para executar lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["Um novo e-mail para sua tarefa no Ask, assunto: ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

@@ -78,7 +78,7 @@ const ReplyResolveTool = Tool.make("lazos_reply_resolve", {
 
 const ReplySendReportTool = Tool.make("lazos_reply_send_report", {
   description:
-    "Report the result of a LazOS send thread, or `error`. Gmail: `sentMessageId` and `sentBody` as Gmail returns it. Slack: `sentMessageId` and `channelId` from the send's `message_context`, `threadTs` as passed, and `sentBody` as the text sent. Only for the reply this thread was started to send.",
+    "Report the result of a LazOS send thread, or `error`. Gmail: `sentMessageId` and `sentBody` as Gmail returns it. Slack: `sentMessageId` and `channelId` from the send's `message_context`, `threadTs` as passed, and `sentBody` as the text sent. Errands also need `to` (and `subject` for email) exactly as passed to send. Only for the reply this thread was started to send.",
   parameters: Schema.Struct({ id: Schema.String, ...ReplySendReport.fields }),
   success: Reply,
   failure: OrchestratorMcpFailure,

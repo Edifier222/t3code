@@ -14,6 +14,7 @@ import {
 export type LazosAgentRole =
   | "inbox"
   | "send"
+  | "errand-send"
   | "slack-inbox"
   | "slack-send"
   | "slack-draft"
@@ -27,6 +28,7 @@ export type LazosAgentRole =
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
   "send",
+  "errand-send",
   "slack-inbox",
   "slack-send",
   "slack-draft",
@@ -302,6 +304,97 @@ const INBOX_T3_TOOLS = [
 const internal = (tool: string) => `mcp__claude_ai_Outdoorsy_Internal_MCP__${tool}`;
 const jira = (tool: string) => `mcp__claude_ai_Atlassian_MCP__${tool}`;
 
+const INTERNAL_TOOLS = [
+  "admin_search",
+  "api_get",
+  "classify_coachnet_invoice",
+  "clear_login_lockout",
+  "cortex_get_entity",
+  "cortex_list_entities",
+  "cortex_retrieve_context",
+  "cortex_store_context",
+  "fraud_link_graph",
+  "get_booking",
+  "get_booking_handoff",
+  "get_booking_transactions",
+  "get_conversation_messages",
+  "get_payout_history",
+  "get_transaction_gateway_interactions",
+  "get_user",
+  "incomplete_checkouts",
+  "iterable_campaigns",
+  "iterable_list_size",
+  "iterable_lists",
+  "iterable_project_config",
+  "iterable_templates",
+  "iterable_user_fields",
+  "list_claims",
+  "list_idle_in_transaction",
+  "list_payout_issues",
+  "mcp_user_get",
+  "mcp_user_upsert",
+  "myles_binds",
+  "myles_engagement",
+  "myles_lead_bind_rate",
+  "outdoorsy_booking_seal_rate",
+  "outdoorsy_cancellation_rate",
+  "outdoorsy_gross_revenue",
+  "reconcile_coachnet_invoice",
+  "redshift_query",
+  "redshift_roamly_query",
+  "redshift_roamly_schema",
+  "redshift_schema",
+  "ride_auto_booking_seal_rate",
+  "rv_episodic_loss_ratio",
+  "search_bookings",
+  "search_get",
+  "search_users",
+  "slack_list_channels",
+  "slack_read_messages",
+  "slack_send_message",
+  "summarize_booking",
+  "summarize_user",
+  "terminate_idle_in_transaction",
+  "wheelbase_direct_gross_bookings",
+  "wheelbase_rv_episodic_attach_rate",
+  "wheelbase_saas_arr",
+  "wiki_list",
+  "wiki_read",
+  "wiki_search",
+].map(internal);
+
+const ATLASSIAN_TOOLS = [
+  "addGraphContext",
+  "addOrEditJiraIssueComment",
+  "atlassianHome",
+  "atlassianUserInfo",
+  "createConfluenceContent",
+  "createJiraIssue",
+  "discover",
+  "editJiraIssue",
+  "executeDestructive",
+  "executeRead",
+  "executeWrite",
+  "getAccessibleAtlassianResources",
+  "getCollaborators",
+  "getConfluenceContent",
+  "getGraphContext",
+  "getGraphObject",
+  "getJiraIssue",
+  "getLoomObjectsContent",
+  "getPeopleInfo",
+  "getWorkActivity",
+  "getWorkPortfolio",
+  "listJiraIssueComments",
+  "resolveConfluenceAccessLink",
+  "search",
+  "searchConfluence",
+  "searchJiraIssuesUsingJql",
+  "showConfluenceEditor",
+  "transitionJiraIssue",
+  "updateConfluenceContent",
+].map(jira);
+
 /** The Ask thread's read-only research sources: Redshift, the wiki and Jira. */
 const ASK_READS = [
   ...["redshift_schema", "redshift_query", "redshift_roamly_schema", "redshift_roamly_query"].map(
@@ -318,32 +411,53 @@ const ASK_READS = [
 ];
 
 /**
- * Tools that write or post outside LazOS, denied to the Ask thread so nothing it read (SOPs
- * above all) leaves except through an errand the person approves. Whole servers that only
- * publish or share are denied as a whole; anything else it doesn't allow asks the person.
+ * Deny by default, so nothing the Ask thread read (SOPs above all) leaves except through an
+ * errand the person approves: every other tool on the servers it reads from, and every other
+ * claude.ai connector as a whole. A connector added later and missing here still asks first.
  */
 const ASK_DENIED = [
-  internal("slack_send_message"),
-  internal("cortex_store_context"),
-  internal("mcp_user_upsert"),
+  ...[...INTERNAL_TOOLS, ...ATLASSIAN_TOOLS].filter((tool) => !ASK_READS.includes(tool)),
   ...[
-    "addOrEditJiraIssueComment",
-    "createJiraIssue",
-    "editJiraIssue",
-    "createConfluenceContent",
-    "updateConfluenceContent",
-    "addGraphContext",
-    "executeWrite",
-    "executeDestructive",
-  ].map(jira),
-  "mcp__claude_ai_Close",
-  "mcp__claude_ai_Higgsfield",
-  "mcp__claude_ai_Stripe",
-  "mcp__claude_ai_Google_Drive",
-  "mcp__claude_ai_Google_Sheets",
-  "mcp__claude_ai_Claude_Docs",
-  "mcp__claude_ai_Claude_Data",
-  "mcp__claude_ai_Outdoorsy_Artifacts",
+    "Airtable",
+    "Amplitude",
+    "Asana",
+    "BambooHR",
+    "Booking_com",
+    "Canva",
+    "Claude_Data",
+    "Claude_Docs",
+    "Close",
+    "Cube",
+    "Datadog",
+    "Docusign",
+    "Drata",
+    "Expedia",
+    "Figma",
+    "Framer",
+    "Google_Docs",
+    "Google_Drive",
+    "Google_Sheets",
+    "Google_Slides",
+    "Higgsfield",
+    "Hobbes",
+    "HubSpot",
+    "Microsoft_365",
+    "Mixpanel",
+    "NetSuite",
+    "Notion",
+    "Numeric",
+    "Outdoorsy",
+    "Outdoorsy_Artifacts",
+    "Outdoorsy_Growthbook",
+    "PayPal",
+    "Pics_io",
+    "PostHog",
+    "Postman",
+    "Ramp",
+    "Ride",
+    "Ryze",
+    "Stripe",
+  ].map((server) => `mcp__claude_ai_${server}`),
   "mcp__claude-artifacts",
 ];
 
@@ -385,10 +499,16 @@ const ROLE_TOOLS: Record<
     allowed: ["search_threads", "get_thread", "get_message"],
     t3: [...INBOX_T3_TOOLS],
   },
-  // `send_message` is only for an errand's new email, which the person approved.
   send: {
     connector: "gmail",
-    allowed: ["get_thread", "get_message", "reply", "send_message", "update_message_labels"],
+    allowed: ["get_thread", "get_message", "reply", "update_message_labels"],
+    t3: ["lazos_reply_send_report"],
+    executes: ["email"],
+  },
+  // An errand's new email, which the person approved: it can send one, and read nothing.
+  "errand-send": {
+    connector: "gmail",
+    allowed: ["send_message"],
     t3: ["lazos_reply_send_report"],
     executes: ["email"],
   },
@@ -619,6 +739,8 @@ export function lazosAgentSettings(
     deny.push(
       readRule(roots.sopRoot),
       readRule(`${roots.codeRoot}/personal`),
+      `Read(/${roots.codeRoot}/**/.env)`,
+      `Read(/${roots.codeRoot}/**/.env.*)`,
       "Read(**/.env)",
       "Read(**/.env.*)",
     );

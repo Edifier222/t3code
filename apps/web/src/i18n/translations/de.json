@@ -9564,6 +9564,27 @@
   "4fc630d6b2bf647f": "Wiederherstellen",
   "f81370897dcc6703": "Behalten",
   "a94f4f487f873c7c": "Entwurf",
+  "5b5bcba11a3c7e54": ["An ", ["name"], " <", ["address"], ">, Betreff: ", ["subject"]],
+  "38ff17b69e6c7c33": ["An ", ["name"], " (Slack-Nutzer ", ["address"], ") per Direktnachricht"],
+  "587532d6d95400a6": ["An ", ["name"], " (Slack-Nutzer ", ["address"], ") im Kanal ", ["channel"]],
+  "725093d8a5181f8a": [
+    "An ",
+    ["name"],
+    " (Slack-Nutzer ",
+    ["address"],
+    ") in einem Thread im Kanal ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Dein Brain kennt ",
+    ["address"],
+    " als ",
+    ["brainName"],
+    ", nicht als ",
+    ["name"],
+    ". Prüfe den Empfänger, bevor du freigibst."
+  ],
+  "19f021931a19b3e6": "Diese Adresse ist nicht in deinem Brain. Prüfe den Empfänger, bevor du freigibst.",
   "8a511a96f135d4b8": "Ask konnte nicht geöffnet werden.",
   "6299380f954608f7": "Diese Umgebung ist nicht erreichbar. Versuche es erneut.",
   "697606d455431465": "Dieser Anmeldelink ist unvollständig",
@@ -13537,6 +13558,7 @@
   "e894294b2ff495a3": "Fehler diese Woche",
   "dc856482d6366493": "Der Agent wurde beendet. Öffne den Thread, um ihn neu zu starten.",
   "1b9df41db3c78576": "Das wurde vielleicht schon über Slack gesendet. Prüfe es, bevor du es erneut versuchst.",
+  "d2d7ff3424221ac4": "Diese E-Mail wurde vielleicht schon gesendet. Prüfe deine gesendeten Nachrichten; um sie trotzdem zu senden, öffne sie wieder und gib sie erneut frei.",
   "581c764d515444cb": "Ohne Nachfrage ausführen lassen",
   "4b8f180925d9d736": "Weiter nachfragen",
   "bbb158c9f8808458": "Der Kommentar konnte nicht gepostet werden",
@@ -16302,7 +16324,6 @@
   "289a80f30c4982e6": "Senden über Slack ist nicht eingerichtet. Bitte einen Agenten, lazos_slack_setup auszuführen.",
   "07d6ecaaf8f36a0d": "Senden über Gmail ist nicht eingerichtet. Bitte einen Agenten, lazos_gmail_setup auszuführen.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["Eine neue E-Mail für deinen Auftrag in Ask, Betreff: ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

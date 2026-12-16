@@ -42,6 +42,9 @@ it.effect("resolves replies in the file and never overwrites one it cannot read"
     });
     expect(approved?.status).toBe("approved");
     expect((yield* replies.read).replies.r1?.draft).toBe("Thanks, Sam!");
+    // An inbox agent can't close the person's own errand message.
+    const errand = yield* replies.markAnswered("errand:e1").pipe(Effect.flip);
+    expect(errand._tag).toBe("ReplyRequestError");
 
     const broken = '{"version":1,"replies":';
     yield* fs.writeFileString(replies.path, broken);

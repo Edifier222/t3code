@@ -9542,6 +9542,34 @@
   "4fc630d6b2bf647f": "Restaurer",
   "f81370897dcc6703": "Garder",
   "a94f4f487f873c7c": "Brouillon",
+  "5b5bcba11a3c7e54": ["À ", ["name"], " <", ["address"], ">, objet : ", ["subject"]],
+  "38ff17b69e6c7c33": ["À ", ["name"], " (utilisateur Slack ", ["address"], ") en message direct"],
+  "587532d6d95400a6": [
+    "À ",
+    ["name"],
+    " (utilisateur Slack ",
+    ["address"],
+    ") dans le canal ",
+    ["channel"]
+  ],
+  "725093d8a5181f8a": [
+    "À ",
+    ["name"],
+    " (utilisateur Slack ",
+    ["address"],
+    ") dans un fil du canal ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Votre Brain connaît ",
+    ["address"],
+    " sous le nom ",
+    ["brainName"],
+    ", pas ",
+    ["name"],
+    ". Vérifiez le destinataire avant d'approuver."
+  ],
+  "19f021931a19b3e6": "Cette adresse n'est pas dans votre Brain. Vérifiez le destinataire avant d'approuver.",
   "8a511a96f135d4b8": "Impossible d'ouvrir Ask.",
   "6299380f954608f7": "Impossible de joindre cet environnement. Réessayez.",
   "697606d455431465": "Ce lien de connexion est incomplet",
@@ -13492,6 +13520,7 @@
   "e894294b2ff495a3": "Erreurs cette semaine",
   "dc856482d6366493": "L’agent s’est arrêté. Ouvrez le fil pour le relancer.",
   "1b9df41db3c78576": "Ce message a peut-être déjà été envoyé sur Slack ; vérifiez avant de réessayer.",
+  "d2d7ff3424221ac4": "Cet e-mail a peut-être déjà été envoyé. Vérifiez vos messages envoyés ; pour l'envoyer quand même, rouvrez-le et approuvez-le à nouveau.",
   "581c764d515444cb": "Laisser s'exécuter sans demander",
   "4b8f180925d9d736": "Continuer à demander",
   "bbb158c9f8808458": "Le commentaire n’a pas pu être publié",
@@ -16316,7 +16345,6 @@
   "289a80f30c4982e6": "L’envoi par Slack n’est pas configuré. Demandez à un agent d’exécuter lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "L’envoi par Gmail n’est pas configuré. Demandez à un agent d’exécuter lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["Un nouvel e-mail pour votre mission dans Ask, objet : ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

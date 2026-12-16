@@ -10433,6 +10433,40 @@
   "4fc630d6b2bf647f": "Przywróć",
   "f81370897dcc6703": "Zachowaj",
   "a94f4f487f873c7c": "Szkic",
+  "5b5bcba11a3c7e54": ["Do ", ["name"], " <", ["address"], ">, temat: ", ["subject"]],
+  "38ff17b69e6c7c33": [
+    "Do ",
+    ["name"],
+    " (użytkownik Slacka ",
+    ["address"],
+    ") w wiadomości prywatnej"
+  ],
+  "587532d6d95400a6": [
+    "Do ",
+    ["name"],
+    " (użytkownik Slacka ",
+    ["address"],
+    ") na kanale ",
+    ["channel"]
+  ],
+  "725093d8a5181f8a": [
+    "Do ",
+    ["name"],
+    " (użytkownik Slacka ",
+    ["address"],
+    ") w wątku na kanale ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Twój Brain zna ",
+    ["address"],
+    " jako ",
+    ["brainName"],
+    ", nie ",
+    ["name"],
+    ". Sprawdź odbiorcę przed zatwierdzeniem."
+  ],
+  "19f021931a19b3e6": "Tego adresu nie ma w Twoim Brainie. Sprawdź odbiorcę przed zatwierdzeniem.",
   "8a511a96f135d4b8": "Nie udało się otworzyć Ask.",
   "6299380f954608f7": "Nie udało się dotrzeć do tego środowiska. Spróbuj ponownie.",
   "697606d455431465": "Ten link logowania jest niekompletny",
@@ -14502,6 +14536,7 @@
   "e894294b2ff495a3": "Błędy w tym tygodniu",
   "dc856482d6366493": "Agent się zatrzymał. Otwórz wątek, aby go uruchomić ponownie.",
   "1b9df41db3c78576": "Ta wiadomość mogła już zostać wysłana na Slacku; sprawdź przed ponowieniem.",
+  "d2d7ff3424221ac4": "Ten e-mail mógł już zostać wysłany. Sprawdź wysłane; aby mimo to go wysłać, otwórz go ponownie i zatwierdź jeszcze raz.",
   "581c764d515444cb": "Pozwól działać bez pytania",
   "4b8f180925d9d736": "Pytaj dalej",
   "bbb158c9f8808458": "Nie udało się opublikować komentarza",
@@ -17582,7 +17617,6 @@
   "289a80f30c4982e6": "Wysyłanie przez Slack nie jest skonfigurowane. Poproś agenta o uruchomienie lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "Wysyłanie przez Gmail nie jest skonfigurowane. Poproś agenta o uruchomienie lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["Nowy e-mail dla Twojego zlecenia w Ask, temat: ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

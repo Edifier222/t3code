@@ -29,6 +29,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "~/timestampFormat";
+import { ErrandRecipient } from "../ask/ErrandRecipient";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -629,7 +630,14 @@ function SendingRow({
       </span>
       {failed && reply.maybeSent === true ? (
         <span className="text-xs text-warning-foreground">
-          <T>This may already have been sent on Slack; check before retrying.</T>
+          {reply.source === "slack" ? (
+            <T>This may already have been sent on Slack; check before retrying.</T>
+          ) : (
+            <T>
+              This email may already have been sent. Check your Sent mail; to send it anyway, reopen
+              it and approve it again.
+            </T>
+          )}
         </span>
       ) : null}
       {showApproval && threadId !== undefined && environmentId !== null ? (
@@ -756,13 +764,12 @@ function ReplyFocus({
       {reply.errandId === undefined ? (
         <p className="text-sm whitespace-pre-wrap text-muted-foreground">{reply.body}</p>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {reply.subject === undefined ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-muted-foreground">
             <T>A new message for your errand in Ask. LazOS tells you there when they answer.</T>
-          ) : (
-            gt`A new email for your errand in Ask, subject: ${{ subject: reply.subject }}`
-          )}
-        </p>
+          </p>
+          <ErrandRecipient reply={reply} />
+        </div>
       )}
 
       {reply.nextStep !== undefined ? (

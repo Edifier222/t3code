@@ -107,8 +107,8 @@ export const Reply = Schema.Struct({
   sentAt: Schema.optionalKey(Schema.String),
   failReason: Schema.optionalKey(Schema.String),
   /**
-   * A Slack send thread stopped without reporting. Slack sends read nothing back, so it may have
-   * posted: the page asks the person to check before retrying.
+   * A Slack send or an errand's new email stopped without reporting, so it may have gone out:
+   * the page asks the person to check before sending again.
    */
   maybeSent: Schema.optionalKey(Schema.Boolean),
   /** Brain entities the server linked it to by hard keys when it was upserted. */
@@ -122,6 +122,16 @@ export const Reply = Schema.Struct({
   subject: Schema.optionalKey(Schema.String),
   /** Errands only: the Slack channel or Gmail thread it went out in, where answers arrive. */
   sentRef: Schema.optionalKey(Schema.String),
+  /**
+   * Errands only: whether the Brain knows the address under the name given. `brainName` is the
+   * Brain's name for it when the two differ.
+   */
+  recipientCheck: Schema.optionalKey(
+    Schema.Struct({
+      status: Schema.Literals(["match", "mismatch", "unknown"]),
+      brainName: Schema.optionalKey(Schema.String),
+    }),
+  ),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -195,6 +205,10 @@ export const ReplySendReport = Schema.Struct({
   threadTs: Schema.optional(Schema.String),
   /** Gmail, a new email: the thread it started. */
   sentThreadId: Schema.optional(Schema.String),
+  /** Errands: the address (Gmail) or channel_id (Slack) passed to send, exactly. */
+  to: Schema.optional(Schema.String),
+  /** Gmail, a new email: the subject passed to send, exactly. */
+  subject: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
 });
 export type ReplySendReport = typeof ReplySendReport.Type;
@@ -251,6 +265,8 @@ export const LazosConfig = Schema.Struct({
   ),
   /** The T3 project at the `polish` folder, made the first time a draft is polished. */
   polishProjectId: Schema.optionalKey(Schema.String),
+  /** The T3 project at the `errand-send` folder, made the first time an errand email is sent. */
+  errandSendProjectId: Schema.optionalKey(Schema.String),
   /** The pinned Ask thread; `lazos.ask.open` makes it, or a new one. */
   ask: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, threadId: Schema.String })),
 });

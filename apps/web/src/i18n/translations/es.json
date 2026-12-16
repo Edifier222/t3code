@@ -9484,6 +9484,40 @@
   "4fc630d6b2bf647f": "Restaurar",
   "f81370897dcc6703": "Conservar",
   "a94f4f487f873c7c": "Borrador",
+  "5b5bcba11a3c7e54": ["Para ", ["name"], " <", ["address"], ">, asunto: ", ["subject"]],
+  "38ff17b69e6c7c33": [
+    "Para ",
+    ["name"],
+    " (usuario de Slack ",
+    ["address"],
+    ") por mensaje directo"
+  ],
+  "587532d6d95400a6": [
+    "Para ",
+    ["name"],
+    " (usuario de Slack ",
+    ["address"],
+    ") en el canal ",
+    ["channel"]
+  ],
+  "725093d8a5181f8a": [
+    "Para ",
+    ["name"],
+    " (usuario de Slack ",
+    ["address"],
+    ") en un hilo del canal ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Tu Brain conoce ",
+    ["address"],
+    " como ",
+    ["brainName"],
+    ", no como ",
+    ["name"],
+    ". Revisa el destinatario antes de aprobar."
+  ],
+  "19f021931a19b3e6": "Esta dirección no está en tu Brain. Revisa el destinatario antes de aprobar.",
   "8a511a96f135d4b8": "No se pudo abrir Ask.",
   "6299380f954608f7": "No se pudo acceder a este entorno. Vuelve a intentarlo.",
   "697606d455431465": "Este enlace de inicio de sesión está incompleto",
@@ -13413,6 +13447,7 @@
   "e894294b2ff495a3": "Errores esta semana",
   "dc856482d6366493": "El agente se detuvo. Abre el hilo para reiniciarlo.",
   "1b9df41db3c78576": "Puede que ya se haya enviado por Slack; compruébalo antes de reintentar.",
+  "d2d7ff3424221ac4": "Puede que este correo ya se haya enviado. Revisa tus enviados; para enviarlo de todos modos, vuelve a abrirlo y apruébalo de nuevo.",
   "581c764d515444cb": "Dejar que se ejecute sin preguntar",
   "4b8f180925d9d736": "Seguir preguntando",
   "bbb158c9f8808458": "No se pudo publicar el comentario",
@@ -16241,7 +16276,6 @@
   "289a80f30c4982e6": "El envío por Slack no está configurado. Pide a un agente que ejecute lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "El envío por Gmail no está configurado. Pide a un agente que ejecute lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["Un correo nuevo para tu encargo en Ask, asunto: ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

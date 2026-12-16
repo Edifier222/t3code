@@ -9334,6 +9334,27 @@
   "4fc630d6b2bf647f": "Restore",
   "f81370897dcc6703": "Keep",
   "a94f4f487f873c7c": "Draft",
+  "5b5bcba11a3c7e54": ["To ", ["name"], " <", ["address"], ">, subject: ", ["subject"]],
+  "38ff17b69e6c7c33": ["To ", ["name"], " (Slack user ", ["address"], ") in a direct message"],
+  "587532d6d95400a6": ["To ", ["name"], " (Slack user ", ["address"], ") in channel ", ["channel"]],
+  "725093d8a5181f8a": [
+    "To ",
+    ["name"],
+    " (Slack user ",
+    ["address"],
+    ") in a thread in channel ",
+    ["channel"]
+  ],
+  "1f9278e708ba234f": [
+    "Your Brain knows ",
+    ["address"],
+    " as ",
+    ["brainName"],
+    ", not ",
+    ["name"],
+    ". Check the recipient before you approve."
+  ],
+  "19f021931a19b3e6": "This address isn't in your Brain. Check the recipient before you approve.",
   "8a511a96f135d4b8": "Couldn't open Ask.",
   "6299380f954608f7": "Could not reach this environment. Try again.",
   "697606d455431465": "This sign-in link is incomplete",
@@ -13213,6 +13234,7 @@
   "e894294b2ff495a3": "Errors this week",
   "dc856482d6366493": "The agent stopped. Open the thread to restart it.",
   "1b9df41db3c78576": "This may already have been sent on Slack; check before retrying.",
+  "d2d7ff3424221ac4": "This email may already have been sent. Check your Sent mail; to send it anyway, reopen it and approve it again.",
   "581c764d515444cb": "Let it run without asking",
   "4b8f180925d9d736": "Keep asking",
   "bbb158c9f8808458": "The comment could not be posted",
@@ -16045,7 +16067,6 @@
   "289a80f30c4982e6": "Slack sending isn't set up. Ask an agent to run lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "Gmail sending isn't set up. Ask an agent to run lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
-  "47a6b4c32f429710": ["A new email for your errand in Ask, subject: ", ["subject"]],
   "0422253f465051fe": [
     "to ",
     ["firstName"],

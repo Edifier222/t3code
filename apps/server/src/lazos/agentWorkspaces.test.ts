@@ -48,10 +48,24 @@ it("lets each mail and Slack agent use only its own tools", () => {
     "mcp__claude_ai_Gmail__get_thread",
     "mcp__claude_ai_Gmail__get_message",
     "mcp__claude_ai_Gmail__reply",
-    "mcp__claude_ai_Gmail__send_message",
     "mcp__claude_ai_Gmail__update_message_labels",
     "mcp__t3-code__lazos_reply_send_report",
   ]);
+  expect(send.permissions.deny).toContain("mcp__claude_ai_Gmail__send_message");
+  // An errand's new email: one send, and no way to read any mail.
+  const errandSend = lazosAgentSettings("errand-send");
+  expect(errandSend.permissions.allow).toEqual([
+    "mcp__claude_ai_Gmail__send_message",
+    "mcp__t3-code__lazos_reply_send_report",
+  ]);
+  expect(errandSend.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Gmail__reply",
+      "mcp__claude_ai_Gmail__get_message",
+      "mcp__claude_ai_Gmail__search_threads",
+      "mcp__claude_ai_Slack",
+    ]),
+  );
   expect(send.permissions.deny).toEqual(
     expect.arrayContaining([
       "mcp__claude_ai_Gmail__search_threads",
@@ -301,7 +315,14 @@ it("lets the Ask thread read widely but send, post or write nothing, and read SO
       "Read(//home/me/work/outdoorsy/trust-safety/**)",
       "Read(//home/me/work/personal/**)",
       "Read(**/.env)",
+      "Read(//home/me/work/**/.env)",
+      "Read(//home/me/work/**/.env.*)",
       "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Notion",
+      "mcp__claude_ai_Google_Docs",
+      "mcp__claude_ai_Microsoft_365",
+      "mcp__claude_ai_Outdoorsy_Internal_MCP__get_user",
+      "mcp__claude_ai_Atlassian_MCP__executeRead",
       "mcp__claude_ai_Slack__slack_send_message",
       "mcp__claude_ai_Slack__slack_send_message_draft",
       "mcp__claude_ai_Outdoorsy_Internal_MCP__slack_send_message",

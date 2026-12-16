@@ -35,7 +35,7 @@ export function buildSlackSendBrief(reply: Reply): string {
     JSON.stringify(reply.draft),
     "",
     `1. Call Slack \`slack_send_message\` once with channel_id "${channel}", message set to the decoded approved text EXACTLY, character for character (no greeting, sign-off or any other edit), ${reply.threadTs === undefined ? "and nothing else. " : ""}${thread}`,
-    `2. Call \`lazos_reply_send_report\` with id "${reply.id}", sentMessageId set to \`message_context.message_ts\` from the result, channelId set to \`message_context.channel_id\` from the result, ${reportThread}, and sentBody set to the exact text you passed as message.`,
+    `2. Call \`lazos_reply_send_report\` with id "${reply.id}", to "${channel}" (the channel_id you passed), sentMessageId set to \`message_context.message_ts\` from the result, channelId set to \`message_context.channel_id\` from the result, ${reportThread}, and sentBody set to the exact text you passed as message.`,
     "",
     `Never react, edit, delete, schedule, draft, upload or post anything else, and never message any other channel or person. If the send fails, call \`lazos_reply_send_report\` with id "${reply.id}" and \`error\` (one short sentence on what failed), then stop. Do not retry a send.`,
   ].join("\n");
