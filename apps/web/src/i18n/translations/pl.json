@@ -17312,9 +17312,15 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "481670b6f8efe500": "Dokładne żądanie",
+  "9ecb65e0c361b559": "(nie ustawiono)",
   "196251b9e3db4c32": "Odpowiedź do wysłania",
+  "461eca719f3e1661": "Zatwierdź",
+  "2b60fc88aca2301c": "Odrzuć",
+  "644397bf55c4ef8a": "To nie zgadza się z tym, co zatwierdzono",
   "a125967426535652": "Slack potrzebuje Twojej zgody, aby to wysłać",
   "27812cadb0490a56": "Gmail potrzebuje Twojej zgody, aby to wysłać",
+  "96b04777260f07d4": "Agent wysyłający prosi o uruchomienie czegoś innego niż zatwierdzona odpowiedź. Odrzuć, jeśli nie masz pewności.",
   "6797395c606fad5c": [
     "Do ",
     {
@@ -17342,9 +17348,8 @@
       "v": "v"
     }
   ],
+  "24c712f479ff578a": "Otwórz wątek, aby zobaczyć dokładne żądanie.",
   "d9ca1d0b74a3ae16": "Agent wysyłający się zatrzymał. Otwórz wątek, aby go ponownie uruchomić.",
-  "461eca719f3e1661": "Zatwierdź",
-  "2b60fc88aca2301c": "Odrzuć",
   "cc61c0e08d01bcfe": "All",
   "394a951013b2c44a": "Teams",
   "4dea7ac6a0e84711": "My team",

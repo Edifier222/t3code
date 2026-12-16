@@ -16054,9 +16054,15 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "481670b6f8efe500": "Requête exacte",
+  "9ecb65e0c361b559": "(non défini)",
   "196251b9e3db4c32": "Réponse à envoyer",
+  "461eca719f3e1661": "Approuver",
+  "2b60fc88aca2301c": "Refuser",
+  "644397bf55c4ef8a": "Cela ne correspond pas à ce que tu as approuvé",
   "a125967426535652": "Slack a besoin de votre accord pour envoyer ceci",
   "27812cadb0490a56": "Gmail a besoin de votre accord pour envoyer ceci",
+  "96b04777260f07d4": "L’agent d’envoi demande à exécuter autre chose que la réponse que tu as approuvée. Refuse sauf si tu en es sûr.",
   "6797395c606fad5c": [
     "À ",
     {
@@ -16084,9 +16090,8 @@
       "v": "v"
     }
   ],
+  "24c712f479ff578a": "Ouvre le fil pour voir la requête exacte.",
   "d9ca1d0b74a3ae16": "L’agent d’envoi s’est arrêté. Ouvrez le fil pour le relancer.",
-  "461eca719f3e1661": "Approuver",
-  "2b60fc88aca2301c": "Refuser",
   "cc61c0e08d01bcfe": "All",
   "394a951013b2c44a": "Teams",
   "4dea7ac6a0e84711": "My team",

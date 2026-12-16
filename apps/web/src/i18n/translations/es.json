@@ -15982,9 +15982,15 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "481670b6f8efe500": "Solicitud exacta",
+  "9ecb65e0c361b559": "(sin definir)",
   "196251b9e3db4c32": "Respuesta a enviar",
+  "461eca719f3e1661": "Aprobar",
+  "2b60fc88aca2301c": "Rechazar",
+  "644397bf55c4ef8a": "Esto no coincide con lo que aprobaste",
   "a125967426535652": "Slack necesita tu OK para enviar esto",
   "27812cadb0490a56": "Gmail necesita tu visto bueno para enviar esto",
+  "96b04777260f07d4": "El agente de envío pide ejecutar algo distinto de la respuesta que aprobaste. Recházalo salvo que estés seguro.",
   "6797395c606fad5c": [
     "Para ",
     {
@@ -16012,9 +16018,8 @@
       "v": "v"
     }
   ],
+  "24c712f479ff578a": "Abre el hilo para ver la solicitud exacta.",
   "d9ca1d0b74a3ae16": "El agente de envío se detuvo. Abre el hilo para reiniciarlo.",
-  "461eca719f3e1661": "Aprobar",
-  "2b60fc88aca2301c": "Rechazar",
   "cc61c0e08d01bcfe": "All",
   "394a951013b2c44a": "Teams",
   "4dea7ac6a0e84711": "My team",

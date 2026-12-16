@@ -15787,9 +15787,15 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "481670b6f8efe500": "Exact request",
+  "9ecb65e0c361b559": "(not set)",
   "196251b9e3db4c32": "Reply to send",
+  "461eca719f3e1661": "Approve",
+  "2b60fc88aca2301c": "Decline",
+  "644397bf55c4ef8a": "This doesn't match what you approved",
   "a125967426535652": "Slack needs your OK to send this",
   "27812cadb0490a56": "Gmail needs your OK to send this",
+  "96b04777260f07d4": "The send agent is asking to run something other than the reply you approved. Decline unless you are sure.",
   "6797395c606fad5c": [
     "To ",
     {
@@ -15817,9 +15823,8 @@
       "v": "v"
     }
   ],
+  "24c712f479ff578a": "Open the thread to see the exact request.",
   "d9ca1d0b74a3ae16": "The send agent stopped. Open the thread to restart it.",
-  "461eca719f3e1661": "Approve",
-  "2b60fc88aca2301c": "Decline",
   "cc61c0e08d01bcfe": "All",
   "394a951013b2c44a": "Teams",
   "4dea7ac6a0e84711": "My team",
