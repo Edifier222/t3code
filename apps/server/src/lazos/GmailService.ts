@@ -16,7 +16,7 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
   ABOUT_ME_FILE_NAME,
-  gmailSendingReady,
+  sendingReady,
   LAZOS_CONFIG_FILE_NAME,
   type LazosConfig,
   type LazosGmailConfig,
@@ -233,7 +233,7 @@ const make = Effect.gen(function* () {
   const tick = Effect.gen(function* () {
     const lazos = yield* readConfig;
     const gmail = lazos?.gmail;
-    if (gmail === undefined || !gmailSendingReady(lazos)) return;
+    if (gmail === undefined || !sendingReady(lazos, "gmail")) return;
     const claimed = yield* replies.claimSends({
       slots: MAX_SENDS_IN_FLIGHT,
       newThreadId: randomUuidV4.pipe(Effect.map((id) => `thread:lazos-send:${id}`)),

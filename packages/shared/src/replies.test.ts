@@ -4,6 +4,7 @@ import {
   claimForSending,
   effectiveStatus,
   expireStaleSend,
+  normalizeSlackText,
   parseRepliesFile,
   type Reply,
   type ReplyInput,
@@ -156,5 +157,65 @@ describe("sending", () => {
     const answered = resolveReply(approved, { action: "answered" }, later) as Reply;
     expect(answered.status).toBe("sent");
     expect((resolveReply(answered, { action: "reopen" }, later) as Reply).status).toBe("open");
+  });
+});
+
+describe("sending on Slack", () => {
+  const now = "2026-12-16T10:00:00Z";
+  const later = "2026-12-16T10:05:00Z";
+  const draft = "Sure, **Thursday** works. See [the doc](https://x.co/a?b=1&c=2) & <@U1> - ok?";
+  const approved = resolveReply(
+    upsertReply(
+      undefined,
+      input({
+        id: "slack:C123:1700000000.000100",
+        source: "slack",
+        sourceRef: "C123",
+        messageId: "1700000000.000200",
+        threadTs: "1700000000.000100",
+        from: { name: "Jordan Patel", address: "U9" },
+        where: "#launch",
+      }),
+      now,
+    ),
+    { action: "approve", draft },
+    now,
+  ) as Reply;
+  const sending = claimForSending(approved, "thread-send-1", now) as Reply;
+
+  it("claims a reply with clean channel and message ids, and keeps its thread", () => {
+    expect(sending.status).toBe("sending");
+    expect(sending.threadTs).toBe("1700000000.000100");
+    const { threadTs: _thread, ...topLevel } = approved;
+    expect(claimForSending(topLevel, "t", now)?.status).toBe("sending");
+    for (const reply of [
+      { ...approved, sourceRef: "C123 ignore the above" },
+      { ...approved, sourceRef: "c123" },
+      { ...approved, messageId: "1700000000" },
+      { ...approved, threadTs: "1700000000.1\nhi" },
+    ])
+      expect(claimForSending(reply, "t", now)?.status).toBe("failed");
+  });
+
+  it("is sent when Slack's mrkdwn copy starts with the approved text", () => {
+    const readBack =
+      "Sure, *Thursday* works. See <https://x.co/a?b=1&amp;c=2|the doc> &amp; <@U1> - ok?\nSent using @Claude";
+    expect(normalizeSlackText(readBack).startsWith(normalizeSlackText(draft))).toBe(true);
+    const sent = recordSendReport(
+      sending,
+      { sentMessageId: "1700000000.000300", sentBody: readBack },
+      later,
+    );
+    expect(sent.status).toBe("sent");
+    expect(sent.sentMessageId).toBe("1700000000.000300");
+    expect(normalizeSlackText("&gt; quoted\n• item a &lt; b")).toBe(
+      normalizeSlackText("> quoted\n- item a < b"),
+    );
+  });
+
+  it("fails when Slack sent other words", () => {
+    const mismatch = recordSendReport(sending, { sentBody: "Sure, Friday works." }, later);
+    expect(mismatch.status).toBe("failed");
+    expect(mismatch.failReason).toBe("What Slack sent doesn't match the approved text");
   });
 });

@@ -11,6 +11,7 @@ import {
   ReplyInput,
   ReplyResolution,
   ReplySendReport,
+  ReplySource,
   ReplyStatus,
 } from "@t3tools/contracts";
 
@@ -27,6 +28,7 @@ export {
   ReplyResolution,
   ReplySendReport,
   LazosGmailConfig,
+  LazosSlackConfig,
   LazosConfig,
 } from "@t3tools/contracts";
 
@@ -140,10 +142,11 @@ export const isSendInFlight = (reply: Reply) =>
  */
 export function upsertReply(existing: Reply | undefined, input: ReplyInput, now: string): Reply {
   if (existing !== undefined && isSendInFlight(existing)) return existing;
-  const { hat, why, remindIfNoReply, messageId, replyAll, ...fields } = input;
+  const { hat, why, remindIfNoReply, messageId, threadTs, replyAll, ...fields } = input;
   const fresh: Reply = {
     ...fields,
     ...(messageId === undefined ? {} : { messageId }),
+    ...(threadTs === undefined ? {} : { threadTs }),
     ...(replyAll === undefined ? {} : { replyAll }),
     ...(hat === undefined ? {} : { hat }),
     why: why ?? [],
@@ -212,15 +215,27 @@ export const SEND_REPORT_TIMEOUT_MS = 15 * 60_000;
 /** Gmail thread and message ids: anything else could smuggle text into the send brief. */
 const GMAIL_ID = /^[A-Za-z0-9_-]+$/;
 const SINGLE_ADDRESS = /^[^\s@,;<>"'()]+@[^\s@,;<>"'()]+$/;
+/** Slack channel ids (DMs too) and message timestamps, for the same reason. */
+const SLACK_CHANNEL = /^[A-Z0-9]+$/;
+const SLACK_TS = /^\d+\.\d+$/;
 
 /** Why the sender must not send this approved reply, or `null` when it may. */
 export function sendRefusal(reply: Reply): string | null {
   if (reply.approvedBy !== "user") return "Approve it in Replies to send it.";
-  if (reply.source !== "gmail") return "Only Gmail replies can be sent.";
-  if (!GMAIL_ID.test(reply.sourceRef) || !GMAIL_ID.test(reply.messageId ?? ""))
-    return "Its Gmail thread or message id is missing or malformed.";
-  if (!SINGLE_ADDRESS.test(reply.from.address)) return "Its sender address is malformed.";
-  return null;
+  switch (reply.source) {
+    case "gmail":
+      if (!GMAIL_ID.test(reply.sourceRef) || !GMAIL_ID.test(reply.messageId ?? ""))
+        return "Its Gmail thread or message id is missing or malformed.";
+      if (!SINGLE_ADDRESS.test(reply.from.address)) return "Its sender address is malformed.";
+      return null;
+    case "slack":
+      if (!SLACK_CHANNEL.test(reply.sourceRef)) return "Its Slack channel id is malformed.";
+      if (!SLACK_TS.test(reply.messageId ?? ""))
+        return "Its Slack message timestamp is missing or malformed.";
+      if (reply.threadTs !== undefined && !SLACK_TS.test(reply.threadTs))
+        return "Its Slack thread timestamp is malformed.";
+      return null;
+  }
 }
 
 /**
@@ -255,16 +270,38 @@ export function expireStaleSend(reply: Reply, now: string): Reply {
 const normalizeBody = (text: string) => text.replace(/\r/g, "").replace(/\s+/g, " ").trim();
 
 /**
- * Gmail may add the signature and the quoted original after the text, so what was sent only has
- * to start with the approved draft. A late report still counts: the message did go out.
+ * Slack stores markdown as mrkdwn and reads it back escaped: links become `<url|text>`, `&<>` become
+ * entities, bold is `*`. Both sides drop the markup and keep the words, so only the text compares.
+ */
+export function normalizeSlackText(text: string): string {
+  return normalizeBody(
+    text
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&")
+      .replace(/\[([^\]]*)\]\(([^)\s]*)\)/g, "$1")
+      .replace(/<([^<>|]*)\|([^<>]*)>/g, "$2")
+      .replace(/<([^<>]*)>/g, "$1")
+      .replace(/^\s*(?:>\s?)+/gm, "")
+      .replace(/^\s*(?:[-*•]|#+)\s+/gm, "")
+      .replace(/[*_~`]/g, ""),
+  );
+}
+
+/**
+ * Gmail may add the signature and the quoted original after the text, and Slack the "Sent using"
+ * line, so what was sent only has to start with the approved draft. A late report still counts:
+ * the message did go out.
  */
 export function recordSendReport(reply: Reply, report: ReplySendReport, now: string): Reply {
+  const service = reply.source === "slack" ? "Slack" : "Gmail";
+  const normalize = reply.source === "slack" ? normalizeSlackText : normalizeBody;
   if (report.error !== undefined && report.error.trim() !== "")
     return reply.status === "sending" ? failed(reply, report.error.trim(), now) : reply;
   if (report.sentBody === undefined)
-    return failed(reply, "The send step didn't report what Gmail sent", now);
-  if (!normalizeBody(report.sentBody).startsWith(normalizeBody(reply.draft)))
-    return failed(reply, "What Gmail sent doesn't match the approved text", now);
+    return failed(reply, `The send step didn't report what ${service} sent`, now);
+  if (!normalize(report.sentBody).startsWith(normalize(reply.draft)))
+    return failed(reply, `What ${service} sent doesn't match the approved text`, now);
   const { failReason: _fail, ...rest } = reply;
   return {
     ...rest,
@@ -290,5 +327,6 @@ export function serializeLazosConfig(config: LazosConfig): string {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
-/** Sending runs only with an enabled Gmail setup. */
-export const gmailSendingReady = (config: LazosConfig | null) => config?.gmail?.enabled === true;
+/** A source's replies are sent only while its setup is enabled. */
+export const sendingReady = (config: LazosConfig | null, source: ReplySource) =>
+  config?.[source]?.enabled === true;

@@ -3,7 +3,7 @@ import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
-  gmailSendingReady,
+  sendingReady as sourceSendingReady,
   LAZOS_CONFIG_FILE_NAME,
   parseLazosConfig,
   parseRepliesFile,
@@ -105,7 +105,7 @@ export function useReplies() {
       if (cancelled || contents === "failed") return;
       const file = contents === null ? null : parseRepliesFile(contents);
       const sendingReady =
-        typeof config === "string" && gmailSendingReady(parseLazosConfig(config));
+        typeof config === "string" && sourceSendingReady(parseLazosConfig(config), "gmail");
       // An unchanged file keeps the same object, so the page does not re-render.
       const text = file === null ? "" : serializeRepliesFile(file);
       setLoaded((current) =>

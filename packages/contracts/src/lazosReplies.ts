@@ -35,10 +35,12 @@ export const ReplyFrom = Schema.Struct({ name: Schema.String, address: Schema.St
 export const Reply = Schema.Struct({
   id: Schema.String,
   source: ReplySource,
-  /** The Gmail thread or Slack message the reply answers. */
+  /** The Gmail thread, or the Slack channel id (a DM or group DM is a channel too). */
   sourceRef: Schema.String,
-  /** The Gmail message to reply to. */
+  /** The Gmail message to reply to, or the latest inbound Slack message's ts. */
   messageId: Schema.optionalKey(Schema.String),
+  /** Slack only: the thread root ts to reply in. Absent, the reply goes to the channel itself. */
+  threadTs: Schema.optionalKey(Schema.String),
   replyAll: Schema.optionalKey(Schema.Boolean),
   from: ReplyFrom,
   /** A Slack channel or DM, or the sender's company. */
@@ -82,6 +84,7 @@ export const ReplyInput = Schema.Struct({
   source: ReplySource,
   sourceRef: Schema.String,
   messageId: Schema.optional(Schema.String),
+  threadTs: Schema.optional(Schema.String),
   replyAll: Schema.optional(Schema.Boolean),
   from: ReplyFrom,
   where: Schema.String,
@@ -124,7 +127,7 @@ export type ReplyResolution = typeof ReplyResolution.Type;
 
 export const ReplySendReport = Schema.Struct({
   sentMessageId: Schema.optional(Schema.String),
-  /** The plain-text body of the sent message, as Gmail returns it. */
+  /** The text of the sent message, as Gmail or Slack returns it. */
   sentBody: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
 });
@@ -133,10 +136,10 @@ export type ReplySendReport = typeof ReplySendReport.Type;
 /** `<lazosDir>/config.json`: how LazOS reaches the person's mail. */
 export const LazosGmailConfig = Schema.Struct({
   enabled: Schema.Boolean,
-  /** The T3 projects at `<lazosDir>/agents/inbox` and `agents/send`, locked down for each role. */
+  /** The T3 projects at the source's inbox and send folders in `<lazosDir>/agents`, locked down for each role. */
   inboxProjectId: Schema.String,
   sendProjectId: Schema.String,
-  /** The provider instance (Claude Code, with the Gmail connector) both tasks run on. */
+  /** The provider instance (Claude Code, with the source's connector) both tasks run on. */
   instanceId: Schema.String,
   draftModel: Schema.String,
   sendModel: Schema.String,
@@ -145,9 +148,17 @@ export const LazosGmailConfig = Schema.Struct({
 });
 export type LazosGmailConfig = typeof LazosGmailConfig.Type;
 
+export const LazosSlackConfig = Schema.Struct({
+  ...LazosGmailConfig.fields,
+  /** The person's own Slack user id: whose messages count as theirs. */
+  userId: Schema.String,
+});
+export type LazosSlackConfig = typeof LazosSlackConfig.Type;
+
 export const LazosConfig = Schema.Struct({
   version: Schema.Literal(1),
   gmail: Schema.optionalKey(LazosGmailConfig),
+  slack: Schema.optionalKey(LazosSlackConfig),
 });
 export type LazosConfig = typeof LazosConfig.Type;
 
