@@ -100,8 +100,9 @@ const make = Effect.gen(function* () {
 
   const configPath = path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME);
   const setupLock = yield* Semaphore.make(1);
-  const aboutMePath = path.join(config.lazosDir, ABOUT_ME_FILE_NAME);
   const roleDir = (role: LazosAgentRole) => path.join(config.lazosDir, LAZOS_AGENTS_DIR, role);
+  // Inside the inbox agent's own folder, so reading it never needs a permission prompt.
+  const aboutMePath = path.join(roleDir("inbox"), ABOUT_ME_FILE_NAME);
 
   /** (Re)writes each role's folder and its Claude permission rules. */
   const writeAgentWorkspaces = Effect.forEach(
@@ -112,7 +113,7 @@ const make = Effect.gen(function* () {
         yield* fs.makeDirectory(claudeDir, { recursive: true });
         yield* writeFileStringAtomically({
           filePath: path.join(claudeDir, "settings.json"),
-          contents: serializeLazosAgentSettings(lazosAgentSettings(role, { aboutMePath })),
+          contents: serializeLazosAgentSettings(lazosAgentSettings(role)),
         }).pipe(Effect.provide(context));
       }),
     { discard: true },

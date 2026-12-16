@@ -5,7 +5,7 @@ import { ReplyAgentResolution } from "../mcp/toolkits/lazos/tools.ts";
 import { lazosAgentSettings } from "./agentWorkspaces.ts";
 
 it("lets each mail agent use only its own tools", () => {
-  const inbox = lazosAgentSettings("inbox", { aboutMePath: "/home/me/.t3/lazos/about-me.md" });
+  const inbox = lazosAgentSettings("inbox");
   expect(inbox.permissions.allow).toEqual([
     "mcp__claude_ai_Gmail__search_threads",
     "mcp__claude_ai_Gmail__get_thread",
@@ -13,7 +13,6 @@ it("lets each mail agent use only its own tools", () => {
     "mcp__t3-code__lazos_replies_list",
     "mcp__t3-code__lazos_reply_upsert",
     "mcp__t3-code__lazos_reply_resolve",
-    "Read(//home/me/.t3/lazos/about-me.md)",
   ]);
   expect(inbox.permissions.deny).toEqual(
     expect.arrayContaining([
@@ -33,7 +32,7 @@ it("lets each mail agent use only its own tools", () => {
     ]),
   );
 
-  const send = lazosAgentSettings("send", { aboutMePath: "/home/me/.t3/lazos/about-me.md" });
+  const send = lazosAgentSettings("send");
   expect(send.permissions.allow).toEqual([
     "mcp__claude_ai_Gmail__get_thread",
     "mcp__claude_ai_Gmail__get_message",

@@ -173,7 +173,6 @@ const BUILTIN_DENIED = [
   "Bash",
   "Write",
   "Edit",
-  "MultiEdit",
   "NotebookEdit",
   "WebFetch",
   "WebSearch",
@@ -189,21 +188,13 @@ export interface LazosAgentSettings {
   };
 }
 
-/** `.claude/settings.json` for a role's folder. `aboutMePath` is absolute. */
-export function lazosAgentSettings(
-  role: LazosAgentRole,
-  input: { readonly aboutMePath: string },
-): LazosAgentSettings {
+/** `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. */
+export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
   const gmailAllowed = ROLE_GMAIL[role];
   const t3Allowed = ROLE_T3[role];
   return {
     permissions: {
-      allow: [
-        ...gmailAllowed.map(gmail),
-        ...t3Allowed.map(t3),
-        // `//` starts an absolute path in a Claude permission rule.
-        ...(role === "inbox" ? [`Read(/${input.aboutMePath})`] : []),
-      ],
+      allow: [...gmailAllowed.map(gmail), ...t3Allowed.map(t3)],
       deny: [
         ...BUILTIN_DENIED,
         ...GMAIL_TOOLS.filter((tool) => !gmailAllowed.includes(tool)).map(gmail),
