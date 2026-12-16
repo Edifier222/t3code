@@ -89,6 +89,7 @@ import {
   UserPlusIcon,
   WorkflowIcon,
   KanbanSquareIcon,
+  MailIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -2041,6 +2042,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <KanbanSquareIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/board" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:replies",
+    searchTerms: ["replies", "reply", "email", "slack", "drafts", "inbox", "lazos"],
+    title: gt`Open replies`,
+    icon: <MailIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/replies" });
     },
   });
 

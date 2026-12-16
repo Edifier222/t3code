@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
   KanbanSquareIcon,
+  MailIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -267,6 +268,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/board" });
   };
+  const handleRepliesClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/replies" });
+  };
 
   const handleUsageClick = () => {
     if (isMobile) {
@@ -302,6 +307,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             icon={<KanbanSquareIcon />}
             label={gt`Board`}
             onClick={handleBoardClick}
+          />
+          <SidebarUtilityItem
+            icon={<MailIcon />}
+            label={gt`Replies`}
+            onClick={handleRepliesClick}
           />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem

@@ -1,0 +1,576 @@
+import {
+  inView,
+  REPLY_VIEWS,
+  type Reply,
+  type ReplyResolution,
+  type ReplyView,
+  repliesWithStatus,
+  viewCounts,
+} from "@t3tools/shared/replies";
+import { select, T, useGT, useMessages, Var } from "gt-react";
+import { ChevronDownIcon, MailIcon } from "lucide-react";
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
+
+import { isCommandPaletteOpen } from "~/commandPaletteBus";
+import { isElectron } from "~/env";
+import { useClientSettings } from "~/hooks/useSettings";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { cn } from "~/lib/utils";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "~/timestampFormat";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { Kbd } from "../ui/kbd";
+import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
+import { SidebarInset } from "../ui/sidebar";
+import { Textarea } from "../ui/textarea";
+import { toastManager } from "../ui/toast";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { HATS, snoozeTimes, VIEW_LABELS } from "./repliesModel";
+import { useReplies } from "./useReplies";
+
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+export function RepliesPage() {
+  const gt = useGT();
+  const m = useMessages();
+  const { load, resolve } = useReplies();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const now = `${useNowMinute()}:00.000Z`;
+  const [view, setView] = useState<ReplyView>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [laterOpen, setLaterOpen] = useState(false);
+  const draftBox = useRef<HTMLTextAreaElement>(null);
+
+  const open = load.state === "ready" ? repliesWithStatus(load.file, "open", now) : [];
+  const counts = viewCounts(open);
+  const items = open.filter((reply) => inView(reply, view));
+  const fyi = open.filter((reply) => inView(reply, "fyi"));
+  const current =
+    view === "fyi" ? null : (items.find((reply) => reply.id === selectedId) ?? items[0] ?? null);
+  const draftOf = (reply: Reply) => (editing?.id === reply.id ? editing.text : reply.draft);
+
+  const save = async (ids: ReadonlyArray<string>, resolution: ReplyResolution) => {
+    if (await resolve(ids, resolution)) return true;
+    toastManager.add({ type: "error", title: gt`Couldn't save to Replies. Try again.` });
+    return false;
+  };
+
+  /** Keeps an unsaved draft edit when the user moves on. */
+  const finishEditing = () => {
+    if (editing === null) return;
+    const reply = items.find((entry) => entry.id === editing.id);
+    if (reply && reply.draft !== editing.text)
+      void save([reply.id], { action: "edit", draft: editing.text });
+    setEditing(null);
+  };
+
+  const select = (id: string) => {
+    if (id === current?.id) return;
+    finishEditing();
+    setLaterOpen(false);
+    setSelectedId(id);
+  };
+
+  const move = (step: number) => {
+    if (current === null || items.length === 0) return;
+    const index = items.findIndex((reply) => reply.id === current.id);
+    const next = items[(index + step + items.length) % items.length];
+    if (!next) return;
+    select(next.id);
+    document
+      .querySelector(`[data-reply-id="${CSS.escape(next.id)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  };
+
+  const decide = async (reply: Reply, resolution: ReplyResolution, title: string) => {
+    const index = items.findIndex((entry) => entry.id === reply.id);
+    setSelectedId(items[index + 1]?.id ?? items[index - 1]?.id ?? null);
+    setEditing(null);
+    setLaterOpen(false);
+    if (!(await save([reply.id], resolution))) return;
+    const toastId = toastManager.add({
+      type: "success",
+      title,
+      timeout: 6_000,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          toastManager.close(toastId);
+          setSelectedId(reply.id);
+          void save([reply.id], { action: "reopen" });
+        },
+      },
+    });
+  };
+
+  const send = (reply: Reply) =>
+    decide(
+      reply,
+      { action: "approve", draft: draftOf(reply) },
+      gt`Approved. Sending arrives in the next build.`,
+    );
+  const dismiss = (reply: Reply) => decide(reply, { action: "dismiss" }, gt`Dismissed.`);
+  const snooze = (reply: Reply, at: Date) => {
+    const time = formatUpcomingTimestamp(
+      at.toISOString(),
+      timestampFormat,
+      undefined,
+      undefined,
+      m,
+    );
+    void decide(
+      reply,
+      { action: "snooze", snoozedUntil: at.toISOString(), draft: draftOf(reply) },
+      gt`Snoozed until ${{ time }}.`,
+    );
+  };
+  const toggleEditing = (reply: Reply) => {
+    if (editing?.id === reply.id) {
+      finishEditing();
+      return;
+    }
+    setEditing({ id: reply.id, text: reply.draft });
+    draftBox.current?.focus();
+  };
+  const markAllRead = async () => {
+    const ids = fyi.map((reply) => reply.id);
+    if (!(await save(ids, { action: "dismiss", dismissReason: "read" }))) return;
+    const count = ids.length;
+    const toastId = toastManager.add({
+      type: "success",
+      title: gt`Cleared ${{ count }} updates from Replies.`,
+      timeout: 6_000,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          toastManager.close(toastId);
+          void save(ids, { action: "reopen" });
+        },
+      },
+    });
+  };
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isCommandPaletteOpen() || isEditable(event.target) || current === null) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[role=dialog],[role=alertdialog],[role=menu]") !== null
+    )
+      return;
+    const key = event.key.toLowerCase();
+    if (key === "j") move(1);
+    else if (key === "k") move(-1);
+    else if (event.key === "Enter") {
+      // A focused control answers its own Enter; a focused list row does not.
+      const control = event.target instanceof Element ? event.target.closest("button,a") : null;
+      if (control !== null && !control.hasAttribute("data-reply-id")) return;
+      void send(current);
+    } else if (key === "e") toggleEditing(current);
+    else if (key === "h") setLaterOpen(true);
+    else if (key === "d") void dismiss(current);
+    else return;
+    event.preventDefault();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keys for the list's shortcuts
+  useEffect(() => {
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const caughtUp = (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>You're all caught up</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>New messages addressed to you show up here with a reply already drafted.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+
+  return (
+    <SidebarInset
+      {...workspaceAreaProps("replies", 1)}
+      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+    >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        <WorkspacePageHeader electron={isElectron} className="border-b">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <MailIcon className="size-4 text-muted-foreground" />
+            <h1 className="truncate text-sm font-medium">
+              <T>Replies</T>
+            </h1>
+          </div>
+        </WorkspacePageHeader>
+
+        {load.state === "ready" ? (
+          <>
+            <div className="flex items-center gap-2 border-b px-4 py-2">
+              <ToggleGroup
+                value={[view]}
+                onValueChange={(value) => {
+                  const next = REPLY_VIEWS.find((entry) => entry === value[0]);
+                  if (next === undefined) return;
+                  finishEditing();
+                  setView(next);
+                  setSelectedId(null);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                {REPLY_VIEWS.map((entry) => (
+                  <Toggle key={entry} value={entry}>
+                    {m(VIEW_LABELS[entry])}
+                    <span className="text-muted-foreground tabular-nums">{counts[entry]}</span>
+                  </Toggle>
+                ))}
+              </ToggleGroup>
+            </div>
+            <div className="flex min-h-0 flex-1">
+              <section
+                aria-label={m(VIEW_LABELS[view])}
+                className="flex w-80 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-1.5"
+              >
+                {items.length === 0 && (view !== "all" || fyi.length === 0) ? (
+                  <p className="p-3 text-sm text-muted-foreground">
+                    <T>Nothing here.</T>
+                  </p>
+                ) : null}
+                {items.map((reply) => (
+                  <ReplyRow
+                    key={reply.id}
+                    reply={reply}
+                    selected={reply.id === current?.id}
+                    time={formatDayAwareTimestamp(
+                      reply.receivedAt,
+                      timestampFormat,
+                      undefined,
+                      undefined,
+                      m,
+                    )}
+                    onSelect={view === "fyi" ? null : () => select(reply.id)}
+                  />
+                ))}
+                {view === "all" && fyi.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      finishEditing();
+                      setView("fyi");
+                    }}
+                    className="mt-1 flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    <span className="flex-1">
+                      <T>
+                        <Var>{fyi.length}</Var> updates that need no reply
+                      </T>
+                    </span>
+                    <span className="text-xs">
+                      <T>Review</T>
+                    </span>
+                  </button>
+                ) : null}
+              </section>
+              <main className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-gutter-both">
+                {view === "fyi" ? (
+                  fyi.length === 0 ? (
+                    caughtUp
+                  ) : (
+                    <div className="mx-auto flex max-w-2xl flex-col gap-3 p-6">
+                      <h2 className="text-lg font-medium">
+                        <T>Updates that need no reply</T>
+                      </h2>
+                      {fyi.map((reply) => (
+                        <div key={reply.id} className="rounded-lg border bg-card p-3">
+                          <div className="text-sm font-medium">{reply.from.name}</div>
+                          <div className="text-sm text-muted-foreground">{reply.wants}</div>
+                        </div>
+                      ))}
+                      <div>
+                        <Button variant="outline" size="sm" onClick={() => void markAllRead()}>
+                          <T>Mark all read</T>
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                ) : current === null ? (
+                  caughtUp
+                ) : (
+                  <ReplyFocus
+                    key={current.id}
+                    reply={current}
+                    draft={draftOf(current)}
+                    editing={editing?.id === current.id}
+                    draftBox={draftBox}
+                    time={formatDayAwareTimestamp(
+                      current.receivedAt,
+                      timestampFormat,
+                      undefined,
+                      undefined,
+                      m,
+                    )}
+                    laterOpen={laterOpen}
+                    snoozeOptions={snoozeTimes(new Date(now)).map((option) => ({
+                      ...option,
+                      label: formatUpcomingTimestamp(
+                        option.at.toISOString(),
+                        timestampFormat,
+                        undefined,
+                        undefined,
+                        m,
+                      ),
+                    }))}
+                    onDraftChange={(text) => setEditing({ id: current.id, text })}
+                    onCancelEdit={() => setEditing(null)}
+                    onSend={() => void send(current)}
+                    onToggleEdit={() => toggleEditing(current)}
+                    onLaterOpenChange={setLaterOpen}
+                    onSnooze={(at) => snooze(current, at)}
+                    onDismiss={() => void dismiss(current)}
+                    onRemindChange={(remindIfNoReply) =>
+                      void save([current.id], { action: "edit", remindIfNoReply })
+                    }
+                  />
+                )}
+              </main>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+            {load.state === "loading" ? (
+              <T>Loading replies…</T>
+            ) : load.state === "unavailable" ? (
+              <T>Replies need a connected local T3 Code server.</T>
+            ) : (
+              <T>
+                Couldn't read the replies file at <Var>{load.path}</Var>. Fix or move it, and
+                Replies load again.
+              </T>
+            )}
+          </div>
+        )}
+      </div>
+    </SidebarInset>
+  );
+}
+
+function HatDot({ hat }: { hat: string | undefined }) {
+  const m = useMessages();
+  if (hat === undefined) return null;
+  const known = HATS[hat];
+  return (
+    <span
+      className={cn("size-2 shrink-0 rounded-full", known?.dot ?? "bg-muted-foreground")}
+      role="img"
+      aria-label={known ? m(known.label) : hat}
+    />
+  );
+}
+
+function ReplyRow({
+  reply,
+  selected,
+  time,
+  onSelect,
+}: {
+  reply: Reply;
+  selected: boolean;
+  time: string;
+  onSelect: (() => void) | null;
+}) {
+  const content = (
+    <>
+      <span className="flex items-center gap-2">
+        <HatDot hat={reply.hat} />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{reply.from.name}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{time}</span>
+      </span>
+      <span className="truncate text-sm text-muted-foreground">{reply.wants}</span>
+    </>
+  );
+  if (onSelect === null)
+    return <div className="flex flex-col gap-0.5 rounded-md px-3 py-2">{content}</div>;
+  return (
+    <button
+      type="button"
+      data-reply-id={reply.id}
+      aria-current={selected ? "true" : undefined}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full flex-col gap-0.5 rounded-md px-3 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
+        selected && "bg-accent",
+      )}
+    >
+      {content}
+    </button>
+  );
+}
+
+function ReplyFocus({
+  reply,
+  draft,
+  editing,
+  draftBox,
+  time,
+  laterOpen,
+  snoozeOptions,
+  onDraftChange,
+  onCancelEdit,
+  onSend,
+  onToggleEdit,
+  onLaterOpenChange,
+  onSnooze,
+  onDismiss,
+  onRemindChange,
+}: {
+  reply: Reply;
+  draft: string;
+  editing: boolean;
+  draftBox: RefObject<HTMLTextAreaElement | null>;
+  time: string;
+  laterOpen: boolean;
+  snoozeOptions: ReadonlyArray<{
+    choice: "today" | "tomorrow" | "monday";
+    at: Date;
+    label: string;
+  }>;
+  onDraftChange: (text: string) => void;
+  onCancelEdit: () => void;
+  onSend: () => void;
+  onToggleEdit: () => void;
+  onLaterOpenChange: (open: boolean) => void;
+  onSnooze: (at: Date) => void;
+  onDismiss: () => void;
+  onRemindChange: (remind: boolean) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const hat = reply.hat === undefined ? null : (HATS[reply.hat] ?? null);
+  const firstName = reply.from.name.split(" ")[0] ?? reply.from.name;
+  const source = reply.source;
+  const choiceLabel = {
+    today: gt`Later today`,
+    tomorrow: gt`Tomorrow`,
+    monday: gt`Monday`,
+  } as const;
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{reply.from.name}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {[reply.source === "slack" ? "Slack" : "Gmail", reply.where, time]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        </div>
+        {reply.hat !== undefined ? (
+          <Badge variant="outline">
+            <HatDot hat={reply.hat} />
+            {hat ? m(hat.label) : reply.hat}
+          </Badge>
+        ) : null}
+      </div>
+
+      <h2 className="text-lg leading-snug font-medium">{reply.wants}</h2>
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{reply.body}</p>
+
+      <div className="rounded-lg border bg-card">
+        <div className="flex items-baseline gap-2 border-b px-3 py-2 text-sm">
+          <span className="font-medium">
+            <T>Draft ready</T>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {gt`to ${{ firstName }} ${select({ source }, { slack: "in Slack", other: "by email" })}`}
+          </span>
+        </div>
+        <div className="p-3">
+          <Textarea
+            ref={draftBox}
+            aria-label={gt`Draft reply`}
+            value={draft}
+            readOnly={!editing}
+            rows={6}
+            onChange={(event) => onDraftChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && editing) {
+                event.preventDefault();
+                onCancelEdit();
+              } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                onSend();
+              }
+            }}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
+          <Button size="sm" onClick={onSend}>
+            <T>Send</T>
+            <Kbd>↵</Kbd>
+          </Button>
+          <Button size="sm" variant="outline" onClick={onToggleEdit}>
+            {editing ? <T>Done editing</T> : <T>Edit</T>}
+            <Kbd>E</Kbd>
+          </Button>
+          <Menu open={laterOpen} onOpenChange={onLaterOpenChange}>
+            <MenuTrigger render={<Button size="sm" variant="outline" />}>
+              <T>Later</T>
+              <Kbd>H</Kbd>
+            </MenuTrigger>
+            <MenuPopup align="start">
+              {snoozeOptions.map((option) => (
+                <MenuItem key={option.choice} onClick={() => onSnooze(option.at)}>
+                  {choiceLabel[option.choice]}
+                  <MenuShortcut>{option.label}</MenuShortcut>
+                </MenuItem>
+              ))}
+            </MenuPopup>
+          </Menu>
+          <Button size="sm" variant="outline" onClick={onDismiss}>
+            <T>Dismiss</T>
+            <Kbd>D</Kbd>
+          </Button>
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+            <Checkbox checked={reply.remindIfNoReply} onCheckedChange={onRemindChange} />
+            <T>Remind me if no reply</T>
+          </label>
+        </div>
+      </div>
+
+      {reply.why.length > 0 ? (
+        <Collapsible>
+          <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
+            <T>Why this draft</T>
+            <ChevronDownIcon />
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-muted-foreground">
+              {reply.why.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </CollapsiblePanel>
+        </Collapsible>
+      ) : null}
+
+      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <Kbd>J</Kbd>
+          <Kbd>K</Kbd>
+          <T>next and previous</T>
+        </span>
+      </div>
+    </div>
+  );
+}
