@@ -1,5 +1,5 @@
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -8,6 +8,8 @@ import {
   parseLazosConfig,
   parseRepliesFile,
   type RepliesFile,
+  type Reply,
+  type ReplyPolishRequest,
   type ReplyResolution,
   type ReplySource,
   serializeRepliesFile,
@@ -87,6 +89,7 @@ export function useReplies() {
   const key = environmentId !== null && root !== null ? `${environmentId}\n${root}` : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const resolveCommand = useAtomCommand(lazosReplies.resolve, { reportFailure: false });
+  const polishCommand = useAtomCommand(lazosReplies.polish, { reportFailure: false });
   const canResolve = useAtomValue(
     environmentId === null ? NOT_PERMITTED : lazosReplies.resolve.permissionAtom(environmentId),
   );
@@ -141,6 +144,19 @@ export function useReplies() {
           ? { state: "unreadable", path }
           : { state: "ready", file: loaded.file, path };
 
+  const showReplies = (replies: ReadonlyArray<Reply>) =>
+    setLoaded((current) => {
+      if (current?.key !== key || current.file === null) return current;
+      const file = {
+        ...current.file,
+        replies: {
+          ...current.file.replies,
+          ...Object.fromEntries(replies.map((reply) => [reply.id, reply])),
+        },
+      };
+      return { ...current, file, text: serializeRepliesFile(file) };
+    });
+
   /** Applies the same decision to each reply on the server, then shows its answer at once. */
   const resolve = (
     ids: ReadonlyArray<string>,
@@ -152,23 +168,32 @@ export function useReplies() {
       const result = await resolveCommand({ environmentId, input: { ids, resolution } });
       if (result._tag !== "Success") return { saved: false, refused: [] };
       const { replies, refused } = result.value;
-      setLoaded((current) => {
-        if (current?.key !== key || current.file === null) return current;
-        const file = {
-          ...current.file,
-          replies: {
-            ...current.file.replies,
-            ...Object.fromEntries(replies.map((reply) => [reply.id, reply])),
-          },
-        };
-        return { ...current, file, text: serializeRepliesFile(file) };
-      });
+      showReplies(replies);
       return { saved: true, refused };
     });
     queue.current = run.catch(() => undefined);
     return run;
   };
 
+  /**
+   * Starts a Polish or Revise on the server. The new draft lands in the file when the agent is
+   * done, and the next poll shows it. Returns why it didn't start, or `null`.
+   */
+  const polish = (id: string, request: ReplyPolishRequest): Promise<string | null> => {
+    if (environmentId === null || key === null) return Promise.resolve("");
+    const run = queue.current.then(async () => {
+      const result = await polishCommand({ environmentId, input: { id, request } });
+      if (result._tag !== "Success") {
+        const failure = squashAtomCommandFailure(result);
+        return failure instanceof Error ? failure.message : "";
+      }
+      showReplies([result.value]);
+      return null;
+    });
+    queue.current = run.catch(() => undefined);
+    return run;
+  };
+
   const sendingReady = loaded?.key === key ? loaded.sendingReady : NOT_READY;
-  return { load, resolve, canResolve, sendingReady };
+  return { load, resolve, polish, canResolve, sendingReady };
 }

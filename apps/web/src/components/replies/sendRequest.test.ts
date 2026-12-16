@@ -108,4 +108,15 @@ describe("checkSendRequest", () => {
       }).matches,
     ).toBe(true);
   });
+
+  it("expects the draft tool when the person chose to save it as a Slack draft", () => {
+    const input = { channel_id: "C123", thread_ts: "1.0", message: "On it" };
+    const asDraft = { ...slack, saveAsDraft: true } as Reply;
+    const draftTool = "mcp__claude_ai_Slack__slack_send_message_draft";
+    expect(checkSendRequest(asDraft, draftTool, input).matches).toBe(true);
+    expect(
+      checkSendRequest(asDraft, "mcp__claude_ai_Slack__slack_send_message", input).toolMismatch,
+    ).toBe(true);
+    expect(checkSendRequest(slack, draftTool, input).toolMismatch).toBe(true);
+  });
 });

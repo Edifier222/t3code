@@ -43,6 +43,7 @@ export interface SendRequestCheck {
 
 const GMAIL_REPLY_TOOL = "mcp__claude_ai_Gmail__reply";
 const SLACK_SEND_TOOL = "mcp__claude_ai_Slack__slack_send_message";
+const SLACK_DRAFT_TOOL = "mcp__claude_ai_Slack__slack_send_message_draft";
 const GMAIL_RECIPIENTS = ["to", "cc", "bcc"] as const;
 /** Fields the send brief passes that change nothing about who gets what. */
 const HIDDEN_SAFE_FIELDS = new Set(["includeSignature"]);
@@ -77,7 +78,12 @@ export function checkSendRequest(
   input: unknown,
 ): SendRequestCheck {
   const slack = reply.source === "slack";
-  const toolMismatch = toolName !== (slack ? SLACK_SEND_TOOL : GMAIL_REPLY_TOOL);
+  const expectedTool = !slack
+    ? GMAIL_REPLY_TOOL
+    : reply.saveAsDraft === true
+      ? SLACK_DRAFT_TOOL
+      : SLACK_SEND_TOOL;
+  const toolMismatch = toolName !== expectedTool;
   const record = isRecord(input) ? input : {};
   const field = (key: string, mismatch: boolean): SendRequestField => ({
     key,

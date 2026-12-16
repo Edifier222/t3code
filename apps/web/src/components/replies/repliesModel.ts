@@ -1,5 +1,5 @@
-import type { ReplyView } from "@t3tools/shared/replies";
-import { msg } from "gt-react";
+import type { ReplySortFilter, ReplyView } from "@t3tools/shared/replies";
+import { msg, type Msg } from "gt-react";
 
 export const VIEW_LABELS: Record<ReplyView, string> = {
   all: msg("All"),
@@ -7,6 +7,13 @@ export const VIEW_LABELS: Record<ReplyView, string> = {
   team: msg("My team"),
   vendors: msg("Vendors"),
   fyi: msg("FYI"),
+};
+
+export const SORT_LABELS: Record<ReplySortFilter, string | Msg> = {
+  any: msg({ context: "filter option: replies of every sort" })`Any`,
+  dispatch: msg({ context: "reply sort: LazOS can handle it once approved" })`Dispatch`,
+  prep: msg({ context: "reply sort: prepared, needs the user's judgment" })`Prep`,
+  yours: msg({ context: "reply sort: only the user can do it" })`Yours`,
 };
 
 /** The first user's Hats. An id not listed here shows as itself with a neutral dot. */

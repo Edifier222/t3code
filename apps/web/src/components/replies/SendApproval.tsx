@@ -163,6 +163,8 @@ function ApprovalPrompt({
       <AlertTitle>
         {mismatch ? (
           <T>This doesn&apos;t match what you approved</T>
+        ) : reply.saveAsDraft === true ? (
+          <T>Slack needs your OK to save this draft</T>
         ) : reply.source === "slack" ? (
           <T>Slack needs your OK to send this</T>
         ) : (
