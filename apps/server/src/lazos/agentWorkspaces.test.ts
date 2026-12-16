@@ -92,7 +92,33 @@ it("lets each mail and Slack agent use only its own tools", () => {
       "mcp__t3-code__lazos_reply_upsert",
     ]),
   );
-  for (const settings of [inbox, send, slackInbox, slackSend])
+  const slackDraft = lazosAgentSettings("slack-draft");
+  expect(slackDraft.permissions.allow).toEqual([
+    "mcp__claude_ai_Slack__slack_send_message_draft",
+    "mcp__t3-code__lazos_reply_send_report",
+  ]);
+  expect(slackDraft.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack__slack_send_message",
+      "mcp__claude_ai_Slack__slack_read_thread",
+    ]),
+  );
+
+  const polish = lazosAgentSettings("polish");
+  expect(polish.permissions.allow).toEqual(["mcp__t3-code__lazos_reply_draft_update"]);
+  expect(polish.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "Bash",
+      "WebFetch",
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack",
+      "mcp__t3-code__lazos_reply_resolve",
+      "mcp__t3-code__lazos_reply_upsert",
+      "mcp__t3-code__lazos_reply_send_report",
+    ]),
+  );
+  for (const settings of [inbox, send, slackInbox, slackSend, slackDraft, polish])
     expect(
       settings.permissions.allow.filter((rule) => settings.permissions.deny.includes(rule)),
     ).toEqual([]);
@@ -134,12 +160,13 @@ it("copies the one top-level profile into each inbox role's folder", () => {
       new Map([
         ["inbox", "me"],
         ["slack-inbox", "old me"],
+        ["polish", "me"],
       ]),
     ),
   ).toEqual({ contents: "me", writeTo: ["slack-inbox"] });
   expect(planAboutMeSync("me", new Map())).toEqual({
     contents: "me",
-    writeTo: ["inbox", "slack-inbox"],
+    writeTo: ["inbox", "slack-inbox", "polish"],
   });
 });
 
@@ -152,6 +179,6 @@ it("moves the first role's profile up when there is no top-level one yet", () =>
         ["slack-inbox", "slack me"],
       ]),
     ),
-  ).toEqual({ contents: "slack me", promoteFrom: "slack-inbox", writeTo: ["inbox"] });
+  ).toEqual({ contents: "slack me", promoteFrom: "slack-inbox", writeTo: ["inbox", "polish"] });
   expect(planAboutMeSync(null, new Map([["inbox", null]]))).toBeNull();
 });

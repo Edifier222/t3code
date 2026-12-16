@@ -92,6 +92,22 @@ const ReplySendReportTool = Tool.make("lazos_reply_send_report", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const ReplyDraftUpdateTool = Tool.make("lazos_reply_draft_update", {
+  description:
+    "Give the new draft for the LazOS reply this polish thread was started for. Changes only that reply's draft; it stays open for the person to review.",
+  parameters: Schema.Struct({ id: Schema.String, draft: Schema.String }),
+  success: Reply,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Update a reply's draft")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 const GmailSetupTool = Tool.make("lazos_gmail_setup", {
   description:
     "Set up LazOS Gmail: a scheduled task drafts Replies from new mail, and replies the person approves are sent. `instanceId` is a Claude Code instance with the Gmail connector. Re-run to change it; `enabled: false` pauses it.",
@@ -142,6 +158,7 @@ export const LazosRepliesToolkit = Toolkit.make(
   ReplyUpsertTool,
   ReplyResolveTool,
   ReplySendReportTool,
+  ReplyDraftUpdateTool,
   GmailSetupTool,
   SlackSetupTool,
 );

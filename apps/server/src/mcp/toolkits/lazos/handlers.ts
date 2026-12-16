@@ -58,6 +58,15 @@ const handlers = {
         .pipe(Effect.mapError(toFailure));
     }),
   ),
+  lazos_reply_draft_update: McpToolAccess.actsAsCaller(({ id, draft }) =>
+    Effect.gen(function* () {
+      const replies = yield* requireReplies;
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      return yield* replies
+        .applyPolishedDraft(id, draft, scope.thread?.threadId ?? "")
+        .pipe(Effect.mapError(toFailure));
+    }),
+  ),
   lazos_gmail_setup: McpToolAccess.writesOwnerWork("set up LazOS Gmail", (input) =>
     Effect.gen(function* () {
       yield* requireReplies;

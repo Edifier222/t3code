@@ -23,6 +23,7 @@ import {
   type LazosSlackConfig,
   parseLazosConfig,
   type Reply,
+  type ReplyPolishRequest,
   type ReplySource,
   serializeLazosConfig,
 } from "@t3tools/shared/replies";
@@ -47,7 +48,13 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { buildIngestPrompt, buildSendBrief, GMAIL_TASK_TITLE } from "./gmailPrompts.ts";
-import { buildSlackIngestPrompt, buildSlackSendBrief, SLACK_TASK_TITLE } from "./slackPrompts.ts";
+import { buildPolishBrief } from "./replyPrompts.ts";
+import {
+  buildSlackDraftBrief,
+  buildSlackIngestPrompt,
+  buildSlackSendBrief,
+  SLACK_TASK_TITLE,
+} from "./slackPrompts.ts";
 import {
   LAZOS_AGENT_ROLES,
   LAZOS_AGENTS_DIR,
@@ -93,6 +100,14 @@ export class LazosAgentsService extends Context.Service<
     readonly setupSlack: (
       input: SlackSetupInput,
     ) => Effect.Effect<LazosSlackConfig, LazosSetupError>;
+    /**
+     * Starts a short agent turn that rewrites one open reply's draft (Polish, or Revise with the
+     * person's instruction). It can change only that draft; the page shows it when it lands.
+     */
+    readonly polish: (
+      id: string,
+      request: ReplyPolishRequest,
+    ) => Effect.Effect<Reply, LazosSetupError>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
@@ -107,6 +122,8 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   send: "LazOS send",
   "slack-inbox": "LazOS Slack inbox",
   "slack-send": "LazOS Slack send",
+  "slack-draft": "LazOS Slack drafts",
+  polish: "LazOS polish",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -257,11 +274,46 @@ const make = Effect.gen(function* () {
     Effect.map(parseLazosConfig),
   );
 
+  const saveConfig = (next: LazosConfig) =>
+    writeFileStringAtomically({
+      filePath: configPath,
+      contents: serializeLazosConfig(next),
+    }).pipe(
+      Effect.provide(context),
+      Effect.mapError(
+        (cause) => new LazosSetupError({ detail: `${configPath} can't be written`, cause }),
+      ),
+    );
+
+  /**
+   * The project for a role added after a source was set up, made the first time it is needed, so
+   * an existing setup gets it without running setup again.
+   */
+  const ensureRoleProject = Effect.fn("LazosAgentsService.ensureRoleProject")(function* (
+    role: "polish" | "slack-draft",
+  ) {
+    const current = yield* readConfig;
+    if (current === null)
+      return yield* new LazosSetupError({
+        detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
+      });
+    const known = role === "polish" ? current.polishProjectId : current.slack?.draftProjectId;
+    if (known !== undefined) return known;
+    yield* writeAgentWorkspaces;
+    const projectId = yield* roleProject(role);
+    if (role === "polish") yield* saveConfig({ ...current, polishProjectId: projectId });
+    else if (current.slack !== undefined)
+      yield* saveConfig({ ...current, slack: { ...current.slack, draftProjectId: projectId } });
+    return projectId;
+  }, setupLock.withPermits(1));
+
   const launchSend = Effect.fn("LazosAgentsService.launchSend")(
     function* (reply: Reply, lazos: LazosConfig) {
       const threadId = reply.sendThreadId ?? "";
       const source = reply.source === "slack" ? lazos.slack : lazos.gmail;
       if (source === undefined) return;
+      const asDraft = reply.source === "slack" && reply.saveAsDraft === true;
+      const projectId = asDraft ? yield* ensureRoleProject("slack-draft") : source.sendProjectId;
       const modelSelection: ModelSelection = {
         instanceId: ProviderInstanceId.make(source.instanceId),
         model: source.sendModel,
@@ -269,9 +321,10 @@ const make = Effect.gen(function* () {
       yield* launcher.launch({
         commandId: CommandId.make(`lazos:send:${threadId}`),
         threadId: ThreadId.make(threadId),
-        projectId: ProjectId.make(source.sendProjectId),
-        title:
-          reply.source === "slack"
+        projectId: ProjectId.make(projectId),
+        title: asDraft
+          ? `Save Slack draft: ${reply.from.name}`
+          : reply.source === "slack"
             ? `Send Slack reply: ${reply.from.name}`
             : `Send reply: ${reply.from.address}`,
         titleRenamed: true,
@@ -281,8 +334,9 @@ const make = Effect.gen(function* () {
         workspaceStrategy: { type: "root" },
         initialMessage: {
           messageId: MessageId.make(`message:lazos:${threadId}`),
-          text:
-            reply.source === "slack" && lazos.slack !== undefined
+          text: asDraft
+            ? buildSlackDraftBrief(reply)
+            : reply.source === "slack"
               ? buildSlackSendBrief(reply)
               : buildSendBrief(reply),
           attachments: [],
@@ -433,17 +487,6 @@ const make = Effect.gen(function* () {
     return { current, config: { ...config, scheduledTaskId: saved.task.id } };
   });
 
-  const saveConfig = (next: LazosConfig) =>
-    writeFileStringAtomically({
-      filePath: configPath,
-      contents: serializeLazosConfig(next),
-    }).pipe(
-      Effect.provide(context),
-      Effect.mapError(
-        (cause) => new LazosSetupError({ detail: `${configPath} can't be written`, cause }),
-      ),
-    );
-
   const setupGmail: LazosAgentsService["Service"]["setupGmail"] = Effect.fn(
     "LazosAgentsService.setupGmail",
   )(function* (input) {
@@ -466,12 +509,77 @@ const make = Effect.gen(function* () {
       title: SLACK_TASK_TITLE,
       prompt: buildSlackIngestPrompt({ aboutMePath: aboutMePath("slack-inbox"), userId }),
     });
-    const slack: LazosSlackConfig = { ...config, userId };
+    const draftProjectId = current.slack?.draftProjectId;
+    const slack: LazosSlackConfig = {
+      ...config,
+      userId,
+      ...(draftProjectId === undefined ? {} : { draftProjectId }),
+    };
     yield* saveConfig({ ...current, slack });
     return slack;
   }, setupLock.withPermits(1));
 
-  return LazosAgentsService.of({ start, setupGmail, setupSlack });
+  const polish: LazosAgentsService["Service"]["polish"] = Effect.fn("LazosAgentsService.polish")(
+    function* (id, request) {
+      const reply = (yield* replies.read.pipe(
+        Effect.mapError((cause) => new LazosSetupError({ detail: cause.message, cause })),
+      )).replies[id];
+      if (reply === undefined)
+        return yield* new LazosSetupError({ detail: `No reply with id ${id}.` });
+      const lazos = yield* readConfig;
+      // Any source's setup will do: the polish agent uses no connector, only the instance.
+      const source = lazos?.[reply.source] ?? lazos?.gmail ?? lazos?.slack;
+      if (source === undefined)
+        return yield* new LazosSetupError({
+          detail: "Polishing needs LazOS Gmail or Slack set up first.",
+        });
+      const projectId = yield* ensureRoleProject("polish");
+      const threadId = `thread:lazos-polish:${yield* randomUuidV4}`;
+      const started = yield* replies
+        .startPolish(id, request, threadId)
+        .pipe(Effect.mapError((cause) => new LazosSetupError({ detail: cause.message, cause })));
+      if (started.polishing === undefined) return started;
+      yield* launcher
+        .launch({
+          commandId: CommandId.make(`lazos:polish:${threadId}`),
+          threadId: ThreadId.make(threadId),
+          projectId: ProjectId.make(projectId),
+          title: `Polish reply: ${reply.from.name}`,
+          titleRenamed: true,
+          modelSelection: {
+            instanceId: ProviderInstanceId.make(source.instanceId),
+            model: source.draftModel,
+          },
+          runtimeMode: AGENT_RUNTIME_MODE,
+          interactionMode: "default",
+          workspaceStrategy: { type: "root" },
+          initialMessage: {
+            messageId: MessageId.make(`message:lazos:${threadId}`),
+            text: buildPolishBrief(started, started.polishing),
+            attachments: [],
+          },
+          createdBy: "system",
+          creationSource: "server",
+        })
+        .pipe(
+          Effect.catchCause((cause) =>
+            replies
+              .cancelPolish(id, threadId)
+              .pipe(
+                Effect.ignore,
+                Effect.andThen(
+                  Effect.fail(
+                    new LazosSetupError({ detail: "The polish agent could not start.", cause }),
+                  ),
+                ),
+              ),
+          ),
+        );
+      return started;
+    },
+  );
+
+  return LazosAgentsService.of({ start, setupGmail, setupSlack, polish });
 });
 
 export const layer = Layer.effect(LazosAgentsService, make);

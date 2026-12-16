@@ -60,4 +60,7 @@ it("tells the inbox task to read about-me, draft in the person's voice, and neve
   expect(prompt).toContain(
     "Never send, reply, draft, archive, trash, label, or mark anything read",
   );
+  expect(prompt).toContain("`dispatch`: your draft fully handles it");
+  expect(prompt).toContain("`skip`: no action needed; it shows as FYI");
+  expect(prompt).toContain("   - nextStep: the suggested next step in one line");
 });

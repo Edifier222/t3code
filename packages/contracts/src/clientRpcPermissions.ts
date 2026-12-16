@@ -87,6 +87,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksUpsert]: AuthOrchestrationOperateScope,
   // Approving a reply has the server start a thread that sends it as the person.
   [WS_METHODS.lazosRepliesResolve]: AuthOrchestrationOperateScope,
+  // Starts an agent thread that rewrites a draft.
+  [WS_METHODS.lazosRepliesPolish]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

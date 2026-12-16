@@ -13,5 +13,9 @@ export function createLazosRepliesAtoms<R, E>(
       label: "environment-data:lazos:replies-resolve",
       tag: WS_METHODS.lazosRepliesResolve,
     }),
+    polish: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:lazos:replies-polish",
+      tag: WS_METHODS.lazosRepliesPolish,
+    }),
   };
 }

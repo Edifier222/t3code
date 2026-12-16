@@ -4,13 +4,21 @@
  * else asks the person, since all run in approval-required mode. Deny beats allow in Claude Code,
  * including T3's own pre-approval of its MCP tools.
  */
-export type LazosAgentRole = "inbox" | "send" | "slack-inbox" | "slack-send";
+export type LazosAgentRole =
+  | "inbox"
+  | "send"
+  | "slack-inbox"
+  | "slack-send"
+  | "slack-draft"
+  | "polish";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
   "send",
   "slack-inbox",
   "slack-send",
+  "slack-draft",
+  "polish",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -164,6 +172,7 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_reply_upsert",
   "lazos_reply_resolve",
   "lazos_reply_send_report",
+  "lazos_reply_draft_update",
   "lazos_gmail_setup",
   "lazos_slack_setup",
   "link_pull_request",
@@ -201,11 +210,14 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "html_preview",
 ];
 
-/** A role allows tools from one connector only; the other connector is denied as a whole. */
+/**
+ * A role allows tools from one connector only; the other connector is denied as a whole. A role
+ * with no connector has both denied.
+ */
 const ROLE_TOOLS: Record<
   LazosAgentRole,
   {
-    readonly connector: "gmail" | "slack";
+    readonly connector: "gmail" | "slack" | null;
     readonly allowed: ReadonlyArray<string>;
     readonly t3: ReadonlyArray<string>;
   }
@@ -239,6 +251,18 @@ const ROLE_TOOLS: Record<
     allowed: ["slack_send_message"],
     t3: ["lazos_reply_send_report"],
   },
+  // Same as slack-send, but it can only save to the person's drafts, never post.
+  "slack-draft": {
+    connector: "slack",
+    allowed: ["slack_send_message_draft"],
+    t3: ["lazos_reply_send_report"],
+  },
+  // Rewrites one draft from its brief alone: no mail, no Slack, and it can change only that draft.
+  polish: {
+    connector: null,
+    allowed: [],
+    t3: ["lazos_reply_draft_update"],
+  },
 };
 
 const BUILTIN_DENIED = [
@@ -263,17 +287,19 @@ export interface LazosAgentSettings {
 /** `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. */
 export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
   const { connector, allowed, t3: t3Allowed } = ROLE_TOOLS[role];
-  const [tools, name, otherServer] =
+  const [tools, name, otherServers] =
     connector === "gmail"
-      ? ([GMAIL_TOOLS, gmail, SLACK_SERVER] as const)
-      : ([SLACK_TOOLS, slack, GMAIL_SERVER] as const);
+      ? ([GMAIL_TOOLS, gmail, [SLACK_SERVER]] as const)
+      : connector === "slack"
+        ? ([SLACK_TOOLS, slack, [GMAIL_SERVER]] as const)
+        : ([[], slack, [GMAIL_SERVER, SLACK_SERVER]] as const);
   return {
     permissions: {
       allow: [...allowed.map(name), ...t3Allowed.map(t3)],
       deny: [
         ...BUILTIN_DENIED,
         ...tools.filter((tool) => !allowed.includes(tool)).map(name),
-        otherServer,
+        ...otherServers,
         ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
       ],
       // Even if the person switches a thread here to Full access, nothing skips these rules.
@@ -323,7 +349,11 @@ export function trustClaudeProjects(
 }
 
 /** The roles whose prompts read the person's profile. */
-export const LAZOS_PROFILE_ROLES: ReadonlyArray<LazosAgentRole> = ["inbox", "slack-inbox"];
+export const LAZOS_PROFILE_ROLES: ReadonlyArray<LazosAgentRole> = [
+  "inbox",
+  "slack-inbox",
+  "polish",
+];
 
 export interface AboutMeSync {
   readonly contents: string;

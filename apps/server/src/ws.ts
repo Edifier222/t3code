@@ -8,6 +8,7 @@ import {
 import * as NodeCrypto from "node:crypto";
 import { BOARD_FILE_NAME } from "@t3tools/shared/board";
 import { REPLIES_FILE_NAME } from "@t3tools/shared/replies";
+import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -2073,6 +2074,7 @@ export const layerWsRpc = (
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const replies = yield* RepliesService.RepliesService;
+      const lazosAgents = yield* LazosAgentsService.LazosAgentsService;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3207,6 +3209,10 @@ export const layerWsRpc = (
         [WS_METHODS.lazosRepliesResolve]: ({ ids, resolution }) =>
           replies
             .resolveAll(ids, resolution)
+            .pipe(Effect.mapError((error) => new LazosRepliesError({ message: error.message }))),
+        [WS_METHODS.lazosRepliesPolish]: ({ id, request }) =>
+          lazosAgents
+            .polish(id, request)
             .pipe(Effect.mapError((error) => new LazosRepliesError({ message: error.message }))),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),

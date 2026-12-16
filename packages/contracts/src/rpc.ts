@@ -518,6 +518,8 @@ import {
   LazosRepliesError,
   LazosRepliesResolveInput,
   LazosRepliesResolveResult,
+  LazosReplyPolishInput,
+  Reply,
 } from "./lazosReplies.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
@@ -698,6 +700,7 @@ export const WS_METHODS = {
   workflowsDeleteDefinition: "workflows.deleteDefinition",
 
   lazosRepliesResolve: "lazos.replies.resolve",
+  lazosRepliesPolish: "lazos.replies.polish",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2616,6 +2619,13 @@ const WsLazosRepliesResolveRpc = Rpc.make(WS_METHODS.lazosRepliesResolve, {
   error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
 });
 
+/** Polish or Revise one draft: the server starts a short agent turn that can change only it. */
+const WsLazosRepliesPolishRpc = Rpc.make(WS_METHODS.lazosRepliesPolish, {
+  payload: LazosReplyPolishInput,
+  success: Reply,
+  error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2811,6 +2821,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsLazosRepliesResolveRpc,
+  WsLazosRepliesPolishRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

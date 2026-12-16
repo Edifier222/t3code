@@ -5,7 +5,13 @@
  */
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
+  applyPolishedDraft,
+  beginPolish,
+  cancelPolish,
   claimForSending,
+  DRAFT_EDITS_FILE_NAME,
+  type DraftEdit,
+  draftEdit,
   expireStaleSend,
   isTimestamp,
   parseRepliesFile,
@@ -13,6 +19,7 @@ import {
   type RepliesFile,
   type Reply,
   type ReplyInput,
+  type ReplyPolishRequest,
   type ReplyResolution,
   type ReplySendReport,
   type ReplySource,
@@ -79,6 +86,26 @@ export class RepliesService extends Context.Service<
       { readonly replies: ReadonlyArray<Reply>; readonly refused: ReadonlyArray<string> },
       RepliesFileError
     >;
+    /** Marks an open reply as being polished by `threadId`, or refuses why not. */
+    readonly startPolish: (
+      id: string,
+      request: ReplyPolishRequest,
+      threadId: string,
+    ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
+    /** Clears a polish whose thread could not start. */
+    readonly cancelPolish: (
+      id: string,
+      threadId: string,
+    ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
+    /**
+     * The polish thread's new draft; only that thread may give one, and it changes nothing but
+     * the draft of an open reply.
+     */
+    readonly applyPolishedDraft: (
+      id: string,
+      draft: string,
+      fromThreadId: string,
+    ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
     /** The send thread's report; only that thread may make it. */
     readonly recordSendReport: (
       id: string,
@@ -107,6 +134,7 @@ const make = Effect.gen(function* () {
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const filePath = path.join(config.lazosDir, REPLIES_FILE_NAME);
+  const editsPath = path.join(config.lazosDir, DRAFT_EDITS_FILE_NAME);
   const lock = yield* Semaphore.make(1);
   const approved = yield* Queue.sliding<void>(1);
 
@@ -167,6 +195,34 @@ const make = Effect.gen(function* () {
       : Effect.succeed(reply);
   };
 
+  /** A lost log line never blocks the person's decision. */
+  const logDraftEdit = (edit: DraftEdit | null) =>
+    edit === null
+      ? Effect.void
+      : fs
+          .writeFileString(editsPath, `${JSON.stringify(edit)}\n`, { flag: "a" })
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("LazOS could not log a draft edit", { cause }),
+            ),
+          );
+
+  /** One reply's change, refused with the pure rule's reason; returns the reply before and after. */
+  const changeOne = (id: string, change: (reply: Reply, now: string) => Reply | string) =>
+    updateFile((file, now) =>
+      existing(file, id).pipe(
+        Effect.flatMap((current) => {
+          const next = change(current, now);
+          return typeof next === "string"
+            ? Effect.fail(new ReplyRequestError({ detail: next }))
+            : Effect.succeed([
+                { ...file, replies: { ...file.replies, [id]: next } },
+                { before: current, after: next, now },
+              ] as const);
+        }),
+      ),
+    );
+
   const upsert: RepliesService["Service"]["upsert"] = Effect.fn("RepliesService.upsert")(
     function* (input) {
       if (input.id.trim() === "")
@@ -183,18 +239,32 @@ const make = Effect.gen(function* () {
     id: string,
     resolution: ReplyResolution,
   ) {
-    const reply = yield* updateOne((file, now) =>
-      existing(file, id).pipe(
-        Effect.flatMap((current) => {
-          const next = resolveReply(current, resolution, now);
-          return typeof next === "string"
-            ? Effect.fail(new ReplyRequestError({ detail: next }))
-            : Effect.succeed(next);
-        }),
-      ),
+    const { before, after, now } = yield* changeOne(id, (current, now) =>
+      resolveReply(current, resolution, now),
     );
-    if (reply.status === "approved") yield* Queue.offer(approved, undefined);
-    return reply;
+    yield* logDraftEdit(draftEdit(before, after, now));
+    if (after.status === "approved") yield* Queue.offer(approved, undefined);
+    return after;
+  });
+
+  const startPolish: RepliesService["Service"]["startPolish"] = (id, request, threadId) =>
+    changeOne(id, (current, now) => beginPolish(current, request, threadId, now)).pipe(
+      Effect.map(({ after }) => after),
+    );
+
+  const stopPolish: RepliesService["Service"]["cancelPolish"] = (id, threadId) =>
+    changeOne(id, (current, now) => cancelPolish(current, threadId, now)).pipe(
+      Effect.map(({ after }) => after),
+    );
+
+  const applyDraft: RepliesService["Service"]["applyPolishedDraft"] = Effect.fn(
+    "RepliesService.applyPolishedDraft",
+  )(function* (id, draft, fromThreadId) {
+    const { before, after, now } = yield* changeOne(id, (current, now) =>
+      applyPolishedDraft(current, draft, fromThreadId, now),
+    );
+    yield* logDraftEdit(draftEdit(before, after, now, before.polishing));
+    return after;
   });
 
   const markAnswered: RepliesService["Service"]["markAnswered"] = (id) =>
@@ -273,6 +343,9 @@ const make = Effect.gen(function* () {
     upsert,
     markAnswered,
     resolveAll,
+    startPolish,
+    cancelPolish: stopPolish,
+    applyPolishedDraft: applyDraft,
     recordSendReport: recordReport,
     claimSends,
     approvals: Queue.take(approved),

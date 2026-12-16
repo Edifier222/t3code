@@ -4,6 +4,8 @@
  */
 import type { Reply } from "@t3tools/shared/replies";
 
+import { SORT_FIELD_LINES } from "./replyPrompts.ts";
+
 export const GMAIL_TASK_TITLE = "LazOS: Gmail inbox";
 
 /**
@@ -53,6 +55,7 @@ export function buildIngestPrompt(input: { readonly aboutMePath: string }): stri
     "   - from (name and address), where (their company or email domain);",
     "   - tab: `team` for the person's direct reports, `teams` for other internal @outdoorsy.co people, `vendors` for external service providers, `other` for anyone else;",
     "   - kind `fyi` when no reply is needed, else `reply`; wants (what they want, one line); body (the latest message, trimmed of quotes and signatures);",
+    ...SORT_FIELD_LINES,
     "   - draft: plain text, no markdown, in the person's voice. Before drafting, read 3 to 5 of their recent sent emails to that person (search `in:sent to:<address>`), or to similar people if there are none. Short and direct, no filler, signed off the way they sign off;",
     "   - why: 2 or 3 short reasons for the draft, each citing its source (a message, a sent email, about-me);",
     "   - replyAll: true when others are on the thread and the reply concerns them.",

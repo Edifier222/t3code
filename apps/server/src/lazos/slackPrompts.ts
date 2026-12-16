@@ -5,6 +5,8 @@
  */
 import type { Reply } from "@t3tools/shared/replies";
 
+import { SORT_FIELD_LINES } from "./replyPrompts.ts";
+
 export const SLACK_TASK_TITLE = "LazOS: Slack";
 
 /**
@@ -39,6 +41,38 @@ export function buildSlackSendBrief(reply: Reply): string {
   ].join("\n");
 }
 
+/**
+ * The brief for the thread that saves one approved Slack reply to the person's Slack drafts, so
+ * they send it from Slack themselves (no "Sent using @Claude" line). Same rules as a send: the
+ * agent reads nothing, and the server checks its report against the reply.
+ */
+export function buildSlackDraftBrief(reply: Reply): string {
+  const channel = reply.sourceRef;
+  const thread =
+    reply.threadTs === undefined
+      ? "Do not pass thread_ts or file_ids."
+      : `thread_ts "${reply.threadTs}". Do not pass file_ids.`;
+  const reportThread =
+    reply.threadTs === undefined
+      ? "no threadTs"
+      : `threadTs "${reply.threadTs}" (the thread_ts you passed)`;
+  return [
+    "Save one Slack reply the person approved to their Slack drafts, through their Slack connector. Do exactly these steps, in order, and nothing else. Nothing is posted: the person sends it from Slack.",
+    "",
+    `Reply id: ${reply.id}`,
+    `Slack channel: ${channel}`,
+    `Reply in thread: ${reply.threadTs ?? "no, draft in the conversation itself"}`,
+    "",
+    "The approved text, as a JSON string. Decode it and save the decoded value exactly:",
+    JSON.stringify(reply.draft),
+    "",
+    `1. Call Slack \`slack_send_message_draft\` once with channel_id "${channel}", message set to the decoded approved text EXACTLY, character for character (no greeting, sign-off or any other edit), and ${thread}`,
+    `2. Call \`lazos_reply_send_report\` with id "${reply.id}", channelId "${channel}" (the channel_id you passed), ${reportThread}, and sentBody set to the exact text you passed as message. Leave sentMessageId out.`,
+    "",
+    `Never send, react, edit, delete, schedule, upload or post anything, and never draft in any other channel. If saving fails (for example \`attached_draft_exists\`, when a draft is already waiting there), call \`lazos_reply_send_report\` with id "${reply.id}" and \`error\` (one short sentence on what failed), then stop. Do not retry.`,
+  ].join("\n");
+}
+
 /** The scheduled task's prompt: read what's new in Slack and fill Replies. It never posts. */
 export function buildSlackIngestPrompt(input: {
   readonly aboutMePath: string;
@@ -69,6 +103,7 @@ export function buildSlackIngestPrompt(input: {
     "   - from (their display name, and their Slack user id as address), where (`#channel-name`, `DM` or `group DM`);",
     "   - tab: `team` for the person's direct reports, `teams` for other people at the company, `vendors` for external service providers (Slack Connect), `other` for anyone else;",
     "   - kind `fyi` when no reply is needed, else `reply`; wants (what they want, one line); body (their messages since the person's last one, trimmed);",
+    ...SORT_FIELD_LINES,
     `   - draft: Slack style in the person's voice: short and casual, markdown allowed, no greeting line or sign-off. Before drafting, read 3 to 5 of the person's recent messages to that person or channel (search "from:${me} in:<#channel_id>" or read the DM) for their tone;`,
     "   - why: 2 or 3 short reasons for the draft, each citing its source (a message, the person's own message, about-me);",
     "   - replyAll false.",
