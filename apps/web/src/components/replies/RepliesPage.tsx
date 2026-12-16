@@ -753,7 +753,17 @@ function ReplyFocus({
       </div>
 
       <h2 className="text-lg leading-snug font-medium">{reply.wants}</h2>
-      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{reply.body}</p>
+      {reply.errandId === undefined ? (
+        <p className="text-sm whitespace-pre-wrap text-muted-foreground">{reply.body}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {reply.subject === undefined ? (
+            <T>A new message for your errand in Ask. LazOS tells you there when they answer.</T>
+          ) : (
+            gt`A new email for your errand in Ask, subject: ${{ subject: reply.subject }}`
+          )}
+        </p>
+      )}
 
       {reply.nextStep !== undefined ? (
         <div className="flex items-center gap-2 text-sm">

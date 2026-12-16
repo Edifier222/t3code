@@ -26,6 +26,13 @@ import {
 } from "@t3tools/shared/lazosControl";
 import type { BrainProposal } from "@t3tools/shared/lazosBrain";
 import type { TodayItem } from "@t3tools/shared/lazosToday";
+import {
+  type Answer,
+  type AskFile,
+  draftAnswers,
+  type Errand,
+  repliedErrands,
+} from "@t3tools/shared/lazosAsk";
 import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
 
 import { threadState } from "../board/boardModel";
@@ -134,6 +141,19 @@ export type NeedsYouItem =
       readonly proposals: ReadonlyArray<TodayItem>;
     }
   | {
+      readonly kind: "errand-replied";
+      readonly key: string;
+      readonly at: string;
+      readonly errand: Errand;
+    }
+  | {
+      readonly kind: "answers";
+      readonly key: string;
+      readonly at: string;
+      /** Newest first. */
+      readonly answers: ReadonlyArray<Answer>;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -161,10 +181,12 @@ function urgency(item: NeedsYouItem): number {
     case "usage-limit":
     case "job-failing":
     case "promotion":
+    case "errand-replied":
       return 1;
     case "drafts":
     case "brain-proposals":
     case "today-proposals":
+    case "answers":
       return 2;
   }
 }
@@ -208,6 +230,8 @@ export interface HomeSources {
   readonly brainProposals?: ReadonlyArray<BrainProposal> | null;
   /** To-dos and Follow-ups agents proposed, waiting for the person; `null` while loading. */
   readonly todayProposals?: ReadonlyArray<TodayItem> | null;
+  /** Errands and research answers from the Ask thread; `null` while loading. */
+  readonly ask?: AskFile | null;
 }
 
 /** Why a LazOS thread ran: its launch entry, or for an older send, the approval on the reply. */
@@ -391,6 +415,19 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
       proposals: todayProposals,
     });
 
+  // An errand's answer arrived: it stays until the person marks the errand done on Ask.
+  const ask = sources.ask ?? null;
+  for (const errand of ask === null ? [] : repliedErrands(ask))
+    items.push({
+      kind: "errand-replied",
+      key: `errand-replied:${errand.id}`,
+      at: errand.repliedAt ?? errand.updatedAt,
+      errand,
+    });
+  const answers = ask === null ? [] : draftAnswers(ask);
+  if (answers.length > 0)
+    items.push({ kind: "answers", key: "answers", at: answers[0]!.createdAt, answers });
+
   return sortNeedsYou(items.filter((item) => needsAnswer(item) || !done.has(item.key)));
 }
 
@@ -418,7 +455,9 @@ export function needsYouCount(items: ReadonlyArray<NeedsYouItem>): number {
         ? item.replies.length
         : item.kind === "brain-proposals" || item.kind === "today-proposals"
           ? item.proposals.length
-          : 1),
+          : item.kind === "answers"
+            ? item.answers.length
+            : 1),
     0,
   );
 }

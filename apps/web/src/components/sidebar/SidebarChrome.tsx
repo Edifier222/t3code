@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   BrainIcon,
   CalendarCheckIcon,
+  MessageCircleQuestionIcon,
   ChartNoAxesColumnIcon,
   HouseIcon,
   KanbanSquareIcon,
@@ -300,6 +301,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/today" });
   };
+  const handleAskClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/ask" });
+  };
   const handleBrainClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/brain" });
@@ -355,6 +360,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             icon={<CalendarCheckIcon />}
             label={gt`Today`}
             onClick={handleTodayClick}
+          />
+          <SidebarUtilityItem
+            icon={<MessageCircleQuestionIcon />}
+            label={gt`Ask`}
+            onClick={handleAskClick}
           />
           <SidebarUtilityItem icon={<BrainIcon />} label={gt`Brain`} onClick={handleBrainClick} />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (

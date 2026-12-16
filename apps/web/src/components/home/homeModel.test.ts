@@ -260,6 +260,45 @@ describe("needsYouItems", () => {
     expect(items.map((item) => [item.kind, item.at])).toEqual([["today-proposals", NOW]]);
     expect(needsYouCount(items)).toBe(2);
   });
+
+  it("holds an answered errand until it is closed, and draft answers until reviewed", () => {
+    const errand = (id: string, patch: object) => ({
+      id,
+      ask: `Errand ${id}`,
+      channel: "slack" as const,
+      to: { name: "Alleah", address: "U0ALLEAH" },
+      replyId: `errand:${id}`,
+      notify: true,
+      threadId: "thread:ask",
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...patch,
+    });
+    const answer = (id: string, status: "draft" | "kept") => ({
+      id,
+      question: `Question ${id}`,
+      answer: "Answer",
+      sources: [],
+      confidence: "low" as const,
+      status,
+      threadId: "thread:ask",
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    const ask = {
+      version: 1 as const,
+      errands: {
+        e1: errand("e1", { answerReplyId: "slack:D1:1", repliedAt: NOW }),
+        e2: errand("e2", { answerReplyId: "slack:D1:2", repliedAt: NOW, closed: "done" }),
+        e3: errand("e3", {}),
+      },
+      answers: { a1: answer("a1", "draft"), a2: answer("a2", "draft"), a3: answer("a3", "kept") },
+      sopThreads: {},
+    };
+    const items = needsYouItems(sources({ ask }), new Set(["errand-replied:e1", "answers"]));
+    expect(items.map((item) => item.key)).toEqual(["errand-replied:e1", "answers"]);
+    expect(needsYouCount(items)).toBe(3);
+  });
 });
 
 describe("promotion suggestions", () => {

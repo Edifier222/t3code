@@ -92,11 +92,13 @@ import {
   MailIcon,
   BrainIcon,
   CalendarCheckIcon,
+  MessageCircleQuestionIcon,
   HouseIcon,
   PauseIcon,
   PlayIcon,
 } from "lucide-react";
 import { useLazosControl } from "./home/useLazosControl";
+import { useOpenAsk } from "./ask/useOpenAsk";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -478,6 +480,7 @@ function OpenCommandPaletteDialog(props: {
 }) {
   const gt = useGT();
   const lazosControl = useLazosControl();
+  const openAsk = useOpenAsk();
   const messages = useMessages();
   const router = useRouter();
   const navigate = useNavigate();
@@ -2073,6 +2076,18 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/replies" });
     },
   });
+
+  if (openAsk.available)
+    actionItems.push({
+      kind: "action",
+      value: "action:ask",
+      searchTerms: ["ask", "errand", "question", "answer", "research", "lazos"],
+      title: gt`Ask LazOS`,
+      icon: <MessageCircleQuestionIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await openAsk.open();
+      },
+    });
 
   actionItems.push({
     kind: "action",

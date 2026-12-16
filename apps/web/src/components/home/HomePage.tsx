@@ -619,6 +619,60 @@ function NeedsYouRow({
         </Row>
       );
     }
+    case "errand-replied": {
+      const answerId = item.errand.answerReplyId;
+      return (
+        <Row
+          source={gt`Ask`}
+          title={gt`${{ name: item.errand.to.name }} answered your errand`}
+          age={age}
+          actions={
+            <>
+              {answerId === undefined ? null : (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => void navigate({ to: "/replies", search: { reply: answerId } })}
+                >
+                  <T>Read reply</T>
+                </Button>
+              )}
+              <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/ask" })}>
+                <T>Open Ask</T>
+              </Button>
+            </>
+          }
+        >
+          <p className="truncate px-1 text-xs text-muted-foreground">{item.errand.ask}</p>
+        </Row>
+      );
+    }
+    case "answers": {
+      const count = item.answers.length;
+      return (
+        <Row
+          source={gt`Ask`}
+          title={gt`${plural({ count }, { one: "1 research answer waits for review", other: part`${{ count }} research answers wait for review` })}`}
+          age={age}
+          actions={
+            <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/ask" })}>
+              <T>Review</T>
+            </Button>
+          }
+        >
+          <ul className="flex flex-col">
+            {item.answers.slice(0, TOP_DRAFTS).map((answer) => (
+              <li key={answer.id} className="flex min-w-0 items-center gap-2 px-1 py-0.5 text-xs">
+                <span className="min-w-0 flex-1 truncate">{answer.question}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {formatRelativeTimeLabel(answer.createdAt, nowMs, m)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Row>
+      );
+    }
     case "promotion":
       return <PromotionRow kind={item.suggestion.kind} streak={item.suggestion.streak} age={age} />;
     case "usage-limit": {

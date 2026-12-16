@@ -453,6 +453,10 @@
       "types": "./src/state/lazosToday.ts",
       "default": "./src/state/lazosToday.ts"
     },
+    "./state/lazosAsk": {
+      "types": "./src/state/lazosAsk.ts",
+      "default": "./src/state/lazosAsk.ts"
+    },
     "./state/lazosReplies": {
       "types": "./src/state/lazosReplies.ts",
       "default": "./src/state/lazosReplies.ts"
