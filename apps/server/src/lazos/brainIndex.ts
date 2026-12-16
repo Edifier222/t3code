@@ -6,6 +6,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import type { BrainEntity, BrainHit, BrainKind } from "@t3tools/contracts";
 import {
+  BRAIN_KINDS,
   currentFacts,
   ftsQuery,
   keyIndex,
@@ -25,7 +26,7 @@ export interface BrainIndex {
 
 /** Title and aliases weigh most, then tags and keys, then what is true now, then history. */
 const WEIGHTS = "0, 0, 10.0, 8.0, 5.0, 4.0, 3.0, 1.0, 1.0";
-const MAX_LIMIT = 25;
+const MAX_LIMIT = 100;
 const HIT_FACTS = 5;
 
 const keyText = (key: string) => key.slice(key.indexOf(":") + 1);
@@ -88,13 +89,21 @@ export function buildBrainIndex(entities: ReadonlyArray<BrainEntity>, today: str
         .map((entity) => hit(entity, entity.keys.map(keyText).join(", ")));
       const match = ftsQuery(query);
       if (match !== null) {
-        const rows = select.all(match, MAX_LIMIT * 4) as Array<{ id: string; snippet: string }>;
+        const rows = select.all(match, MAX_LIMIT * 2) as Array<{ id: string; snippet: string }>;
         for (const row of rows) {
           const entity = byId.get(row.id);
           if (!allowed(entity) || hits.some((entry) => entry.id === row.id)) continue;
           hits.push(hit(entity, row.snippet));
         }
       }
+      // An empty search browses: every entity, by kind and then title.
+      if (query.trim() === "")
+        for (const entity of [...byId.values()].sort(
+          (a, b) =>
+            BRAIN_KINDS.indexOf(a.kind) - BRAIN_KINDS.indexOf(b.kind) ||
+            a.title.localeCompare(b.title),
+        ))
+          if (allowed(entity)) hits.push(hit(entity, ""));
       return hits.slice(0, max);
     },
     hitOf: (id) => {

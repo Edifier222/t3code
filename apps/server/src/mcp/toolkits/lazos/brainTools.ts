@@ -24,7 +24,9 @@ const BrainSearchTool = Tool.make("lazos_brain_search", {
   parameters: Schema.Struct({
     query: Schema.String,
     kinds: Schema.optional(Schema.Array(BrainKind)),
-    limit: Schema.optional(Schema.Int).annotate({ description: "Default 5, at most 25." }),
+    limit: Schema.optional(Schema.Int).annotate({
+      description: "Default 5, at most 100. An empty query lists every entity.",
+    }),
   }),
   success: Schema.Struct({ hits: Schema.Array(BrainHit) }),
   failure: OrchestratorMcpFailure,

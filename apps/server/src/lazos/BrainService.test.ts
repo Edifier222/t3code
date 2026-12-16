@@ -63,6 +63,9 @@ it.effect("searches the fixture Brain with recall@5 at or above the bar", () =>
     expect(
       (yield* brain.search({ query: "verification", kinds: ["org"] })).map((hit) => hit.kind),
     ).toEqual(["org"]);
+    expect(
+      (yield* brain.search({ query: " ", kinds: ["org"], limit: 50 })).map((hit) => hit.id),
+    ).toEqual(["org:shieldops", "org:verifyly"]);
   }).pipe(Effect.provide(layer)),
 );
 
