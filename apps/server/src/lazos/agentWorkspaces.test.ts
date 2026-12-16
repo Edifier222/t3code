@@ -78,13 +78,13 @@ it("lets each mail and Slack agent use only its own tools", () => {
   const slackSend = lazosAgentSettings("slack-send");
   expect(slackSend.permissions.allow).toEqual([
     "mcp__claude_ai_Slack__slack_send_message",
-    "mcp__claude_ai_Slack__slack_read_thread",
-    "mcp__claude_ai_Slack__slack_read_channel",
     "mcp__t3-code__lazos_reply_send_report",
   ]);
   expect(slackSend.permissions.deny).toEqual(
     expect.arrayContaining([
       "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack__slack_read_channel",
+      "mcp__claude_ai_Slack__slack_read_thread",
       "mcp__claude_ai_Slack__slack_search_public_and_private",
       "mcp__claude_ai_Slack__slack_read_user_profile",
       "mcp__claude_ai_Slack__slack_add_reaction",

@@ -233,10 +233,10 @@ const ROLE_TOOLS: Record<
     ],
     t3: ["lazos_replies_list", "lazos_reply_upsert", "lazos_reply_resolve"],
   },
-  // Reads only to check for an earlier send and to read back the message it just sent.
+  // No reads: its context holds only LazOS's brief, so no Slack text can steer where it posts.
   "slack-send": {
     connector: "slack",
-    allowed: ["slack_send_message", "slack_read_thread", "slack_read_channel"],
+    allowed: ["slack_send_message"],
     t3: ["lazos_reply_send_report"],
   },
 };

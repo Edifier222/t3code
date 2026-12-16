@@ -27,35 +27,35 @@ const reply: Reply = {
 };
 
 describe("buildSlackSendBrief", () => {
-  const brief = buildSlackSendBrief(reply, "U014");
+  const brief = buildSlackSendBrief(reply);
 
   it("sends the approved JSON-encoded text once, in the thread, without broadcasting", () => {
     expect(brief).toContain('\n"On it, will **review** by 3.\\nThanks!"\n');
     expect(brief).toContain(
-      'call Slack `slack_send_message` once with channel_id "C123", thread_ts "1765875600.000100"',
+      'Call Slack `slack_send_message` once with channel_id "C123", message set to the decoded approved text EXACTLY',
     );
-    expect(brief).toContain("Do not pass reply_broadcast or draft_id.");
+    expect(brief).toContain(
+      'thread_ts "1765875600.000100". Do not pass reply_broadcast or draft_id.',
+    );
+    expect(brief).toContain(
+      'channelId set to `message_context.channel_id` from the result, threadTs "1765875600.000100"',
+    );
     expect(brief).toContain("Never react, edit, delete, schedule");
     expect(brief).toContain("`error`");
   });
 
-  it("never carries the sender's text and reads only from the approval time on", () => {
+  it("never carries the sender's text and reads nothing", () => {
     expect(brief).not.toContain("Jordan Patel");
     expect(brief).not.toContain("Can you look at this?");
-    expect(brief).toContain('oldest "1797415200.000000"');
-    expect(brief).toContain("Look only at messages from user U014");
-    const steps = ["slack_read_thread", "`slack_send_message` once", "lazos_reply_send_report"];
-    const positions = steps.map((step) => brief.indexOf(step));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(brief).not.toContain("slack_read");
   });
 
   it("posts a DM reply in the conversation itself when there is no thread", () => {
     const { threadTs: _thread, ...dm } = reply;
-    const dmBrief = buildSlackSendBrief({ ...dm, sourceRef: "D77" }, "U014");
-    expect(dmBrief).toContain('`slack_read_channel` with channel_id "D77"');
+    const dmBrief = buildSlackSendBrief({ ...dm, sourceRef: "D77" });
+    expect(dmBrief).toContain('channel_id "D77"');
     expect(dmBrief).toContain("Do not pass thread_ts, reply_broadcast or draft_id.");
-    expect(dmBrief).not.toContain("slack_read_thread");
+    expect(dmBrief).toContain("and no threadTs");
   });
 });
 
