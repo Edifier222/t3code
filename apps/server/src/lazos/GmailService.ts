@@ -24,6 +24,7 @@ import {
   type Reply,
   serializeLazosConfig,
 } from "@t3tools/shared/replies";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -33,6 +34,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
+
+import * as NodeOS from "node:os";
 
 import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -47,6 +50,7 @@ import {
   type LazosAgentRole,
   lazosAgentSettings,
   serializeLazosAgentSettings,
+  trustClaudeProjects,
 } from "./agentWorkspaces.ts";
 import * as RepliesService from "./RepliesService.ts";
 
@@ -104,6 +108,30 @@ const make = Effect.gen(function* () {
   // Inside the inbox agent's own folder, so reading it never needs a permission prompt.
   const aboutMePath = path.join(roleDir("inbox"), ABOUT_ME_FILE_NAME);
 
+  /** Claude applies a folder's allow rules only once the folder is trusted in `.claude.json`. */
+  const trustAgentWorkspaces = Effect.gen(function* () {
+    const claudeJson = path.join(
+      yield* Config.String("CLAUDE_CONFIG_DIR").pipe(Config.withDefault(NodeOS.homedir())),
+      ".claude.json",
+    );
+    const folders = yield* Effect.forEach(LAZOS_AGENT_ROLES, (role) =>
+      fs.realPath(roleDir(role)).pipe(
+        Effect.map((real) => [roleDir(role), real]),
+        Effect.orElseSucceed(() => [roleDir(role)]),
+      ),
+    );
+    const contents = yield* fs.readFileString(claudeJson);
+    const next = trustClaudeProjects(contents, [...new Set(folders.flat())]);
+    if (next === null) return;
+    yield* writeFileStringAtomically({ filePath: claudeJson, contents: next }).pipe(
+      Effect.provide(context),
+    );
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LazOS could not mark its agent folders as trusted in Claude", { cause }),
+    ),
+  );
+
   /** (Re)writes each role's folder and its Claude permission rules. */
   const writeAgentWorkspaces = Effect.forEach(
     LAZOS_AGENT_ROLES,
@@ -121,6 +149,7 @@ const make = Effect.gen(function* () {
     Effect.mapError(
       (cause) => new GmailSetupError({ detail: "The LazOS agent folders can't be written", cause }),
     ),
+    Effect.andThen(() => trustAgentWorkspaces),
   );
 
   const roleProject = Effect.fn("GmailService.roleProject")(function* (role: LazosAgentRole) {

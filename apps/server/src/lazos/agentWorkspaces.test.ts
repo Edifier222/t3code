@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
 import { ReplyAgentResolution } from "../mcp/toolkits/lazos/tools.ts";
-import { lazosAgentSettings } from "./agentWorkspaces.ts";
+import { lazosAgentSettings, trustClaudeProjects } from "./agentWorkspaces.ts";
 
 it("lets each mail agent use only its own tools", () => {
   const inbox = lazosAgentSettings("inbox");
@@ -62,4 +62,23 @@ it("lets an agent only mark a reply answered, never approve or rewrite it", () =
   expect(decode({ id: "gmail:t1", action: "answered", draft: "Sure!" })).toEqual(
     decode({ id: "gmail:t1", action: "answered" }),
   );
+});
+
+it("trusts only the LazOS folders in Claude's config and keeps everything else", () => {
+  const before = JSON.stringify({
+    theme: "dark",
+    projects: { "/work": { hasTrustDialogAccepted: true, history: [1] }, "/a": { x: 1 } },
+  });
+  const after = JSON.parse(trustClaudeProjects(before, ["/a", "/b"]) ?? "null");
+  expect(after).toEqual({
+    theme: "dark",
+    projects: {
+      "/work": { hasTrustDialogAccepted: true, history: [1] },
+      "/a": { x: 1, hasTrustDialogAccepted: true },
+      "/b": { hasTrustDialogAccepted: true },
+    },
+  });
+  expect(trustClaudeProjects(JSON.stringify(after), ["/a", "/b"])).toBeNull();
+  expect(trustClaudeProjects("not json", ["/a"])).toBeNull();
+  expect(trustClaudeProjects("[]", ["/a"])).toBeNull();
 });

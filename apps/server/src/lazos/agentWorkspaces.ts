@@ -210,3 +210,39 @@ export function lazosAgentSettings(role: LazosAgentRole): LazosAgentSettings {
 export function serializeLazosAgentSettings(settings: LazosAgentSettings): string {
   return `${JSON.stringify(settings, null, 2)}\n`;
 }
+
+/**
+ * Claude Code ignores a folder's `permissions.allow` until the folder is trusted, so each role
+ * folder gets `hasTrustDialogAccepted` in Claude's own `.claude.json`. Returns the new contents,
+ * or `null` when nothing changes or the file isn't a JSON object (never overwrite what we can't read).
+ */
+export function trustClaudeProjects(
+  contents: string,
+  folders: ReadonlyArray<string>,
+): string | null {
+  let config: unknown;
+  try {
+    config = JSON.parse(contents);
+  } catch {
+    return null;
+  }
+  if (typeof config !== "object" || config === null || Array.isArray(config)) return null;
+  const root = config as Record<string, unknown>;
+  const projects =
+    typeof root.projects === "object" && root.projects !== null && !Array.isArray(root.projects)
+      ? (root.projects as Record<string, unknown>)
+      : {};
+  let changed = false;
+  const next: Record<string, unknown> = { ...projects };
+  for (const folder of folders) {
+    const entry = projects[folder];
+    const current =
+      typeof entry === "object" && entry !== null && !Array.isArray(entry)
+        ? (entry as Record<string, unknown>)
+        : {};
+    if (current.hasTrustDialogAccepted === true) continue;
+    next[folder] = { ...current, hasTrustDialogAccepted: true };
+    changed = true;
+  }
+  return changed ? `${JSON.stringify({ ...root, projects: next }, null, 2)}\n` : null;
+}
