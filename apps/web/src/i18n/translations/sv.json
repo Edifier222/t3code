@@ -6739,6 +6739,7 @@
   "c239ef746faef305": "Använd T3 Code i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
   "85409ca587990be9": "Open board",
+  "de28d2ff62b91248": "Öppna Hem",
   "d041d045edf63d38": "Open replies",
   "cb786d50180baabf": "Öppna användning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
@@ -13055,6 +13056,63 @@
   "c82c2e3732669c2f": "Bifogade filer får vara högst 10 MB totalt per meddelande.",
   "b8fa79bd3694a4d5": "Den här filen kan inte bifogas. Bilder måste vara PNG, JPEG, GIF eller WebP.",
   "4ac4425e9c5460e8": "Kunde inte läsa in det här objektet.",
+  "a23882d3b5a4402a": "Behöver dig nu",
+  "63a6e6f43bf1dfcb": "Inget väntar på dig.",
+  "38b0bf38be05fd3a": "Inga agenter arbetar.",
+  "bac20f36645cc1a0": "Ikapp",
+  "8cae07ac9ba2d205": "Inget har blivit klart sedan du senast tittade.",
+  "2b80cc36d570dea1": "Ber om ditt godkännande",
+  "4e6eeb790936d49e": "Ställer en fråga till dig",
+  "9fd705fb67c5e385": "En plan väntar på din granskning",
+  "d804735396577976": "Ett gästmeddelande väntar på dig",
+  "8bd7c4a230951341": "Tavla",
+  "ca3e574d4e2ad304": "Svar",
+  "9df7d3479c4ff27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 utkast väntar på dig",
+        "other": [["count"], " utkast väntar på dig"]
+      }
+    ]
+  ],
+  "9dcc294148a713e5": "Utredningen är klar: din tur",
+  "e8e10ba07d54bcf0": ["Agenten för ", ["step"], " väntar på dig"],
+  "9f43c0e723e2d45f": "Väntar på dig",
+  "73ed5bc2101d3130": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 tråd stoppad.",
+        "other": [["count"], " trådar stoppade."]
+      }
+    ]
+  ],
+  "9e86427c51e7ae31": ["Återställs ", ["resetAt"]],
+  "bfe86dae8670dabe": "Kunde inte spara i Svar. Försök igen.",
+  "f922628c797fdeba": "Replies ändrade inte det.",
+  "c05c4feb6d01de5f": "Det gick inte att skicka.",
+  "e3ab2e2511c53475": "Skickar",
+  "ca31a524af20ad2e": "Schemalagd",
+  "44bb3fd2005f9a8a": "Svar skickat",
+  "768513bff54b3cd6": "Kortet är klart",
+  "db1d5e4814c01f2a": "Körningen är klar",
+  "72dba8a6224b38cf": "Körningen misslyckades",
+  "e05682fd36bc217f": "Slack",
+  "59d4f2401f511965": "Gmail",
+  "ca749b12449e9284": "Hem",
+  "0c142df0a7c6342f": "Kunde inte läsa Svar. Utkast och utskick kan saknas här.",
+  "c921f4af61cf768e": "Kunde inte läsa tavlan. Dess kort kan saknas här.",
+  "dd2298682a429b05": "Markera allt som sett",
+  "d196bbded33998b4": "Markera som klar",
+  "80406083dc14234b": "Öppna Svar",
+  "9ee20f324c48d602": "Öppna tavlan",
+  "ed9036bba5a2e75b": "Öppna användning",
+  "dc856482d6366493": "Agenten stoppade. Öppna tråden för att starta om den.",
+  "182049c015041be2": "Öppna igen",
+  "1b9df41db3c78576": "Det här kan redan ha skickats på Slack; kontrollera innan du försöker igen.",
   "bbb158c9f8808458": "Kommentaren kunde inte publiceras",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
   "687d9e0b04e5d23e": "Lägg till en kommentar",
@@ -15851,14 +15909,11 @@
     ]
   ],
   "095a31bac63ac346": "Det gick inte att uppdatera trådens pull request",
-  "bfe86dae8670dabe": "Couldn't save to Replies. Try again.",
-  "f922628c797fdeba": "Replies ändrade inte det.",
   "45b3cafd2d42cba2": "Godkänt. Skickas nu.",
   "16c952133b1fd8d6": "Godkänt.",
   "f04e202b4ad900f8": "Dismissed.",
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
-  "c05c4feb6d01de5f": "Det gick inte att skicka.",
   "289a80f30c4982e6": "Att skicka via Slack är inte konfigurerat. Be en agent köra lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "Att skicka via Gmail är inte konfigurerat. Be en agent köra lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
@@ -15901,8 +15956,6 @@
     },
     ". Fix or move it, and Replies load again."
   ],
-  "1b9df41db3c78576": "Det här kan redan ha skickats på Slack; kontrollera innan du försöker igen.",
-  "182049c015041be2": "Öppna igen",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
   "f5b66c481aa3e4df": "Redigera",
@@ -21581,7 +21634,6 @@
   "0d056a98f0a43182": "Sammanslagningsnyckeln måste innehålla en giltig platshållare för begäran.",
   "29b296900c01419b": "Ogiltiga webhook-inställningar",
   "8e946af2ec660847": "Sammanslagningsfönstret måste vara hela sekunder från 10 till 3600.",
-  "72dba8a6224b38cf": "Körningen misslyckades",
   "a24cfa941c8517d5": "Dubblett",
   "e41c3578557b5093": "Sammanslagen",
   "f8eddc4f38cb578f": "Filtrerad",
@@ -21915,8 +21967,6 @@
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
   "18600b36873c0a35": "T3 Code start",
-  "8bd7c4a230951341": "Board",
-  "ca3e574d4e2ad304": "Replies",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

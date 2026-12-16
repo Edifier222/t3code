@@ -9,7 +9,7 @@ import {
   repliesWithStatus,
   viewCounts,
 } from "@t3tools/shared/replies";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { select, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronDownIcon, MailIcon } from "lucide-react";
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -52,7 +52,8 @@ export function RepliesPage() {
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const now = `${useNowMinute()}:00.000Z`;
   const [view, setView] = useState<ReplyView>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const linkedReply = useSearch({ from: "/_chat/replies", select: (search) => search.reply });
+  const [selectedId, setSelectedId] = useState<string | null>(linkedReply ?? null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [laterOpen, setLaterOpen] = useState(false);
   const draftBox = useRef<HTMLTextAreaElement>(null);

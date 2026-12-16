@@ -6803,6 +6803,7 @@
   "c239ef746faef305": "Usar T3 Code en otra app (MCP)",
   "c4a57796810f295b": "Abrir flujos de trabajo",
   "85409ca587990be9": "Open board",
+  "de28d2ff62b91248": "Abrir inicio",
   "d041d045edf63d38": "Open replies",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
@@ -13109,6 +13110,63 @@
   "c82c2e3732669c2f": "Los archivos adjuntos pueden sumar hasta 10 MB por mensaje.",
   "b8fa79bd3694a4d5": "Este archivo no se puede adjuntar. Las imágenes deben ser PNG, JPEG, GIF o WebP.",
   "4ac4425e9c5460e8": "No se pudo cargar este elemento.",
+  "a23882d3b5a4402a": "Te necesita ahora",
+  "63a6e6f43bf1dfcb": "Nada te está esperando.",
+  "38b0bf38be05fd3a": "Ningún agente está trabajando.",
+  "bac20f36645cc1a0": "Puesta al día",
+  "8cae07ac9ba2d205": "Nada ha terminado desde tu última visita.",
+  "2b80cc36d570dea1": "Pide tu aprobación",
+  "4e6eeb790936d49e": "Te hace una pregunta",
+  "9fd705fb67c5e385": "Hay un plan listo para revisar",
+  "d804735396577976": "Un mensaje de invitado te espera",
+  "8bd7c4a230951341": "Tablero",
+  "ca3e574d4e2ad304": "Respuestas",
+  "9df7d3479c4ff27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 borrador te espera",
+        "other": [["count"], " borradores te esperan"]
+      }
+    ]
+  ],
+  "9dcc294148a713e5": "Investigación terminada: te toca",
+  "e8e10ba07d54bcf0": ["El agente de ", ["step"], " te espera"],
+  "9f43c0e723e2d45f": "Te espera",
+  "73ed5bc2101d3130": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hilo detenido.",
+        "other": [["count"], " hilos detenidos."]
+      }
+    ]
+  ],
+  "9e86427c51e7ae31": ["Se restablece ", ["resetAt"]],
+  "bfe86dae8670dabe": "No se pudo guardar en Respuestas. Inténtalo de nuevo.",
+  "f922628c797fdeba": "Replies no cambió eso.",
+  "c05c4feb6d01de5f": "El envío falló.",
+  "e3ab2e2511c53475": "Enviando",
+  "ca31a524af20ad2e": "Programada",
+  "44bb3fd2005f9a8a": "Respuesta enviada",
+  "768513bff54b3cd6": "Tarjeta terminada",
+  "db1d5e4814c01f2a": "Ejecución terminada",
+  "72dba8a6224b38cf": "Ejecución fallida",
+  "e05682fd36bc217f": "Slack",
+  "59d4f2401f511965": "Gmail",
+  "ca749b12449e9284": "Inicio",
+  "0c142df0a7c6342f": "No se pudo leer Respuestas. Pueden faltar borradores y envíos aquí.",
+  "c921f4af61cf768e": "No se pudo leer el tablero. Pueden faltar sus tarjetas aquí.",
+  "dd2298682a429b05": "Marcar todo como visto",
+  "d196bbded33998b4": "Marcar como hecho",
+  "80406083dc14234b": "Abrir Respuestas",
+  "9ee20f324c48d602": "Abrir tablero",
+  "ed9036bba5a2e75b": "Abrir uso",
+  "dc856482d6366493": "El agente se detuvo. Abre el hilo para reiniciarlo.",
+  "182049c015041be2": "Reabrir",
+  "1b9df41db3c78576": "Puede que ya se haya enviado por Slack; compruébalo antes de reintentar.",
   "bbb158c9f8808458": "No se pudo publicar el comentario",
   "c0a2d58ea50122a3": "El gestor de issues lo rechazó.",
   "687d9e0b04e5d23e": "Añadir un comentario",
@@ -15923,14 +15981,11 @@
     ]
   ],
   "095a31bac63ac346": "No se puede actualizar la pull request del hilo",
-  "bfe86dae8670dabe": "Couldn't save to Replies. Try again.",
-  "f922628c797fdeba": "Replies no cambió eso.",
   "45b3cafd2d42cba2": "Aprobado. Enviando ahora.",
   "16c952133b1fd8d6": "Aprobado.",
   "f04e202b4ad900f8": "Dismissed.",
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
-  "c05c4feb6d01de5f": "El envío falló.",
   "289a80f30c4982e6": "El envío por Slack no está configurado. Pide a un agente que ejecute lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "El envío por Gmail no está configurado. Pide a un agente que ejecute lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
@@ -15973,8 +16028,6 @@
     },
     ". Fix or move it, and Replies load again."
   ],
-  "1b9df41db3c78576": "Puede que ya se haya enviado por Slack; compruébalo antes de reintentar.",
-  "182049c015041be2": "Reabrir",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
   "f5b66c481aa3e4df": "Editar",
@@ -21684,7 +21737,6 @@
   "0d056a98f0a43182": "La clave de agrupación debe contener un marcador de solicitud válido.",
   "29b296900c01419b": "Ajustes de webhook no válidos",
   "8e946af2ec660847": "La ventana de agrupación debe ser de segundos enteros entre 10 y 3600.",
-  "72dba8a6224b38cf": "Ejecución fallida",
   "a24cfa941c8517d5": "Duplicada",
   "e41c3578557b5093": "Agrupada",
   "f8eddc4f38cb578f": "Filtrada",
@@ -22026,8 +22078,6 @@
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
   "18600b36873c0a35": "Inicio de T3 Code",
-  "8bd7c4a230951341": "Board",
-  "ca3e574d4e2ad304": "Replies",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

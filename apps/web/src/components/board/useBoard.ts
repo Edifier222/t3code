@@ -46,6 +46,17 @@ async function readBoard(
   return parseBoardFile(result.value.contents);
 }
 
+/** Older servers do not send the path; theirs sits next to the scratch folder. */
+export function boardFilePath(
+  scratchRoot: string | null,
+  serverBoardPath: string | null | undefined,
+): string | null {
+  if (scratchRoot === null) return null;
+  return (
+    serverBoardPath ?? `${scratchRoot.replace(/[\\/][^\\/]+[\\/]?$/, "")}/kanban/${BOARD_FILE_NAME}`
+  );
+}
+
 interface Loaded {
   readonly key: string;
   readonly board: BoardFile | null;
@@ -63,12 +74,7 @@ export function useBoard() {
     environment?.connection.phase,
     environment?.serverConfig,
   );
-  // Older servers do not send the path; theirs sits next to the scratch folder.
-  const boardPath =
-    scratchRoot === null
-      ? null
-      : (environment?.serverConfig?.boardPath ??
-        `${scratchRoot.replace(/[\\/][^\\/]+[\\/]?$/, "")}/kanban/${BOARD_FILE_NAME}`);
+  const boardPath = boardFilePath(scratchRoot, environment?.serverConfig?.boardPath);
   const root = boardPath === null ? null : boardPath.replace(/[\\/][^\\/]+$/, "");
   const fileName = boardPath === null ? BOARD_FILE_NAME : boardPath.slice((root?.length ?? 0) + 1);
   const key = environmentId !== null && root !== null ? `${environmentId}\n${root}` : null;

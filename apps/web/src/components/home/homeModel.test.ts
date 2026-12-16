@@ -1,0 +1,263 @@
+import type { BoardCard, BoardFile } from "@t3tools/shared/board";
+import type { RepliesFile, Reply } from "@t3tools/shared/replies";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  catchUpItems,
+  type HomeSources,
+  type HomeTask,
+  type HomeThread,
+  needsYouCount,
+  needsYouItems,
+  runningItems,
+} from "./homeModel";
+
+const NOW = "2026-12-16T12:00:00.000Z";
+
+const thread = (id: string, patch: Partial<HomeThread> = {}): HomeThread =>
+  ({
+    environmentId: "env",
+    id,
+    projectId: "project",
+    title: `Thread ${id}`,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    pendingUserInputAt: null,
+    pendingSubagentRequest: null,
+    pendingGuestMessageCount: 0,
+    hasActionableProposedPlan: false,
+    runtime: null,
+    latestRun: null,
+    blockedOnThreadWait: false,
+    remoteWorking: false,
+    pendingBackgroundTasks: [],
+    worktreePath: null,
+    branch: null,
+    archivedAt: null,
+    deletedAt: null,
+    updatedAt: "2026-12-16T10:00:00.000Z",
+    ...patch,
+  }) as HomeThread;
+
+const runtime = (status: string, patch: Record<string, unknown> = {}) =>
+  ({
+    status,
+    activeRunId: null,
+    providerInstanceId: "claude",
+    providerName: null,
+    lastError: null,
+    updatedAt: "2026-12-16T11:00:00.000Z",
+    ...patch,
+  }) as unknown as HomeThread["runtime"];
+
+const reply = (id: string, patch: Partial<Reply> = {}): Reply => ({
+  id,
+  source: "gmail",
+  sourceRef: `thread-${id}`,
+  from: { name: `Sender ${id}`, address: `${id}@example.com` },
+  where: "Acme",
+  receivedAt: "2026-12-16T09:00:00.000Z",
+  tab: "teams",
+  kind: "reply",
+  wants: "An answer",
+  body: "Hi",
+  draft: "Hello",
+  why: [],
+  remindIfNoReply: false,
+  status: "open",
+  createdAt: "2026-12-16T09:00:00.000Z",
+  updatedAt: "2026-12-16T09:00:00.000Z",
+  ...patch,
+});
+
+const card = (id: string, patch: Partial<BoardCard> = {}): BoardCard => ({
+  id,
+  title: `Card ${id}`,
+  details: "",
+  column: "backlog",
+  kind: "eng",
+  priority: "normal",
+  environmentId: "env",
+  projectId: "project",
+  ticket: "",
+  agent: null,
+  effort: "",
+  plan: false,
+  baseBranch: "",
+  runtimeMode: "approval-required",
+  runs: [],
+  autoKey: "",
+  createdAt: "2026-12-16T08:00:00.000Z",
+  updatedAt: "2026-12-16T08:00:00.000Z",
+  ...patch,
+});
+
+const repliesFile = (...replies: Reply[]): RepliesFile => ({
+  version: 1,
+  replies: Object.fromEntries(replies.map((entry) => [entry.id, entry])),
+});
+const boardFile = (...cards: BoardCard[]): BoardFile => ({
+  version: 1,
+  cards: Object.fromEntries(cards.map((entry) => [entry.id, entry])),
+});
+
+const sources = (patch: Partial<HomeSources>): HomeSources => ({
+  now: NOW,
+  threads: [],
+  replies: null,
+  board: null,
+  tasks: [],
+  ...patch,
+});
+
+describe("needsYouItems", () => {
+  it("puts agents stopped on the user first, then problems, then drafts, newest first in each", () => {
+    const items = needsYouItems(
+      sources({
+        threads: [
+          thread("old", {
+            hasPendingApprovals: true,
+            runtime: runtime("waiting", { updatedAt: "2026-12-16T09:00:00.000Z" }),
+          }),
+          thread("new", {
+            hasPendingUserInput: true,
+            pendingUserInputAt: "2026-12-16T11:30:00.000Z",
+          }),
+        ],
+        replies: repliesFile(
+          reply("draft"),
+          reply("failed", { status: "failed", updatedAt: "2026-12-16T11:59:00.000Z" }),
+        ),
+        board: boardFile(card("stuck", { column: "blocked", blockedReason: "No repo" })),
+      }),
+      new Set(),
+    );
+    expect(items.map((item) => item.key)).toEqual([
+      "thread:env\nnew:input",
+      "thread:env\nold:approval",
+      "send-failed:failed",
+      `card:stuck:2026-12-16T08:00:00.000Z:blocked`,
+      "drafts",
+    ]);
+  });
+
+  it("lists a send thread's approval once, as the send it belongs to", () => {
+    const items = needsYouItems(
+      sources({
+        threads: [thread("send", { hasPendingApprovals: true })],
+        replies: repliesFile(
+          reply("r", { status: "sending", sendThreadId: "send", sendStartedAt: NOW }),
+        ),
+      }),
+      new Set(),
+    );
+    expect(items.map((item) => item.kind)).toEqual(["send-approval"]);
+  });
+
+  it("shows a Board step's question as the thread, not again as the card", () => {
+    const run = { role: "build" as const, environmentId: "env", threadId: "t", startedAt: NOW };
+    const items = needsYouItems(
+      sources({
+        threads: [thread("t", { hasPendingApprovals: true })],
+        board: boardFile(card("c", { column: "in_progress", runs: [run] })),
+      }),
+      new Set(),
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "thread", card: { id: "c" } });
+  });
+
+  it("lets FYI items be marked done but never an item that needs an answer", () => {
+    const input = sources({
+      threads: [
+        thread("limited", { runtime: runtime("failed", { lastErrorClass: "usage_limit" }) }),
+        thread("asks", { hasPendingApprovals: true }),
+      ],
+    });
+    const keys = needsYouItems(input, new Set()).map((item) => item.key);
+    expect(needsYouItems(input, new Set(keys)).map((item) => item.kind)).toEqual(["thread"]);
+  });
+
+  it("brings a done card back when it changes", () => {
+    const blocked = card("c", { column: "blocked" });
+    const done = new Set(
+      needsYouItems(sources({ board: boardFile(blocked) }), new Set()).map((item) => item.key),
+    );
+    const changed = { ...blocked, updatedAt: "2026-12-16T11:00:00.000Z" };
+    expect(needsYouItems(sources({ board: boardFile(changed) }), done)).toHaveLength(1);
+  });
+
+  it("leaves out archived threads and FYI replies, and counts each draft for the badge", () => {
+    const items = needsYouItems(
+      sources({
+        threads: [thread("gone", { hasPendingApprovals: true, archivedAt: NOW })],
+        replies: repliesFile(reply("a"), reply("b"), reply("fyi", { kind: "fyi" })),
+      }),
+      new Set(),
+    );
+    expect(items.map((item) => item.kind)).toEqual(["drafts"]);
+    expect(needsYouCount(items)).toBe(2);
+  });
+});
+
+describe("runningItems", () => {
+  it("names each working thread by what started it", () => {
+    const run = { role: "build" as const, environmentId: "env", threadId: "b", startedAt: NOW };
+    const task: HomeTask = {
+      id: "task" as HomeTask["id"],
+      title: "Read Gmail",
+      threadId: null,
+      lastRunAt: "2026-12-16T11:50:00.000Z",
+      lastRunStatus: "running",
+      lastRunError: null,
+    };
+    const items = runningItems(
+      sources({
+        threads: [
+          thread("b", {
+            runtime: runtime("running", { activityStartedAt: "2026-12-16T11:00:00.000Z" }),
+          }),
+          thread("idle"),
+          thread("s", {
+            runtime: runtime("running", { activityStartedAt: "2026-12-16T11:55:00.000Z" }),
+          }),
+        ],
+        replies: repliesFile(reply("r", { status: "sending", sendThreadId: "s" })),
+        board: boardFile(card("c", { column: "in_progress", runs: [run] })),
+        tasks: [task],
+      }),
+    );
+    expect(items.map((item) => [item.source, item.title])).toEqual([
+      ["send", "Sender r"],
+      ["scheduled", "Read Gmail"],
+      ["board", "Card c"],
+    ]);
+  });
+});
+
+describe("catchUpItems", () => {
+  it("lists what finished after the last visit, newest first", () => {
+    const since = "2026-12-16T10:00:00.000Z";
+    const items = catchUpItems(
+      sources({
+        replies: repliesFile(
+          reply("sent", { status: "sent", sentAt: "2026-12-16T11:00:00.000Z" }),
+          reply("earlier", { status: "sent", sentAt: "2026-12-16T09:00:00.000Z" }),
+        ),
+        board: boardFile(card("done", { column: "done", updatedAt: "2026-12-16T10:30:00.000Z" })),
+        tasks: [
+          {
+            id: "t" as HomeTask["id"],
+            title: "Read Slack",
+            threadId: null,
+            lastRunAt: "2026-12-16T11:30:00.000Z",
+            lastRunStatus: "failed",
+            lastRunError: "Slack is down",
+          },
+        ],
+      }),
+      since,
+    );
+    expect(items.map((item) => item.key)).toEqual(["task:t", "reply:sent", "card:done"]);
+  });
+});

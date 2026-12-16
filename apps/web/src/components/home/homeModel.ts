@@ -1,0 +1,403 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type { ScheduledTask } from "@t3tools/contracts";
+import {
+  type BoardCard,
+  type BoardFile,
+  buildAttempts,
+  cardActivity,
+  latestRun,
+  liveCards,
+  MAX_BUILD_ATTEMPTS,
+} from "@t3tools/shared/board";
+import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
+
+import { threadState } from "../board/boardModel";
+
+/** The thread fields Home reads; the full shell satisfies it. */
+export type HomeThread = Pick<
+  EnvironmentThreadShell,
+  | "environmentId"
+  | "id"
+  | "projectId"
+  | "title"
+  | "hasPendingApprovals"
+  | "hasPendingUserInput"
+  | "pendingUserInputAt"
+  | "pendingSubagentRequest"
+  | "pendingGuestMessageCount"
+  | "hasActionableProposedPlan"
+  | "runtime"
+  | "latestRun"
+  | "blockedOnThreadWait"
+  | "connectionPhase"
+  | "remoteWorking"
+  | "pendingBackgroundTasks"
+  | "worktreePath"
+  | "branch"
+  | "archivedAt"
+  | "deletedAt"
+  | "updatedAt"
+>;
+
+export type HomeTask = Pick<
+  ScheduledTask,
+  "id" | "title" | "threadId" | "lastRunAt" | "lastRunStatus" | "lastRunError"
+>;
+
+export const threadKey = (environmentId: string, threadId: string) =>
+  `${environmentId}\n${threadId}`;
+
+/** What a thread waits on: an approval, an answer, a plan to review, or a guest's message. */
+export type ThreadAsk = "approval" | "input" | "plan" | "guest";
+
+export type CardReason = "blocked" | "your-turn" | "build-limit" | "needs-you";
+
+export type NeedsYouItem =
+  | {
+      readonly kind: "thread";
+      readonly key: string;
+      readonly at: string;
+      readonly ask: ThreadAsk;
+      readonly thread: HomeThread;
+      /** The Board card this thread is a step of. */
+      readonly card: BoardCard | null;
+    }
+  | {
+      readonly kind: "send-approval";
+      readonly key: string;
+      readonly at: string;
+      readonly reply: Reply;
+      readonly threadId: string;
+    }
+  | {
+      readonly kind: "send-failed";
+      readonly key: string;
+      readonly at: string;
+      readonly reply: Reply;
+    }
+  | {
+      readonly kind: "drafts";
+      readonly key: string;
+      readonly at: string;
+      /** Newest first. */
+      readonly replies: ReadonlyArray<Reply>;
+    }
+  | {
+      readonly kind: "card";
+      readonly key: string;
+      readonly at: string;
+      readonly reason: CardReason;
+      readonly card: BoardCard;
+      readonly thread: HomeThread | null;
+    }
+  | {
+      readonly kind: "usage-limit";
+      readonly key: string;
+      readonly at: string;
+      /** The earliest known reset, if any thread reported one. */
+      readonly resetAt: string | null;
+      readonly threads: ReadonlyArray<HomeThread>;
+    };
+
+/**
+ * Items that wait on an answer stay until it is given; the rest are FYI and can be marked done.
+ * A done FYI item comes back when it changes, because its key carries what changed.
+ */
+export function needsAnswer(item: NeedsYouItem): boolean {
+  return item.kind !== "card" && item.kind !== "usage-limit";
+}
+
+/** 0: an agent is stopped on you. 1: something broke or waits on your call. 2: drafts. */
+function urgency(item: NeedsYouItem): number {
+  switch (item.kind) {
+    case "thread":
+    case "send-approval":
+      return 0;
+    case "send-failed":
+    case "card":
+    case "usage-limit":
+      return 1;
+    case "drafts":
+      return 2;
+  }
+}
+
+const instant = (iso: string | null | undefined) => {
+  const parsed = Date.parse(iso ?? "");
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+/** Most urgent first, then newest. */
+export function sortNeedsYou(items: ReadonlyArray<NeedsYouItem>): NeedsYouItem[] {
+  return [...items].sort((a, b) => urgency(a) - urgency(b) || instant(b.at) - instant(a.at));
+}
+
+const isLive = (thread: HomeThread) => thread.archivedAt === null && thread.deletedAt === null;
+
+function threadAsk(thread: HomeThread): ThreadAsk | null {
+  const status = resolveThreadListStatus(thread);
+  if (status === "approval") return "approval";
+  if (status === "input") return "input";
+  if (status === "request") return "guest";
+  if (thread.hasActionableProposedPlan) return "plan";
+  return null;
+}
+
+export interface HomeSources {
+  readonly now: string;
+  readonly threads: ReadonlyArray<HomeThread>;
+  /** `null` while the file is loading or unreadable. */
+  readonly replies: RepliesFile | null;
+  readonly board: BoardFile | null;
+  readonly tasks: ReadonlyArray<HomeTask>;
+}
+
+function cardsByThread(board: BoardFile | null): Map<string, BoardCard> {
+  const byThread = new Map<string, BoardCard>();
+  for (const card of board === null ? [] : liveCards(board)) {
+    const run = latestRun(card);
+    if (run !== null) byThread.set(threadKey(run.environmentId, run.threadId), card);
+  }
+  return byThread;
+}
+
+/** Every thing waiting on the user, most urgent and newest first. Done FYI items are left out. */
+export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): NeedsYouItem[] {
+  const { now, replies, board } = sources;
+  const threads = sources.threads.filter(isLive);
+  const threadsByKey = new Map(
+    threads.map((thread) => [threadKey(thread.environmentId, thread.id), thread]),
+  );
+  const cardOf = cardsByThread(board);
+  const items: NeedsYouItem[] = [];
+
+  // Sends the person approved whose send thread now asks for the company's OK.
+  const sendThreads = new Set<string>();
+  for (const reply of replies === null ? [] : repliesWithStatus(replies, "sending", now)) {
+    if (reply.sendThreadId === undefined) continue;
+    // A send thread runs on the primary machine, the only one with a replies file.
+    const thread = threads.find((entry) => entry.id === reply.sendThreadId);
+    if (thread === undefined || !thread.hasPendingApprovals) continue;
+    sendThreads.add(threadKey(thread.environmentId, thread.id));
+    items.push({
+      kind: "send-approval",
+      key: `send-approval:${reply.id}:${reply.sendThreadId}`,
+      at: reply.sendStartedAt ?? reply.updatedAt,
+      reply,
+      threadId: reply.sendThreadId,
+    });
+  }
+
+  const askingThreads = new Set<string>();
+  for (const thread of threads) {
+    const key = threadKey(thread.environmentId, thread.id);
+    if (sendThreads.has(key)) continue;
+    const ask = threadAsk(thread);
+    if (ask === null) continue;
+    askingThreads.add(key);
+    items.push({
+      kind: "thread",
+      key: `thread:${key}:${ask}`,
+      at:
+        (ask === "input" ? thread.pendingUserInputAt : null) ??
+        thread.runtime?.updatedAt ??
+        thread.updatedAt,
+      ask,
+      thread,
+      card: cardOf.get(key) ?? null,
+    });
+  }
+
+  if (replies !== null) {
+    for (const reply of repliesWithStatus(replies, "failed", now))
+      items.push({
+        kind: "send-failed",
+        key: `send-failed:${reply.id}`,
+        at: reply.updatedAt,
+        reply,
+      });
+    const drafts = repliesWithStatus(replies, "open", now).filter(
+      (reply) => reply.kind === "reply",
+    );
+    const newest = drafts[0];
+    if (newest !== undefined)
+      items.push({ kind: "drafts", key: "drafts", at: newest.receivedAt, replies: drafts });
+  }
+
+  for (const card of board === null ? [] : liveCards(board)) {
+    const run = latestRun(card);
+    const runKey = run === null ? null : threadKey(run.environmentId, run.threadId);
+    // A step thread already listed for its own question says it better.
+    if (runKey !== null && askingThreads.has(runKey)) continue;
+    const thread = runKey === null ? null : (threadsByKey.get(runKey) ?? null);
+    const reason = cardReason(card, thread);
+    if (reason === null) continue;
+    items.push({
+      kind: "card",
+      key: `card:${card.id}:${card.updatedAt}:${reason}`,
+      at: card.updatedAt,
+      reason,
+      card,
+      thread,
+    });
+  }
+
+  const limited = threads.filter(
+    (thread) =>
+      thread.runtime?.status === "failed" && thread.runtime.lastErrorClass === "usage_limit",
+  );
+  if (limited.length > 0) {
+    const resets = limited
+      .map((thread) => thread.runtime?.usageLimitResetAt ?? null)
+      .filter((at): at is string => at !== null && instant(at) > 0)
+      .sort((a, b) => instant(a) - instant(b));
+    const runs = limited
+      .map(
+        (thread) =>
+          `${threadKey(thread.environmentId, thread.id)}:${thread.latestRun?.runId ?? ""}`,
+      )
+      .sort();
+    items.push({
+      kind: "usage-limit",
+      key: `usage-limit:${runs.join(",")}`,
+      at: limited
+        .map((thread) => thread.runtime?.updatedAt ?? thread.updatedAt)
+        .sort((a, b) => instant(b) - instant(a))[0]!,
+      resetAt: resets[0] ?? null,
+      threads: limited,
+    });
+  }
+
+  return sortNeedsYou(items.filter((item) => needsAnswer(item) || !done.has(item.key)));
+}
+
+function cardReason(card: BoardCard, thread: HomeThread | null): CardReason | null {
+  const activity = cardActivity(card, thread === null ? undefined : threadState(thread));
+  if (card.column === "blocked") return "blocked";
+  if (
+    card.column === "in_progress" &&
+    activity.kind !== "working" &&
+    buildAttempts(card) >= MAX_BUILD_ATTEMPTS
+  )
+    return "build-limit";
+  if (activity.kind === "needs-you") return "needs-you";
+  if (activity.kind === "finished" && activity.role === "investigate" && card.column === "todo")
+    return "your-turn";
+  return null;
+}
+
+/** The badge count: each draft counts, as each waits on its own answer. */
+export function needsYouCount(items: ReadonlyArray<NeedsYouItem>): number {
+  return items.reduce((sum, item) => sum + (item.kind === "drafts" ? item.replies.length : 1), 0);
+}
+
+export type RunningItem = {
+  readonly key: string;
+  readonly startedAt: string;
+  readonly title: string;
+  readonly thread: HomeThread | null;
+} & (
+  | { readonly source: "board"; readonly card: BoardCard }
+  | { readonly source: "send"; readonly reply: Reply }
+  | { readonly source: "scheduled"; readonly task: HomeTask }
+  | { readonly source: "thread" }
+);
+
+/** Agent threads at work now, and scheduled runs, newest first. */
+export function runningItems(sources: HomeSources): RunningItem[] {
+  const { now, replies, board, tasks } = sources;
+  const cardOf = cardsByThread(board);
+  const sendOf = new Map<string, Reply>();
+  for (const reply of replies === null ? [] : repliesWithStatus(replies, "sending", now))
+    if (reply.sendThreadId !== undefined) sendOf.set(reply.sendThreadId, reply);
+  const taskOf = new Map<string, HomeTask>();
+  for (const task of tasks) if (task.threadId !== null) taskOf.set(task.threadId, task);
+
+  const items: RunningItem[] = [];
+  const seenTasks = new Set<string>();
+  for (const thread of sources.threads) {
+    if (!isLive(thread)) continue;
+    const status = resolveThreadListStatus(thread);
+    if (status !== "working" && status !== "preparing") continue;
+    const key = threadKey(thread.environmentId, thread.id);
+    const startedAt =
+      thread.runtime?.activityStartedAt ??
+      thread.latestRun?.startedAt ??
+      thread.latestRun?.requestedAt ??
+      thread.updatedAt;
+    const base = { key, startedAt, thread };
+    const card = cardOf.get(key);
+    const reply = sendOf.get(thread.id);
+    const task = taskOf.get(thread.id);
+    if (card !== undefined) items.push({ ...base, title: card.title, source: "board", card });
+    else if (reply !== undefined)
+      items.push({ ...base, title: reply.from.name, source: "send", reply });
+    else if (task !== undefined) {
+      seenTasks.add(task.id);
+      items.push({ ...base, title: task.title, source: "scheduled", task });
+    } else items.push({ ...base, title: thread.title, source: "thread" });
+  }
+  for (const task of tasks) {
+    if (task.lastRunStatus !== "running" || seenTasks.has(task.id)) continue;
+    items.push({
+      key: `task:${task.id}`,
+      startedAt: task.lastRunAt ?? now,
+      title: task.title,
+      thread: null,
+      source: "scheduled",
+      task,
+    });
+  }
+  return items.sort((a, b) => instant(b.startedAt) - instant(a.startedAt));
+}
+
+export type CatchUpItem =
+  | {
+      readonly kind: "reply-sent";
+      readonly key: string;
+      readonly at: string;
+      readonly reply: Reply;
+    }
+  | {
+      readonly kind: "card-done";
+      readonly key: string;
+      readonly at: string;
+      readonly card: BoardCard;
+    }
+  | {
+      readonly kind: "run";
+      readonly key: string;
+      readonly at: string;
+      readonly task: HomeTask;
+      readonly ok: boolean;
+    };
+
+export const CATCH_UP_LIMIT = 20;
+
+/** What finished after `since`, newest first, at most `CATCH_UP_LIMIT`. */
+export function catchUpItems(sources: HomeSources, since: string): CatchUpItem[] {
+  const after = (at: string | null | undefined) => instant(at) > instant(since);
+  const items: CatchUpItem[] = [];
+  for (const reply of sources.replies === null
+    ? []
+    : repliesWithStatus(sources.replies, "sent", sources.now))
+    if (after(reply.sentAt))
+      items.push({ kind: "reply-sent", key: `reply:${reply.id}`, at: reply.sentAt!, reply });
+  for (const card of sources.board === null ? [] : liveCards(sources.board))
+    if (card.column === "done" && after(card.updatedAt))
+      items.push({ kind: "card-done", key: `card:${card.id}`, at: card.updatedAt, card });
+  for (const task of sources.tasks)
+    if (
+      (task.lastRunStatus === "succeeded" || task.lastRunStatus === "failed") &&
+      after(task.lastRunAt)
+    )
+      items.push({
+        kind: "run",
+        key: `task:${task.id}`,
+        at: task.lastRunAt!,
+        task,
+        ok: task.lastRunStatus === "succeeded",
+      });
+  return items.sort((a, b) => instant(b.at) - instant(a.at)).slice(0, CATCH_UP_LIMIT);
+}

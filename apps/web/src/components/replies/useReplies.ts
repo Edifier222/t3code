@@ -31,7 +31,7 @@ export type RepliesLoad =
   | { readonly state: "unreadable"; readonly path: string }
   | { readonly state: "ready"; readonly file: RepliesFile; readonly path: string };
 
-async function readText(
+export async function readText(
   environmentId: EnvironmentId,
   root: string,
   fileName: string,

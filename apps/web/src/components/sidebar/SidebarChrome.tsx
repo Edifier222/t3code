@@ -2,6 +2,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  HouseIcon,
   KanbanSquareIcon,
   MailIcon,
   SettingsIcon,
@@ -51,6 +52,8 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { needsYouCount } from "../home/homeModel";
+import { useHomeSources } from "../home/useHome";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -214,22 +217,37 @@ function SidebarUtilityItem({
   icon,
   label,
   onClick,
+  badge,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
+  badge?: ReactNode;
 }) {
   return (
-    <SidebarMenuItem className="shrink-0">
+    <SidebarMenuItem className="relative shrink-0">
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
             {icon}
+            {badge}
           </SidebarMenuButton>
         }
         label={label}
       />
     </SidebarMenuItem>
+  );
+}
+
+/** How many things wait on the user, on the Home entry. */
+function HomeNeedsYouBadge() {
+  const { needsYou } = useHomeSources({ withTasks: false });
+  const count = needsYouCount(needsYou);
+  if (count === 0) return null;
+  return (
+    <span className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-3xs leading-4 font-medium text-primary-foreground tabular-nums">
+      {count > 99 ? "99+" : count}
+    </span>
   );
 }
 
@@ -268,6 +286,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/board" });
   };
+  const handleHomeClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/home" });
+  };
   const handleRepliesClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/replies" });
@@ -302,6 +324,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             icon={<SettingsIcon />}
             label={gt`Settings`}
             onClick={handleSettingsClick}
+          />
+          <SidebarUtilityItem
+            icon={<HouseIcon />}
+            label={gt`Home`}
+            onClick={handleHomeClick}
+            badge={<HomeNeedsYouBadge />}
           />
           <SidebarUtilityItem
             icon={<KanbanSquareIcon />}

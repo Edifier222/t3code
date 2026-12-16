@@ -6847,6 +6847,7 @@
   "c239ef746faef305": "Utiliser T3 Code dans une autre app (MCP)",
   "c4a57796810f295b": "Ouvrir les workflows",
   "85409ca587990be9": "Open board",
+  "de28d2ff62b91248": "Ouvrir l’accueil",
   "d041d045edf63d38": "Open replies",
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "43bf8f748f083289": "Activer la zone de travail suivante",
@@ -13185,6 +13186,63 @@
   "c82c2e3732669c2f": "Les fichiers joints peuvent totaliser jusqu’à 10 Mo par message.",
   "b8fa79bd3694a4d5": "Ce fichier ne peut pas être joint. Les images doivent être au format PNG, JPEG, GIF ou WebP.",
   "4ac4425e9c5460e8": "Impossible de charger cet élément.",
+  "a23882d3b5a4402a": "Vous attend maintenant",
+  "63a6e6f43bf1dfcb": "Rien ne vous attend.",
+  "38b0bf38be05fd3a": "Aucun agent ne travaille.",
+  "bac20f36645cc1a0": "Rattrapage",
+  "8cae07ac9ba2d205": "Rien ne s’est terminé depuis votre dernière visite.",
+  "2b80cc36d570dea1": "Demande votre approbation",
+  "4e6eeb790936d49e": "Vous pose une question",
+  "9fd705fb67c5e385": "Un plan attend votre relecture",
+  "d804735396577976": "Un message d’invité vous attend",
+  "8bd7c4a230951341": "Tableau",
+  "ca3e574d4e2ad304": "Réponses",
+  "9df7d3479c4ff27c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 brouillon vous attend",
+        "other": [["count"], " brouillons vous attendent"]
+      }
+    ]
+  ],
+  "9dcc294148a713e5": "Investigation terminée : à vous",
+  "e8e10ba07d54bcf0": ["L’agent ", ["step"], " vous attend"],
+  "9f43c0e723e2d45f": "Vous attend",
+  "73ed5bc2101d3130": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 fil arrêté.",
+        "other": [["count"], " fils arrêtés."]
+      }
+    ]
+  ],
+  "9e86427c51e7ae31": ["Réinitialisation ", ["resetAt"]],
+  "bfe86dae8670dabe": "Impossible d’enregistrer dans Réponses. Réessayez.",
+  "f922628c797fdeba": "Replies n’a pas changé cela.",
+  "c05c4feb6d01de5f": "L’envoi a échoué.",
+  "e3ab2e2511c53475": "Envoi",
+  "ca31a524af20ad2e": "Planifiée",
+  "44bb3fd2005f9a8a": "Réponse envoyée",
+  "768513bff54b3cd6": "Carte terminée",
+  "db1d5e4814c01f2a": "Exécution terminée",
+  "72dba8a6224b38cf": "Exécution échouée",
+  "e05682fd36bc217f": "Slack",
+  "59d4f2401f511965": "Gmail",
+  "ca749b12449e9284": "Accueil",
+  "0c142df0a7c6342f": "Impossible de lire Réponses. Des brouillons et des envois peuvent manquer ici.",
+  "c921f4af61cf768e": "Impossible de lire le tableau. Ses cartes peuvent manquer ici.",
+  "dd2298682a429b05": "Tout marquer comme vu",
+  "d196bbded33998b4": "Marquer comme fait",
+  "80406083dc14234b": "Ouvrir Réponses",
+  "9ee20f324c48d602": "Ouvrir le tableau",
+  "ed9036bba5a2e75b": "Ouvrir l’utilisation",
+  "dc856482d6366493": "L’agent s’est arrêté. Ouvrez le fil pour le relancer.",
+  "182049c015041be2": "Rouvrir",
+  "1b9df41db3c78576": "Ce message a peut-être déjà été envoyé sur Slack ; vérifiez avant de réessayer.",
   "bbb158c9f8808458": "Le commentaire n’a pas pu être publié",
   "c0a2d58ea50122a3": "Le gestionnaire de tickets l’a refusé.",
   "687d9e0b04e5d23e": "Ajouter un commentaire",
@@ -15995,14 +16053,11 @@
     ]
   ],
   "095a31bac63ac346": "Impossible de mettre à jour la pull request du fil",
-  "bfe86dae8670dabe": "Couldn't save to Replies. Try again.",
-  "f922628c797fdeba": "Replies n’a pas changé cela.",
   "45b3cafd2d42cba2": "Approuvé. Envoi en cours.",
   "16c952133b1fd8d6": "Approuvé.",
   "f04e202b4ad900f8": "Dismissed.",
   "e6d68da840b0a773": ["Snoozed until ", ["time"], "."],
   "5ef29bad51c2ebfc": ["Cleared ", ["count"], " updates from Replies."],
-  "c05c4feb6d01de5f": "L’envoi a échoué.",
   "289a80f30c4982e6": "L’envoi par Slack n’est pas configuré. Demandez à un agent d’exécuter lazos_slack_setup.",
   "07d6ecaaf8f36a0d": "L’envoi par Gmail n’est pas configuré. Demandez à un agent d’exécuter lazos_gmail_setup.",
   "cfca550297ae46ce": "Later today",
@@ -16045,8 +16100,6 @@
     },
     ". Fix or move it, and Replies load again."
   ],
-  "1b9df41db3c78576": "Ce message a peut-être déjà été envoyé sur Slack ; vérifiez avant de réessayer.",
-  "182049c015041be2": "Rouvrir",
   "a206fd3786c1eb2a": "Draft ready",
   "9d8961c835b8c32c": "Done editing",
   "f5b66c481aa3e4df": "Modifier",
@@ -21810,7 +21863,6 @@
   "0d056a98f0a43182": "La clé de regroupement doit contenir un espace réservé de requête valide.",
   "29b296900c01419b": "Paramètres du webhook non valides",
   "8e946af2ec660847": "La fenêtre de regroupement doit être un nombre entier de secondes entre 10 et 3600.",
-  "72dba8a6224b38cf": "Exécution échouée",
   "a24cfa941c8517d5": "Doublon",
   "e41c3578557b5093": "Regroupée",
   "f8eddc4f38cb578f": "Filtrée",
@@ -22142,8 +22194,6 @@
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
   "18600b36873c0a35": "Accueil T3 Code",
-  "8bd7c4a230951341": "Board",
-  "ca3e574d4e2ad304": "Replies",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

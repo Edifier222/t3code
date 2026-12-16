@@ -90,6 +90,7 @@ import {
   WorkflowIcon,
   KanbanSquareIcon,
   MailIcon,
+  HouseIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -2042,6 +2043,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <KanbanSquareIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/board" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:home",
+    searchTerms: ["home", "needs you", "waiting", "approvals", "catch up", "running", "lazos"],
+    title: gt`Open home`,
+    icon: <HouseIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/home" });
     },
   });
 

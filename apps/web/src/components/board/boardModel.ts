@@ -16,7 +16,19 @@ export const BOARD_COLUMNS = [
 ] as const;
 
 export function threadState(
-  thread: EnvironmentThreadShell | undefined,
+  thread:
+    | Pick<
+        EnvironmentThreadShell,
+        | "runtime"
+        | "latestRun"
+        | "hasPendingApprovals"
+        | "hasPendingUserInput"
+        | "hasActionableProposedPlan"
+        | "worktreePath"
+        | "branch"
+        | "title"
+      >
+    | undefined,
 ): BoardThreadState | undefined {
   if (thread === undefined) return undefined;
   return {
