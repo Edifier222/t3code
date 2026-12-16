@@ -10,6 +10,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
+  type ScheduledTaskSchedule,
   ThreadId,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
@@ -81,6 +82,12 @@ import {
   nextMeetingPrep,
 } from "./schedulerUpkeep.ts";
 import * as SchedulerUpkeepService from "./SchedulerUpkeepService.ts";
+import {
+  buildLookAroundPrompt,
+  LOOK_AROUND_INTERVAL_MS,
+  LOOK_AROUND_TASK_TITLE,
+  TODAY_TEMPLATES,
+} from "./todayPrompts.ts";
 
 export class LazosSetupError extends Schema.TaggedError<LazosSetupError>()("LazosSetupError", {
   detail: Schema.String,
@@ -149,6 +156,8 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   polish: "LazOS polish",
   github: "LazOS GitHub PRs",
   "meeting-prep": "LazOS meeting prep",
+  "look-around": "LazOS look-around",
+  templates: "LazOS Today templates",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -530,6 +539,77 @@ const make = Effect.gen(function* () {
     yield* saveConfig({ ...current, githubPrs: { projectId, scheduledTaskId: saved.task.id } });
   });
 
+  /**
+   * The look-around and the Today templates, made off once a source is set up (they run on its
+   * Claude instance); the person turns them on in Scheduled tasks.
+   */
+  const ensureToday = Effect.fn("LazosAgentsService.ensureToday")(function* () {
+    const current = yield* readConfig;
+    const source = current?.gmail ?? current?.slack;
+    if (current === null || source === undefined || current.today !== undefined) return;
+    yield* writeAgentWorkspaces;
+    const lookAroundProjectId = yield* roleProject("look-around");
+    const templatesProjectId = yield* roleProject("templates");
+    const offTask = (
+      job: Parameters<typeof upkeep.installGate>[0],
+      task: {
+        readonly title: string;
+        readonly prompt: string;
+        readonly schedule: ScheduledTaskSchedule;
+        readonly projectId: string;
+      },
+    ) =>
+      upkeep.installGate(job).pipe(
+        Effect.flatMap((gateScript) =>
+          scheduledTasks.upsert({
+            title: task.title,
+            prompt: task.prompt,
+            enabled: false,
+            schedule: task.schedule,
+            projectId: ProjectId.make(task.projectId),
+            threadId: null,
+            threadMode: "new_thread",
+            workspaceStrategy: { type: "root" },
+            modelSelection: {
+              instanceId: ProviderInstanceId.make(source.instanceId),
+              model: source.draftModel,
+            },
+            runtimeMode: AGENT_RUNTIME_MODE,
+            interactionMode: "default",
+            gateScript,
+            createdBy: "system",
+            creationSource: "server",
+          }),
+        ),
+        Effect.map((saved) => saved.task.id as string),
+        Effect.mapError(taskError(task.title)),
+      );
+    const lookAroundTaskId = yield* offTask("look-around", {
+      title: LOOK_AROUND_TASK_TITLE,
+      prompt: buildLookAroundPrompt(),
+      schedule: { type: "interval", everyMs: LOOK_AROUND_INTERVAL_MS },
+      projectId: lookAroundProjectId,
+    });
+    const templateTaskIds: Record<string, string> = {};
+    for (const template of TODAY_TEMPLATES)
+      templateTaskIds[template.job] = yield* offTask(template.job, {
+        ...template,
+        projectId: templatesProjectId,
+      });
+    yield* saveConfig({
+      ...current,
+      today: { lookAroundProjectId, templatesProjectId, lookAroundTaskId, templateTaskIds },
+    });
+  });
+
+  /** Jobs that start off, made once a source is set up. */
+  const ensureOffJobs = ensureGithubPrs().pipe(
+    Effect.andThen(ensureToday()),
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LazOS could not add its jobs that start off", { cause }),
+    ),
+  );
+
   const scheduleMeetingPrep: LazosAgentsService["Service"]["scheduleMeetingPrep"] = Effect.fn(
     "LazosAgentsService.scheduleMeetingPrep",
   )(function* ({ meetings, leadMinutes }) {
@@ -597,7 +677,7 @@ const make = Effect.gen(function* () {
             const lazos = yield* readConfig;
             if (lazos?.gmail !== undefined || lazos?.slack !== undefined)
               yield* writeAgentWorkspaces;
-            yield* ensureGithubPrs().pipe(setupLock.withPermits(1));
+            yield* ensureOffJobs.pipe(setupLock.withPermits(1));
           }).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("LazOS could not refresh its agent folders", { cause }),
@@ -709,11 +789,7 @@ const make = Effect.gen(function* () {
       prompt: buildIngestPrompt({ aboutMePath: aboutMePath("inbox") }),
     });
     yield* saveConfig({ ...current, gmail: config });
-    yield* ensureGithubPrs().pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("LazOS could not add its GitHub PRs job", { cause }),
-      ),
-    );
+    yield* ensureOffJobs;
     return config;
   }, setupLock.withPermits(1));
 
@@ -736,11 +812,7 @@ const make = Effect.gen(function* () {
       ...(draftProjectId === undefined ? {} : { draftProjectId }),
     };
     yield* saveConfig({ ...current, slack });
-    yield* ensureGithubPrs().pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("LazOS could not add its GitHub PRs job", { cause }),
-      ),
-    );
+    yield* ensureOffJobs;
     return slack;
   }, setupLock.withPermits(1));
 

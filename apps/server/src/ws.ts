@@ -3,6 +3,7 @@ import {
   GitCommandError,
   LazosBrainError,
   LazosRepliesError,
+  LazosTodayError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
@@ -13,6 +14,7 @@ import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
+import * as TodayService from "./lazos/TodayService.ts";
 import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -2081,6 +2083,9 @@ export const layerWsRpc = (
       const lazosAgents = yield* LazosAgentsService.LazosAgentsService;
       const lazosControl = yield* LazosControlService.LazosControlService;
       const brain = yield* BrainService.BrainService;
+      const today = yield* TodayService.TodayService;
+      const toTodayError = (error: { readonly message: string }) =>
+        new LazosTodayError({ message: error.message });
       const toBrainError = (error: { readonly message: string }) =>
         new LazosBrainError({ message: error.message });
       // The Brain doesn't read replies (replies link to it), so the page's join happens here.
@@ -3251,6 +3256,9 @@ export const layerWsRpc = (
             Effect.mapError(toBrainError),
           ),
         [WS_METHODS.lazosBrainSeed]: () => brain.seed.pipe(Effect.mapError(toBrainError)),
+        [WS_METHODS.lazosTodayGet]: () => today.read.pipe(Effect.mapError(toTodayError)),
+        [WS_METHODS.lazosTodayResolve]: (resolution) =>
+          today.resolve(resolution).pipe(Effect.mapError(toTodayError)),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

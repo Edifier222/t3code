@@ -19,7 +19,9 @@ export type LazosAgentRole =
   | "slack-draft"
   | "polish"
   | "github"
-  | "meeting-prep";
+  | "meeting-prep"
+  | "look-around"
+  | "templates";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -30,6 +32,8 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "polish",
   "github",
   "meeting-prep",
+  "look-around",
+  "templates",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -106,6 +110,55 @@ const SLACK_TOOLS = [
   "slack_update_list_comment",
   "slack_update_list_record",
 ] as const;
+
+const calendarTool = (tool: string) => `mcp__claude_ai_Google_Calendar__${tool}`;
+const granolaTool = (tool: string) => `mcp__claude_ai_Granola__${tool}`;
+
+/** Every Calendar and Granola tool: a role gets the read tools it names, and the rest are denied. */
+const CALENDAR_GRANOLA_TOOLS = [
+  ...[
+    "create_event",
+    "delete_event",
+    "get_event",
+    "list_calendars",
+    "list_events",
+    "respond_to_event",
+    "search_events",
+    "suggest_time",
+    "update_event",
+  ].map(calendarTool),
+  ...[
+    "add_note_to_folder",
+    "create_folder",
+    "create_meeting_note_from_transcript",
+    "generate_summary",
+    "get_account_info",
+    "get_agent_brief",
+    "get_meeting_attachment",
+    "get_meeting_transcript",
+    "get_meetings",
+    "list_meeting_folders",
+    "list_templates",
+    "remove_note_from_folder",
+    "search_meetings",
+    "search_transcripts",
+    "sign_out",
+    "update_folder",
+    "update_meeting_title",
+    "update_private_notes",
+    "update_summary",
+  ].map(granolaTool),
+];
+
+/** Read-only Calendar and Granola for the Today roles: events, meeting notes and what was said. */
+const TODAY_READS = [
+  calendarTool("list_events"),
+  calendarTool("get_event"),
+  calendarTool("search_events"),
+  granolaTool("search_meetings"),
+  granolaTool("get_meetings"),
+  granolaTool("search_transcripts"),
+];
 
 /** Every tool T3's MCP server offers. A test fails when one is added without a decision here. */
 export const T3_MCP_TOOLS: ReadonlyArray<string> = [
@@ -190,6 +243,9 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_brain_search",
   "lazos_brain_get",
   "lazos_brain_propose",
+  "lazos_today_list",
+  "lazos_today_propose",
+  "lazos_today_meetings",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -317,6 +373,27 @@ const ROLE_TOOLS: Record<
       "mcp__claude_ai_Granola__get_meetings",
     ],
   },
+  // Reads the day and proposes To-dos and Follow-ups; it may read the Brain but never change it.
+  "look-around": {
+    connector: null,
+    allowed: [],
+    t3: [
+      "lazos_today_list",
+      "lazos_today_propose",
+      "lazos_today_meetings",
+      "lazos_brain_search",
+      "lazos_brain_get",
+    ],
+    others: TODAY_READS,
+  },
+  // The Today templates (1:1 prep, vendor follow-ups, T&S digest, PM weekly): the same reads, and
+  // they may only propose.
+  templates: {
+    connector: null,
+    allowed: [],
+    t3: ["lazos_today_list", "lazos_today_propose", "lazos_brain_search", "lazos_brain_get"],
+    others: TODAY_READS,
+  },
 };
 
 const BUILTIN_DENIED = [
@@ -437,6 +514,7 @@ export function lazosAgentSettings(
       ...BUILTIN_DENIED,
       ...tools.filter((tool) => !allowed.includes(tool)).map(name),
       ...otherServers,
+      ...CALENDAR_GRANOLA_TOOLS.filter((tool) => !others.includes(tool)),
       ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
     ],
   });

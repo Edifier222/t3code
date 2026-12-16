@@ -111,6 +111,8 @@ import * as LazosRepliesHandlers from "./toolkits/lazos/handlers.ts";
 import { LazosRepliesToolkit } from "./toolkits/lazos/tools.ts";
 import * as LazosBrainHandlers from "./toolkits/lazos/brainHandlers.ts";
 import { LazosBrainToolkit } from "./toolkits/lazos/brainTools.ts";
+import * as LazosTodayHandlers from "./toolkits/lazos/todayHandlers.ts";
+import { LazosTodayToolkit } from "./toolkits/lazos/todayTools.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
@@ -1592,6 +1594,8 @@ const layerLazosRepliesToolkit = toolkitRegistration(
 
 const layerLazosBrainToolkit = toolkitRegistration(LazosBrainToolkit, LazosBrainHandlers.layer);
 
+const layerLazosTodayToolkit = toolkitRegistration(LazosTodayToolkit, LazosTodayHandlers.layer);
+
 const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -1696,6 +1700,7 @@ export const layerTools = Layer.mergeAll(
   layerBoardToolkit,
   layerLazosRepliesToolkit,
   layerLazosBrainToolkit,
+  layerLazosTodayToolkit,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,

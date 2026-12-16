@@ -245,6 +245,39 @@ it("turns the Gates into each folder's Claude allow, ask and deny lists", () => 
   expect(meetingPrep.deny).not.toContain("mcp__claude_ai_Gmail__trash_thread");
 });
 
+it("gives the Today roles read-only Calendar and Granola and no way to change the Brain", () => {
+  const lookAround = lazosAgentSettings("look-around").permissions;
+  expect(lookAround.allow).toEqual([
+    "mcp__claude_ai_Google_Calendar__list_events",
+    "mcp__claude_ai_Google_Calendar__get_event",
+    "mcp__claude_ai_Google_Calendar__search_events",
+    "mcp__claude_ai_Granola__search_meetings",
+    "mcp__claude_ai_Granola__get_meetings",
+    "mcp__claude_ai_Granola__search_transcripts",
+    "mcp__t3-code__lazos_today_list",
+    "mcp__t3-code__lazos_today_propose",
+    "mcp__t3-code__lazos_today_meetings",
+    "mcp__t3-code__lazos_brain_search",
+    "mcp__t3-code__lazos_brain_get",
+  ]);
+  expect(lookAround.deny).toEqual(
+    expect.arrayContaining([
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack",
+      "mcp__claude_ai_Google_Calendar__create_event",
+      "mcp__claude_ai_Google_Calendar__respond_to_event",
+      "mcp__claude_ai_Granola__update_summary",
+      "mcp__claude_ai_Granola__create_folder",
+      "mcp__t3-code__lazos_brain_propose",
+      "mcp__t3-code__lazos_reply_upsert",
+      "mcp__t3-code__schedule_task",
+    ]),
+  );
+  const templates = lazosAgentSettings("templates").permissions;
+  expect(templates.allow).not.toContain("mcp__t3-code__lazos_today_meetings");
+  expect(templates.deny).toContain("mcp__t3-code__lazos_today_meetings");
+});
+
 it("never lets a hand-edited gates.json loosen a message or allow deleting mail", () => {
   const gates = parseGatesFile(
     JSON.stringify({ rules: { email: "run", "slack-message": "run", "mail-delete": "run" } }),

@@ -13,7 +13,7 @@ import {
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
   errorSignature,
-  type LazosJob,
+  LazosJob,
   type LazosRunEntry,
   parseRunsFile,
   RUNS_FILE_NAME,
@@ -35,9 +35,11 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
@@ -68,8 +70,15 @@ export const JOB_ROLE: Record<LazosJob, LazosAgentRole> = {
   "slack-inbox": "slack-inbox",
   "github-prs": "github",
   "meeting-prep": "meeting-prep",
+  "look-around": "look-around",
+  "one-on-one-prep": "templates",
+  "vendor-follow-ups": "templates",
+  "tns-digest": "templates",
+  "pm-weekly": "templates",
 };
 const JOB_PRECHECK: Partial<Record<LazosJob, string>> = { "github-prs": GITHUB_PRS_PRECHECK };
+
+const decodeJob = Schema.decodeUnknownOption(LazosJob);
 
 /** The job each LazOS scheduled task runs, from the LazOS config. */
 export function jobsByTask(config: LazosConfig | null): Map<string, LazosJob> {
@@ -78,6 +87,11 @@ export function jobsByTask(config: LazosConfig | null): Map<string, LazosJob> {
     [config?.slack?.scheduledTaskId, "slack-inbox"],
     [config?.githubPrs?.scheduledTaskId, "github-prs"],
     [config?.meetingPrep?.scheduledTaskId, "meeting-prep"],
+    [config?.today?.lookAroundTaskId, "look-around"],
+    ...Object.entries(config?.today?.templateTaskIds ?? {}).flatMap(([job, id]) => {
+      const known = decodeJob(job);
+      return Option.isSome(known) ? [[id, known.value] as [string, LazosJob]] : [];
+    }),
   ];
   return new Map(entries.flatMap(([id, job]) => (id === undefined ? [] : [[id, job] as const])));
 }
