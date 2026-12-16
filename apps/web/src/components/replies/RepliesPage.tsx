@@ -525,7 +525,7 @@ function SendingRow({
         {status}
       </span>
       {showApproval && threadId !== undefined && environmentId !== null ? (
-        <SendApproval environmentId={environmentId} threadId={threadId} />
+        <SendApproval environmentId={environmentId} threadId={threadId} reply={reply} />
       ) : null}
       {threadId !== undefined || reply.status !== "sending" ? (
         <span className="flex flex-wrap gap-1">

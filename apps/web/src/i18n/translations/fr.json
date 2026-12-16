@@ -16053,7 +16053,23 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "196251b9e3db4c32": "Réponse à envoyer",
   "27812cadb0490a56": "Gmail a besoin de votre accord pour envoyer ceci",
+  "40106d2e524dd4e3": [
+    "À ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " et tous les participants du fil"
+  ],
+  "6b67d75d1ab8e512": [
+    "À ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9ca1d0b74a3ae16": "L’agent d’envoi s’est arrêté. Ouvrez le fil pour le relancer.",
   "461eca719f3e1661": "Approuver",
   "2b60fc88aca2301c": "Refuser",

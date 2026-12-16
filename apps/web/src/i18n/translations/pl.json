@@ -17311,7 +17311,23 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "196251b9e3db4c32": "Odpowiedź do wysłania",
   "27812cadb0490a56": "Gmail potrzebuje Twojej zgody, aby to wysłać",
+  "40106d2e524dd4e3": [
+    "Do ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " i wszystkich w wątku"
+  ],
+  "6b67d75d1ab8e512": [
+    "Do ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9ca1d0b74a3ae16": "Agent wysyłający się zatrzymał. Otwórz wątek, aby go ponownie uruchomić.",
   "461eca719f3e1661": "Zatwierdź",
   "2b60fc88aca2301c": "Odrzuć",

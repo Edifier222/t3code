@@ -16043,7 +16043,23 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "196251b9e3db4c32": "Zu sendende Antwort",
   "27812cadb0490a56": "Gmail braucht dein OK, um das zu senden",
+  "40106d2e524dd4e3": [
+    "An ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " und alle im Thread"
+  ],
+  "6b67d75d1ab8e512": [
+    "An ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9ca1d0b74a3ae16": "Der Sende-Agent wurde beendet. Öffne den Thread, um ihn neu zu starten.",
   "461eca719f3e1661": "Genehmigen",
   "2b60fc88aca2301c": "Ablehnen",

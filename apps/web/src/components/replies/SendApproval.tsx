@@ -11,7 +11,8 @@ import {
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import type { Reply } from "@t3tools/shared/replies";
+import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
 import { useEnvironmentScope } from "~/state/session";
@@ -32,33 +33,40 @@ import { Button } from "../ui/button";
 export function SendApproval({
   environmentId,
   threadId,
+  reply,
 }: {
   environmentId: EnvironmentId;
   threadId: string;
+  reply: Reply;
 }) {
   const thread = { environmentId, threadId: ThreadId.make(threadId) };
   const waiting = useAtomValue(
     environmentThreadShells.threadShellAtom(thread),
     (shell) => shell?.hasPendingApprovals === true,
   );
-  return waiting ? <PendingSendApproval thread={thread} /> : null;
+  return waiting ? <PendingSendApproval thread={thread} reply={reply} /> : null;
 }
 
-function PendingSendApproval({ thread }: { thread: ScopedThreadRef }) {
+function PendingSendApproval({ thread, reply }: { thread: ScopedThreadRef; reply: Reply }) {
   const approval = useAtomValue(
     environmentThreadDetails.pendingRequestsAtom(thread),
     (requests) => requests?.approvals[0] ?? null,
   );
-  return approval === null ? null : <ApprovalPrompt thread={thread} approval={approval} />;
+  return approval === null ? null : (
+    <ApprovalPrompt thread={thread} approval={approval} reply={reply} />
+  );
 }
 
 function ApprovalPrompt({
   thread,
   approval,
+  reply,
 }: {
   thread: ScopedThreadRef;
   approval: ThreadPendingApproval;
+  reply: Reply;
 }) {
+  const to = reply.from.address;
   const gt = useGT();
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
@@ -90,7 +98,27 @@ function ApprovalPrompt({
         <T>Gmail needs your OK to send this</T>
       </AlertTitle>
       <AlertDescription>
-        <ApprovalText text={approval.detail || approval.requestKind} />
+        <span>
+          {reply.replyAll ? (
+            <T>
+              To <Var>{to}</Var> and everyone on the thread
+            </T>
+          ) : (
+            <T>
+              To <Var>{to}</Var>
+            </T>
+          )}
+        </span>
+        <blockquote
+          aria-label={gt`Reply to send`}
+          className="max-h-40 overflow-y-auto border-l-2 border-warning/40 pl-2 whitespace-pre-wrap text-foreground"
+        >
+          {reply.draft}
+        </blockquote>
+        <ApprovalText
+          text={approval.detail || approval.requestKind}
+          className="text-xs text-muted-foreground"
+        />
         {!live ? (
           <span>
             <T>The send agent stopped. Open the thread to restart it.</T>

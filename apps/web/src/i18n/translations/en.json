@@ -15786,7 +15786,23 @@
   "6689d9f95da9dc28": "Remind me if no reply",
   "9145766c284a9289": "Why this draft",
   "7aeb35d6beaee5a6": "next and previous",
+  "196251b9e3db4c32": "Reply to send",
   "27812cadb0490a56": "Gmail needs your OK to send this",
+  "40106d2e524dd4e3": [
+    "To ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " and everyone on the thread"
+  ],
+  "6b67d75d1ab8e512": [
+    "To ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9ca1d0b74a3ae16": "The send agent stopped. Open the thread to restart it.",
   "461eca719f3e1661": "Approve",
   "2b60fc88aca2301c": "Decline",
