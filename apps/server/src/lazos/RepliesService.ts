@@ -71,6 +71,13 @@ export class RepliesService extends Context.Service<
       input: ReplyInput,
     ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
     /**
+     * The draft of an Ask errand's message, made by the server only; the person approves it in
+     * Replies like any other. Refused when the id is taken.
+     */
+    readonly addErrandDraft: (
+      reply: Reply,
+    ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
+    /**
      * An agent's only decision: the person already replied outside LazOS. Approving, editing and
      * every other decision are the person's own, through `resolveAll`.
      */
@@ -230,6 +237,10 @@ const make = Effect.gen(function* () {
     function* (input) {
       if (input.id.trim() === "")
         return yield* new ReplyRequestError({ detail: "A reply needs an `id`." });
+      if (input.id.startsWith("errand:"))
+        return yield* new ReplyRequestError({
+          detail: "`errand:` ids belong to Ask errands; use the message's own id.",
+        });
       if (!isTimestamp(input.receivedAt))
         return yield* new ReplyRequestError({ detail: "`receivedAt` must be an ISO 8601 time." });
       return yield* updateOne((file, now) => {
@@ -246,6 +257,13 @@ const make = Effect.gen(function* () {
       });
     },
   );
+
+  const addErrandDraft: RepliesService["Service"]["addErrandDraft"] = (reply) =>
+    updateOne((file) =>
+      Object.hasOwn(file.replies, reply.id)
+        ? Effect.fail(new ReplyRequestError({ detail: `A reply with id ${reply.id} exists.` }))
+        : Effect.succeed(reply),
+    );
 
   const resolve = Effect.fn("RepliesService.resolve")(function* (
     id: string,
@@ -353,6 +371,7 @@ const make = Effect.gen(function* () {
     path: filePath,
     read,
     upsert,
+    addErrandDraft,
     markAnswered,
     resolveAll,
     startPolish,

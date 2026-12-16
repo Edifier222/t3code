@@ -21,7 +21,8 @@ export type LazosAgentRole =
   | "github"
   | "meeting-prep"
   | "look-around"
-  | "templates";
+  | "templates"
+  | "ask";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -34,6 +35,7 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "meeting-prep",
   "look-around",
   "templates",
+  "ask",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -246,6 +248,12 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_today_list",
   "lazos_today_propose",
   "lazos_today_meetings",
+  "lazos_errand_create",
+  "lazos_errands_list",
+  "lazos_answer_save",
+  "lazos_answers_search",
+  "lazos_sop_search",
+  "lazos_sop_read",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -291,6 +299,68 @@ const INBOX_T3_TOOLS = [
   "lazos_brain_propose",
 ] as const;
 
+const internal = (tool: string) => `mcp__claude_ai_Outdoorsy_Internal_MCP__${tool}`;
+const jira = (tool: string) => `mcp__claude_ai_Atlassian_MCP__${tool}`;
+
+/** The Ask thread's read-only research sources: Redshift, the wiki and Jira. */
+const ASK_READS = [
+  ...["redshift_schema", "redshift_query", "redshift_roamly_schema", "redshift_roamly_query"].map(
+    internal,
+  ),
+  ...["wiki_search", "wiki_read", "wiki_list"].map(internal),
+  ...[
+    "getAccessibleAtlassianResources",
+    "atlassianUserInfo",
+    "searchJiraIssuesUsingJql",
+    "getJiraIssue",
+    "listJiraIssueComments",
+  ].map(jira),
+];
+
+/**
+ * Tools that write or post outside LazOS, denied to the Ask thread so nothing it read (SOPs
+ * above all) leaves except through an errand the person approves. Whole servers that only
+ * publish or share are denied as a whole; anything else it doesn't allow asks the person.
+ */
+const ASK_DENIED = [
+  internal("slack_send_message"),
+  internal("cortex_store_context"),
+  internal("mcp_user_upsert"),
+  ...[
+    "addOrEditJiraIssueComment",
+    "createJiraIssue",
+    "editJiraIssue",
+    "createConfluenceContent",
+    "updateConfluenceContent",
+    "addGraphContext",
+    "executeWrite",
+    "executeDestructive",
+  ].map(jira),
+  "mcp__claude_ai_Close",
+  "mcp__claude_ai_Higgsfield",
+  "mcp__claude_ai_Stripe",
+  "mcp__claude_ai_Google_Drive",
+  "mcp__claude_ai_Google_Sheets",
+  "mcp__claude_ai_Claude_Docs",
+  "mcp__claude_ai_Claude_Data",
+  "mcp__claude_ai_Outdoorsy_Artifacts",
+  "mcp__claude-artifacts",
+];
+
+/** Where the Ask thread may read code, and the SOPs it may read only through LazOS's tools. */
+export interface AskRoots {
+  readonly codeRoot: string;
+  readonly sopRoot: string;
+}
+
+export const askRoots = (home: string): AskRoots => ({
+  codeRoot: `${home}/work`,
+  sopRoot: `${home}/work/outdoorsy/trust-safety`,
+});
+
+/** Claude's rule syntax for an absolute path is `//path`. */
+const readRule = (dir: string) => `Read(/${dir}/**)`;
+
 /**
  * A role allows tools from one connector only; the other connector is denied as a whole. A role
  * with no connector has both denied.
@@ -315,9 +385,10 @@ const ROLE_TOOLS: Record<
     allowed: ["search_threads", "get_thread", "get_message"],
     t3: [...INBOX_T3_TOOLS],
   },
+  // `send_message` is only for an errand's new email, which the person approved.
   send: {
     connector: "gmail",
-    allowed: ["get_thread", "get_message", "reply", "update_message_labels"],
+    allowed: ["get_thread", "get_message", "reply", "send_message", "update_message_labels"],
     t3: ["lazos_reply_send_report"],
     executes: ["email"],
   },
@@ -393,6 +464,26 @@ const ROLE_TOOLS: Record<
     allowed: [],
     t3: ["lazos_today_list", "lazos_today_propose", "lazos_brain_search", "lazos_brain_get"],
     others: TODAY_READS,
+  },
+  // The person's own pinned thread: broad reads, Slack only to find people, and no way to send
+  // except an errand draft the person approves in Replies. It never reads inbound messages.
+  ask: {
+    connector: "slack",
+    allowed: ["slack_search_users", "slack_read_user_profile"],
+    t3: [
+      "lazos_errand_create",
+      "lazos_errands_list",
+      "lazos_answer_save",
+      "lazos_answers_search",
+      "lazos_sop_search",
+      "lazos_sop_read",
+      "lazos_brain_search",
+      "lazos_brain_get",
+      "lazos_brain_propose",
+      "lazos_today_list",
+      "lazos_today_propose",
+    ],
+    others: ASK_READS,
   },
 };
 
@@ -496,10 +587,14 @@ function applyGates(
   return { allow, deny, ask };
 }
 
-/** `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. */
+/**
+ * `.claude/settings.json` for a role's folder. Reads inside the folder need no rule. `roots` are
+ * the Ask role's code and SOP folders.
+ */
 export function lazosAgentSettings(
   role: LazosAgentRole,
   rules: GateRules = DEFAULT_GATES,
+  roots?: AskRoots,
 ): LazosAgentSettings {
   const { connector, allowed, t3: t3Allowed, others = [] } = ROLE_TOOLS[role];
   const [tools, name, otherServers] =
@@ -518,6 +613,17 @@ export function lazosAgentSettings(
       ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
     ],
   });
+  if (role === "ask" && roots !== undefined) {
+    allow.push(readRule(roots.codeRoot));
+    // SOPs only through lazos_sop_*, which marks the thread so it can't start errands.
+    deny.push(
+      readRule(roots.sopRoot),
+      readRule(`${roots.codeRoot}/personal`),
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+    );
+  }
+  if (role === "ask") deny.push(...ASK_DENIED.filter((tool) => !coveredBy(deny, tool)));
   return {
     permissions: {
       allow,

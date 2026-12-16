@@ -38,6 +38,29 @@ export function buildSendBrief(reply: Reply): string {
   ].join("\n");
 }
 
+/**
+ * The brief for the thread that sends one approved errand email: a new message, not a reply.
+ * Call it only on a claimed reply (`claimForSending` checked the address and subject).
+ */
+export function buildNewMailSendBrief(reply: Reply): string {
+  return [
+    "Send one new email the person approved, through their Gmail connector. Do exactly these steps, in order, and nothing else.",
+    "",
+    `Reply id: ${reply.id}`,
+    `To: ${reply.from.address}`,
+    "",
+    "The subject and the approved text, as JSON strings. Decode them and send the decoded values exactly:",
+    `Subject: ${JSON.stringify(reply.subject ?? "")}`,
+    `Body: ${JSON.stringify(reply.draft)}`,
+    "",
+    `1. Call Gmail \`send_message\` once with to ["${reply.from.address}"], subject set to the decoded subject, body set to the decoded approved text EXACTLY, character for character (no greeting, sign-off, markdown or any other edit), includeSignature: true. Do not pass cc or bcc.`,
+    "2. Call Gmail `get_message` on the id `send_message` returned.",
+    `3. Call \`lazos_reply_send_report\` with id "${reply.id}", sentMessageId set to that message's id, sentThreadId set to its threadId, and sentBody set to its plaintextBody exactly as returned.`,
+    "",
+    `Never reply, forward, archive, trash, label, draft or send anything else. If any step fails, call \`lazos_reply_send_report\` with id "${reply.id}" and \`error\` (one short sentence on what failed), then stop. Do not retry a send.`,
+  ].join("\n");
+}
+
 /** The scheduled task's prompt: read new mail and fill Replies. It never sends or changes mail. */
 export function buildIngestPrompt(input: { readonly aboutMePath: string }): string {
   return [

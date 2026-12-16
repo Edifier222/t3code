@@ -4,6 +4,7 @@ import {
   LazosBrainError,
   LazosRepliesError,
   LazosTodayError,
+  LazosAskError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
@@ -15,6 +16,7 @@ import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
+import * as AskService from "./lazos/AskService.ts";
 import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -2084,6 +2086,9 @@ export const layerWsRpc = (
       const lazosControl = yield* LazosControlService.LazosControlService;
       const brain = yield* BrainService.BrainService;
       const today = yield* TodayService.TodayService;
+      const askService = yield* AskService.AskService;
+      const toAskError = (error: { readonly message: string }) =>
+        new LazosAskError({ message: error.message });
       const toTodayError = (error: { readonly message: string }) =>
         new LazosTodayError({ message: error.message });
       const toBrainError = (error: { readonly message: string }) =>
@@ -3259,6 +3264,11 @@ export const layerWsRpc = (
         [WS_METHODS.lazosTodayGet]: () => today.read.pipe(Effect.mapError(toTodayError)),
         [WS_METHODS.lazosTodayResolve]: (resolution) =>
           today.resolve(resolution).pipe(Effect.mapError(toTodayError)),
+        [WS_METHODS.lazosAskGet]: () => askService.read.pipe(Effect.mapError(toAskError)),
+        [WS_METHODS.lazosAskResolve]: (resolution) =>
+          askService.resolve(resolution).pipe(Effect.mapError(toAskError)),
+        [WS_METHODS.lazosAskOpen]: (input) =>
+          lazosAgents.openAsk(input).pipe(Effect.mapError(toAskError)),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

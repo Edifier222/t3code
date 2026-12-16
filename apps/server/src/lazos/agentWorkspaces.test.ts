@@ -5,6 +5,7 @@ import { ReplyAgentResolution } from "../mcp/toolkits/lazos/tools.ts";
 import { DEFAULT_GATES, parseGatesFile } from "@t3tools/shared/lazosControl";
 
 import {
+  askRoots,
   gateKindOfRequest,
   lazosAgentSettings,
   planAboutMeSync,
@@ -47,6 +48,7 @@ it("lets each mail and Slack agent use only its own tools", () => {
     "mcp__claude_ai_Gmail__get_thread",
     "mcp__claude_ai_Gmail__get_message",
     "mcp__claude_ai_Gmail__reply",
+    "mcp__claude_ai_Gmail__send_message",
     "mcp__claude_ai_Gmail__update_message_labels",
     "mcp__t3-code__lazos_reply_send_report",
   ]);
@@ -276,6 +278,51 @@ it("gives the Today roles read-only Calendar and Granola and no way to change th
   const templates = lazosAgentSettings("templates").permissions;
   expect(templates.allow).not.toContain("mcp__t3-code__lazos_today_meetings");
   expect(templates.deny).toContain("mcp__t3-code__lazos_today_meetings");
+});
+
+it("lets the Ask thread read widely but send, post or write nothing, and read SOPs only via LazOS", () => {
+  const ask = lazosAgentSettings("ask", DEFAULT_GATES, askRoots("/home/me")).permissions;
+  expect(ask.allow).toEqual(
+    expect.arrayContaining([
+      "Read(//home/me/work/**)",
+      "mcp__claude_ai_Slack__slack_search_users",
+      "mcp__claude_ai_Outdoorsy_Internal_MCP__redshift_query",
+      "mcp__claude_ai_Outdoorsy_Internal_MCP__wiki_search",
+      "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
+      "mcp__t3-code__lazos_errand_create",
+      "mcp__t3-code__lazos_sop_read",
+    ]),
+  );
+  expect(ask.deny).toEqual(
+    expect.arrayContaining([
+      "Bash",
+      "Write",
+      "WebFetch",
+      "Read(//home/me/work/outdoorsy/trust-safety/**)",
+      "Read(//home/me/work/personal/**)",
+      "Read(**/.env)",
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack__slack_send_message",
+      "mcp__claude_ai_Slack__slack_send_message_draft",
+      "mcp__claude_ai_Outdoorsy_Internal_MCP__slack_send_message",
+      "mcp__claude_ai_Outdoorsy_Internal_MCP__cortex_store_context",
+      "mcp__claude_ai_Atlassian_MCP__addOrEditJiraIssueComment",
+      "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+      "mcp__claude_ai_Atlassian_MCP__createJiraIssue",
+      "mcp__claude_ai_Google_Calendar__create_event",
+      "mcp__claude-artifacts",
+      "mcp__t3-code__lazos_replies_list",
+      "mcp__t3-code__lazos_reply_upsert",
+      "mcp__t3-code__t3_thread_send",
+      "mcp__t3-code__pull_request_create",
+    ]),
+  );
+  expect(ask.ask).toEqual([]);
+  // Every other role reads outside text, so none may touch SOPs or start errands.
+  for (const role of ["inbox", "slack-inbox", "look-around", "templates"] as const)
+    expect(lazosAgentSettings(role).permissions.deny).toEqual(
+      expect.arrayContaining(["mcp__t3-code__lazos_errand_create", "mcp__t3-code__lazos_sop_read"]),
+    );
 });
 
 it("never lets a hand-edited gates.json loosen a message or allow deleting mail", () => {

@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 import { GATES_FILE_NAME, type GateRules, type LazosGateKind } from "@t3tools/shared/lazosControl";
 import {
   ABOUT_ME_FILE_NAME,
@@ -53,7 +54,19 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
-import { buildIngestPrompt, buildSendBrief, GMAIL_TASK_TITLE } from "./gmailPrompts.ts";
+import {
+  buildIngestPrompt,
+  buildNewMailSendBrief,
+  buildSendBrief,
+  GMAIL_TASK_TITLE,
+} from "./gmailPrompts.ts";
+import {
+  ASK_INSTRUCTIONS_FILE_NAME,
+  ASK_THREAD_TITLE,
+  buildAskInstructions,
+  buildErrandNotice,
+} from "./askPrompts.ts";
+import * as AskService from "./AskService.ts";
 import { buildPolishBrief } from "./replyPrompts.ts";
 import {
   buildSlackDraftBrief,
@@ -62,6 +75,7 @@ import {
   SLACK_TASK_TITLE,
 } from "./slackPrompts.ts";
 import {
+  askRoots,
   gateKindOfRequest,
   LAZOS_AGENT_ROLES,
   LAZOS_AGENTS_DIR,
@@ -139,6 +153,15 @@ export class LazosAgentsService extends Context.Service<
       id: string,
       request: ReplyPolishRequest,
     ) => Effect.Effect<Reply, LazosSetupError>;
+    /**
+     * The pinned Ask thread: the current one while it lives, else a new one, pinned. `fresh`
+     * always starts a new one and unpins the old.
+     */
+    readonly openAsk: (input: {
+      readonly fresh?: boolean | undefined;
+    }) => Effect.Effect<{ readonly projectId: string; readonly threadId: string }, LazosSetupError>;
+    /** The current Ask thread's id, or null before there is one. */
+    readonly askThreadId: Effect.Effect<string | null>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
@@ -159,6 +182,7 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   "meeting-prep": "LazOS meeting prep",
   "look-around": "LazOS look-around",
   templates: "LazOS Today templates",
+  ask: "LazOS Ask",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -185,6 +209,8 @@ const make = Effect.gen(function* () {
   const upkeep = yield* SchedulerUpkeepService.SchedulerUpkeepService;
   const control = yield* LazosControlService.LazosControlService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
+  const ask = yield* AskService.AskService;
+  const roots = askRoots(NodeOS.homedir());
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const configPath = path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME);
@@ -280,8 +306,13 @@ const make = Effect.gen(function* () {
           yield* fs.makeDirectory(claudeDir, { recursive: true });
           yield* writeFileStringAtomically({
             filePath: path.join(claudeDir, "settings.json"),
-            contents: serializeLazosAgentSettings(lazosAgentSettings(role, rules)),
+            contents: serializeLazosAgentSettings(lazosAgentSettings(role, rules, roots)),
           }).pipe(Effect.provide(context));
+          if (role === "ask")
+            yield* writeFileStringAtomically({
+              filePath: path.join(roleDir(role), ASK_INSTRUCTIONS_FILE_NAME),
+              contents: buildAskInstructions(roots),
+            }).pipe(Effect.provide(context));
         }),
       { discard: true },
     ),
@@ -410,6 +441,7 @@ const make = Effect.gen(function* () {
       const source = reply.source === "slack" ? lazos.slack : lazos.gmail;
       if (source === undefined) return;
       const asDraft = reply.source === "slack" && reply.saveAsDraft === true;
+      const newMail = reply.source === "gmail" && reply.errandId !== undefined;
       const projectId = asDraft ? yield* ensureRoleProject("slack-draft") : source.sendProjectId;
       const modelSelection: ModelSelection = {
         instanceId: ProviderInstanceId.make(source.instanceId),
@@ -421,9 +453,11 @@ const make = Effect.gen(function* () {
         projectId: ProjectId.make(projectId),
         title: asDraft
           ? `Save Slack draft: ${reply.from.name}`
-          : reply.source === "slack"
-            ? `Send Slack reply: ${reply.from.name}`
-            : `Send reply: ${reply.from.address}`,
+          : reply.errandId !== undefined
+            ? `Send errand: ${reply.from.name}`
+            : reply.source === "slack"
+              ? `Send Slack reply: ${reply.from.name}`
+              : `Send reply: ${reply.from.address}`,
         titleRenamed: true,
         modelSelection,
         runtimeMode: AGENT_RUNTIME_MODE,
@@ -435,7 +469,9 @@ const make = Effect.gen(function* () {
             ? buildSlackDraftBrief(reply)
             : reply.source === "slack"
               ? buildSlackSendBrief(reply)
-              : buildSendBrief(reply),
+              : newMail
+                ? buildNewMailSendBrief(reply)
+                : buildSendBrief(reply),
           attachments: [],
         },
         createdBy: "system",
@@ -692,6 +728,138 @@ const make = Effect.gen(function* () {
     return { runAt: next.runAt, title: next.meeting.title };
   }, setupLock.withPermits(1));
 
+  /**
+   * Links errand answers that arrived in Replies, and tells the Ask thread about each one the
+   * person asked to hear of. Paused, the notices wait; with no Ask thread, Home still shows them.
+   */
+  const errandsPass = Effect.gen(function* () {
+    const notices = yield* ask.sync;
+    if (notices.length === 0 || (yield* control.paused)) return;
+    const current = (yield* readConfig)?.ask;
+    const live =
+      current === undefined
+        ? null
+        : yield* threads
+            .getThreadShell(ThreadId.make(current.threadId))
+            .pipe(Effect.orElseSucceed(() => null));
+    for (const errand of notices) {
+      if (
+        current !== undefined &&
+        live !== null &&
+        live.archivedAt === null &&
+        live.deletedAt === null
+      ) {
+        const id = `lazos-notice:${errand.id}`;
+        yield* threads
+          .sendToThread({
+            projectId: ProjectId.make(current.projectId),
+            threadId: ThreadId.make(current.threadId),
+            commandId: CommandId.make(id),
+            messageId: MessageId.make(`message:${id}`),
+            text: buildErrandNotice(errand),
+            attachments: [],
+            mode: "queue",
+            createdBy: "system",
+            creationSource: "server",
+          })
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("LazOS could not tell the Ask thread about an errand", {
+                errandId: errand.id,
+                cause,
+              }),
+            ),
+          );
+      }
+      yield* ask.markNotified([errand.id]);
+    }
+  });
+
+  const askThreadId: LazosAgentsService["Service"]["askThreadId"] = readConfig.pipe(
+    Effect.map((current) => current?.ask?.threadId ?? null),
+    Effect.orElseSucceed(() => null),
+  );
+
+  const openAsk: LazosAgentsService["Service"]["openAsk"] = Effect.fn("LazosAgentsService.openAsk")(
+    function* ({ fresh }) {
+      const current = yield* readConfig;
+      if (current === null)
+        return yield* new LazosSetupError({
+          detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
+        });
+      const known = current.ask;
+      if (known !== undefined && fresh !== true) {
+        const shell = yield* threads
+          .getThreadShell(ThreadId.make(known.threadId))
+          .pipe(Effect.orElseSucceed(() => null));
+        if (shell !== null && shell.archivedAt === null && shell.deletedAt === null) return known;
+      }
+      // Ask runs on the Claude instance a source was set up with, as polish does.
+      const source = current.gmail ?? current.slack;
+      if (source === undefined)
+        return yield* new LazosSetupError({
+          detail: "Ask needs LazOS Gmail or Slack set up first.",
+        });
+      yield* writeAgentWorkspaces;
+      const found = yield* projects
+        .getByWorkspaceRoot(roleDir("ask"))
+        .pipe(Effect.orElseSucceed(() => Option.none()));
+      const projectId = Option.isSome(found)
+        ? (found.value.id as string)
+        : yield* roleProject("ask");
+      const threadId = `thread:lazos-ask:${yield* randomUuidV4}`;
+      yield* launcher
+        .launch({
+          commandId: CommandId.make(`lazos:ask:${threadId}`),
+          threadId: ThreadId.make(threadId),
+          projectId: ProjectId.make(projectId),
+          title: ASK_THREAD_TITLE,
+          titleRenamed: true,
+          modelSelection: {
+            instanceId: ProviderInstanceId.make(source.instanceId),
+            model: source.draftModel,
+          },
+          runtimeMode: AGENT_RUNTIME_MODE,
+          interactionMode: "default",
+          workspaceStrategy: { type: "root" },
+          createdBy: "user",
+          creationSource: "server",
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) => new LazosSetupError({ detail: "The Ask thread could not start.", cause }),
+          ),
+        );
+      const index = yield* threads.listActiveShellIndex().pipe(Effect.orElseSucceed(() => []));
+      const orderKey = topOfPinnedRunOrderKey(
+        index.flatMap((entry) => (entry.pinnedAt == null ? [] : [entry.pinOrderKey])),
+      );
+      const pin = (type: "thread.pin" | "thread.unpin", id: string) =>
+        randomUuidV4.pipe(
+          Effect.flatMap((uuid) =>
+            threads.dispatch({
+              type,
+              commandId: CommandId.make(`lazos:ask-${type}:${uuid}`),
+              threadId: ThreadId.make(id),
+              ...(type === "thread.pin" && orderKey ? { orderKey } : {}),
+            }),
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("LazOS could not pin or unpin an Ask thread", {
+              threadId: id,
+              cause,
+            }),
+          ),
+        );
+      yield* pin("thread.pin", threadId);
+      if (known !== undefined) yield* pin("thread.unpin", known.threadId);
+      const ask = { projectId, threadId };
+      yield* saveConfig({ ...current, ask });
+      return ask;
+    },
+    setupLock.withPermits(1),
+  );
+
   const start: LazosAgentsService["Service"]["start"] = () =>
     upkeep.start().pipe(
       Effect.andThen(control.start()),
@@ -710,7 +878,11 @@ const make = Effect.gen(function* () {
             ),
             Effect.andThen(
               Effect.forever(
-                tick.pipe(
+                errandsPass.pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("the LazOS errands pass failed", { cause }),
+                  ),
+                  Effect.andThen(tick),
                   Effect.catchCause((cause) =>
                     Effect.logWarning("the LazOS sender pass failed", { cause }),
                   ),
@@ -915,7 +1087,15 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return LazosAgentsService.of({ start, setupGmail, setupSlack, scheduleMeetingPrep, polish });
+  return LazosAgentsService.of({
+    start,
+    setupGmail,
+    setupSlack,
+    scheduleMeetingPrep,
+    polish,
+    openAsk,
+    askThreadId,
+  });
 });
 
 export const layer = Layer.effect(LazosAgentsService, make).pipe(

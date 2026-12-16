@@ -184,6 +184,7 @@ import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
+import * as AskService from "./lazos/AskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1682,6 +1683,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(RepliesService.RepliesService)({ path: "" }),
   Layer.mock(BrainService.BrainService)({ dir: "" }),
   Layer.mock(TodayService.TodayService)({}),
+  Layer.mock(AskService.AskService)({}),
   Layer.mock(LazosAgentsService.LazosAgentsService)({}),
   Layer.mock(LazosControlService.LazosControlService)({}),
   Workflows.layerDisabled,
