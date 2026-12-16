@@ -60,9 +60,10 @@ export function buildBrainIndex(entities: ReadonlyArray<BrainEntity>, today: str
   }
   db.exec("COMMIT");
   const keys = keyIndex(entities);
-  const select = db.prepare(
-    `SELECT id, snippet(entities, -1, '', '', '…', 12) AS snippet FROM entities WHERE entities MATCH ? ORDER BY bm25(entities, ${WEIGHTS}) LIMIT ?`,
-  );
+  const select = (kinds: ReadonlyArray<BrainKind>) =>
+    db.prepare(
+      `SELECT id, snippet(entities, -1, '', '', '…', 12) AS snippet FROM entities WHERE entities MATCH ?${kinds.length === 0 ? "" : ` AND kind IN (${kinds.map(() => "?").join(", ")})`} ORDER BY bm25(entities, ${WEIGHTS}) LIMIT ?`,
+    );
 
   const hit = (entity: BrainEntity, snippet: string): BrainHit => ({
     id: entity.id,
@@ -89,7 +90,11 @@ export function buildBrainIndex(entities: ReadonlyArray<BrainEntity>, today: str
         .map((entity) => hit(entity, entity.keys.map(keyText).join(", ")));
       const match = ftsQuery(query);
       if (match !== null) {
-        const rows = select.all(match, MAX_LIMIT * 2) as Array<{ id: string; snippet: string }>;
+        const wanted = kinds ?? [];
+        const rows = select(wanted).all(match, ...wanted, max + hits.length) as Array<{
+          id: string;
+          snippet: string;
+        }>;
         for (const row of rows) {
           const entity = byId.get(row.id);
           if (!allowed(entity) || hits.some((entry) => entry.id === row.id)) continue;

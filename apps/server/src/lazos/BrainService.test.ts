@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { type RecallCase, recallAtK } from "@t3tools/shared/lazosBrain";
+import { BRAIN_LIMITS, type RecallCase, recallAtK } from "@t3tools/shared/lazosBrain";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -179,6 +179,45 @@ it.effect("lands a proposal only when the person approves it, and keeps rejected
       yield* fs.exists(path.join(brain.dir, BrainService.BRAIN_REJECTED_DIR, `${third.id}.md`)),
     ).toBe(true);
     expect((yield* brain.get("person:ana-silva")).title).toBe("Ana Silva");
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("sets a merged entity's file aside and caps one day's proposals", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-16T12:00:00Z"));
+    const brain = yield* BrainService.BrainService;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    const merge = yield* brain.propose({
+      change: { type: "merge", fromId: "person:ben-okafor", intoId: "person:lena-fischer" },
+      proposedBy: "thread-1",
+      why: "Same person",
+    });
+    expect(yield* brain.review({ id: merge.id, action: "approve" })).toEqual([
+      "person:lena-fischer",
+    ]);
+    expect(yield* fs.exists(path.join(brain.dir, "people", "ben-okafor.md"))).toBe(false);
+    expect(
+      yield* fs.exists(
+        path.join(brain.dir, BrainService.BRAIN_MERGED_DIR, "people", "ben-okafor-2026-12-16.md"),
+      ),
+    ).toBe(true);
+
+    for (let n = 0; n < BRAIN_LIMITS.proposalsPerDay; n++)
+      yield* brain.propose({
+        change: { type: "fact", entityId: "person:lena-fischer", text: `Fact ${n}` },
+        proposedBy: "thread-2",
+        why: "",
+      });
+    const capped = yield* brain
+      .propose({
+        change: { type: "fact", entityId: "person:lena-fischer", text: "One too many" },
+        proposedBy: "thread-2",
+        why: "",
+      })
+      .pipe(Effect.flip);
+    expect(capped.message).toMatch(/review queue/);
   }).pipe(Effect.provide(layer)),
 );
 

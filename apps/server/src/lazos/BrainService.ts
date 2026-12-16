@@ -15,20 +15,24 @@ import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import {
   applyChange,
   BRAIN_DIR_NAME,
+  BRAIN_LIMITS,
   BRAIN_INBOX_DIR,
   BRAIN_KINDS,
   type BrainWrite,
   dateOf,
   entityPath,
   idOfPath,
+  instructionRefusal,
   KIND_FOLDERS,
   keyIndex,
   linkKeys,
+  oneLine,
   parseEntity,
   parseProposal,
   seedFromAboutMe,
   serializeEntity,
   serializeProposal,
+  sizeRefusal,
 } from "@t3tools/shared/lazosBrain";
 import { ABOUT_ME_FILE_NAME } from "@t3tools/shared/replies";
 import * as Context from "effect/Context";
@@ -47,6 +51,8 @@ import { type BrainIndex, buildBrainIndex } from "./brainIndex.ts";
 
 /** Rejected proposals are kept for the later learning slice, never deleted. */
 export const BRAIN_REJECTED_DIR = "_rejected";
+/** A merged entity's file is set aside here, never deleted. */
+export const BRAIN_MERGED_DIR = "_merged";
 
 export class BrainFileError extends Schema.TaggedError<BrainFileError>()("BrainFileError", {
   path: Schema.String,
@@ -126,6 +132,9 @@ export const makeBrainStore = Effect.fn("BrainService.makeStore")(function* (dir
   const path = yield* Path.Path;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   const lock = yield* Semaphore.make(1);
+  // Rebuilds, invalidations and reads of the index take turns, so a stale rebuild can't replace
+  // a fresher one and no index is closed while a caller is still reading it.
+  const indexLock = yield* Semaphore.make(1);
   let loaded: Loaded | null = null;
 
   const fileError = (filePath: string, detail: string) => (cause: unknown) =>
@@ -162,7 +171,7 @@ export const makeBrainStore = Effect.fn("BrainService.makeStore")(function* (dir
     ),
   ).pipe(Effect.map((groups) => groups.flat()));
 
-  const load = Effect.fn("BrainService.load")(function* () {
+  const refresh = Effect.fn("BrainService.refresh")(function* () {
     const files = yield* entityFiles;
     const signature = files.map((file) => file.stamp).join("\n");
     const day = yield* today;
@@ -186,6 +195,10 @@ export const makeBrainStore = Effect.fn("BrainService.makeStore")(function* (dir
     return loaded;
   });
 
+  /** Runs `use` on the current Brain under the index lock; the index must not escape it. */
+  const withBrain = <A>(use: (brain: Loaded) => A) =>
+    refresh().pipe(Effect.map(use), indexLock.withPermits(1));
+
   const write = Effect.fn("BrainService.write")(function* (change: BrainWrite) {
     for (const entity of change.upserts) {
       const relative = entityPath(entity.id);
@@ -196,17 +209,31 @@ export const makeBrainStore = Effect.fn("BrainService.makeStore")(function* (dir
         Effect.mapError(fileError(filePath, "can't be written")),
       );
     }
+    const day = yield* today;
     for (const id of change.removes) {
       const relative = entityPath(id);
       if (relative === null) continue;
-      yield* fs.remove(path.join(dir, relative)).pipe(Effect.ignore);
+      const base = path.join(dir, BRAIN_MERGED_DIR, relative.replace(/\.md$/, `-${day}`));
+      let target = `${base}.md`;
+      for (let n = 2; yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false)); n++)
+        target = `${base}-${n}.md`;
+      yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.ignore);
+      yield* fs
+        .rename(path.join(dir, relative), target)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logError("LazOS Brain could not set aside a merged entity", { id, cause }),
+          ),
+        );
     }
     // Same size and second can hide a change from the signature; forget the cache instead.
-    loaded?.index.close();
-    loaded = null;
+    yield* Effect.sync(() => {
+      loaded?.index.close();
+      loaded = null;
+    }).pipe(indexLock.withPermits(1));
   });
 
-  return { dir, load, write, today, lock, fileError };
+  return { dir, withBrain, write, today, lock, fileError };
 });
 
 const make = Effect.gen(function* () {
@@ -217,16 +244,17 @@ const make = Effect.gen(function* () {
   const dir = path.join(config.lazosDir, BRAIN_DIR_NAME);
   const inboxDir = path.join(dir, BRAIN_INBOX_DIR);
   const store = yield* makeBrainStore(dir);
-  const { load, write, today, lock, fileError } = store;
+  const { withBrain, write, today, lock, fileError } = store;
+  const entitiesNow = withBrain((brain) => brain.entities);
 
   const search: BrainService["Service"]["search"] = Effect.fn("BrainService.search")(
     function* (input) {
-      return (yield* load()).index.search(input);
+      return yield* withBrain((brain) => brain.index.search(input));
     },
   );
 
   const get: BrainService["Service"]["get"] = Effect.fn("BrainService.get")(function* (id) {
-    const entity = (yield* load()).entities.get(id);
+    const entity = (yield* entitiesNow).get(id);
     if (entity === undefined)
       return yield* new BrainRequestError({ detail: `No Brain entity with id ${id}.` });
     return entity;
@@ -234,17 +262,17 @@ const make = Effect.gen(function* () {
 
   const related: BrainService["Service"]["related"] = Effect.fn("BrainService.related")(
     function* (entity) {
-      const { entities, index } = yield* load();
-      const ids = linkKeys(entity.keys, keyIndex(entities.values())).filter(
-        (id) => id !== entity.id,
+      return yield* withBrain(({ entities, index }) =>
+        linkKeys(entity.keys, keyIndex(entities.values()))
+          .filter((id) => id !== entity.id)
+          .flatMap((id) => index.hitOf(id) ?? []),
       );
-      return ids.flatMap((id) => index.hitOf(id) ?? []);
     },
   );
 
   const linkSignal: BrainService["Service"]["linkSignal"] = (signal) =>
-    load().pipe(
-      Effect.map(({ entities }) => linkKeys(signal.links, keyIndex(entities.values()))),
+    entitiesNow.pipe(
+      Effect.map((entities) => linkKeys(signal.links, keyIndex(entities.values()))),
       Effect.catchCause((cause) =>
         Effect.logWarning("LazOS Brain could not link a signal", { cause }).pipe(
           Effect.as([] as ReadonlyArray<string>),
@@ -284,15 +312,22 @@ const make = Effect.gen(function* () {
     why,
   }) {
     const day = yield* today;
-    const result = applyChange((yield* load()).entities, change, day);
+    const refusal = sizeRefusal(change, why) ?? instructionRefusal(change, why);
+    if (refusal !== null) return yield* new BrainRequestError({ detail: refusal });
+    const result = applyChange(yield* entitiesNow, change, day);
     if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
+    const fromToday = (yield* inbox).proposals.filter((entry) => entry.id.startsWith(`${day}-`));
+    if (fromToday.length >= BRAIN_LIMITS.proposalsPerDay)
+      return yield* new BrainRequestError({
+        detail: `The Brain review queue already holds ${BRAIN_LIMITS.proposalsPerDay} proposals from today; wait for the person to review them.`,
+      });
     const now = DateTime.formatIso(yield* DateTime.now);
     const suffix = (yield* Random.nextIntBetween(0, 36 ** 6)).toString(36).padStart(6, "0");
     const proposal: BrainProposal = {
       id: `${day}-${suffix}`,
       proposedAt: now,
       proposedBy,
-      why: why.trim(),
+      why: oneLine(why),
       change,
     };
     const filePath = proposalPath(proposal.id);
@@ -301,7 +336,7 @@ const make = Effect.gen(function* () {
       Effect.mapError(fileError(filePath, "can't be written")),
     );
     return proposal;
-  });
+  }, lock.withPermits(1));
 
   const review: BrainService["Service"]["review"] = Effect.fn("BrainService.review")(function* ({
     id,
@@ -329,10 +364,16 @@ const make = Effect.gen(function* () {
       return yield* new BrainRequestError({
         detail: "This proposal can't be read; edit it first.",
       });
-    const result = applyChange((yield* load()).entities, chosen, yield* today);
+    const result = applyChange(yield* entitiesNow, chosen, yield* today);
     if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
     yield* write(result);
-    yield* fs.remove(filePath).pipe(Effect.ignore);
+    yield* fs
+      .remove(filePath)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("LazOS Brain could not remove an approved proposal", { id, cause }),
+        ),
+      );
     return result.upserts.map((entity) => entity.id);
   }, lock.withPermits(1));
 
@@ -344,13 +385,13 @@ const make = Effect.gen(function* () {
         () => new BrainRequestError({ detail: `There is no ${aboutMePath} to seed from.` }),
       ),
     );
-    const result = seedFromAboutMe(text, (yield* load()).entities, yield* today);
+    const result = seedFromAboutMe(text, yield* entitiesNow, yield* today);
     yield* write(result);
     return { created: result.created, updated: result.updated };
   }).pipe(lock.withPermits(1));
 
   // Built once at start so the first search is fast and a broken file is logged early.
-  yield* load().pipe(
+  yield* entitiesNow.pipe(
     Effect.catchCause((cause) => Effect.logWarning("LazOS Brain could not load", { cause })),
   );
 

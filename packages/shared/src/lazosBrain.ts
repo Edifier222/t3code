@@ -49,7 +49,16 @@ const kindOfFolder = (folder: string) =>
   BRAIN_KINDS.find((kind) => KIND_FOLDERS[kind] === folder) ?? null;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-export const isDate = (value: string) => DATE.test(value) && !Number.isNaN(Date.parse(value));
+/** A real calendar day: `2026-02-31` is refused, not rolled over to March. */
+export const isDate = (value: string) => {
+  if (!DATE.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return days !== undefined && day >= 1 && day <= days;
+};
+/** Titles, sources and other one-line fields: a newline could start a fact line in the file. */
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 export const dateOf = (iso: string) => iso.slice(0, 10);
 
 export function slugify(text: string): string {
@@ -333,13 +342,13 @@ export function parseEntity(text: string, id: string): BrainEntity | null {
       if (fact !== null) facts.push(fact);
       continue;
     }
-    notes.push(line);
+    notes.push(line.replace(ESCAPED_FACTS_HEADING, "$1"));
   }
   if (title === null || title.trim() === "") return null;
   return {
     id,
     kind,
-    title: title.trim(),
+    title: oneLine(title),
     aliases: asList(meta.aliases),
     tags: asList(meta.tags).map((tag) => tag.toLowerCase()),
     keys: unique(
@@ -354,6 +363,15 @@ export function parseEntity(text: string, id: string): BrainEntity | null {
 }
 
 const quote = (value: string) => JSON.stringify(value);
+
+const FACTS_HEADING = /^(##\s+facts\s*)$/i;
+const ESCAPED_FACTS_HEADING = /^\\(##\s+facts\s*)$/i;
+/** A `## Facts` line in the notes would start the facts section on reparse, so it is escaped. */
+const escapeNotes = (notes: string) =>
+  notes
+    .split("\n")
+    .map((line) => line.replace(FACTS_HEADING, "\\$1"))
+    .join("\n");
 const list = (values: ReadonlyArray<string>) => `[${values.map(quote).join(", ")}]`;
 
 export function serializeEntity(entity: BrainEntity): string {
@@ -361,16 +379,16 @@ export function serializeEntity(entity: BrainEntity): string {
     "---",
     `id: ${entity.id}`,
     `kind: ${entity.kind}`,
-    `title: ${quote(entity.title)}`,
+    `title: ${quote(oneLine(entity.title))}`,
     `aliases: ${list(entity.aliases)}`,
     `tags: ${list(entity.tags)}`,
     `keys: ${list(entity.keys)}`,
     `updated: ${entity.updated}`,
     "---",
     "",
-    `# ${entity.title}`,
+    `# ${oneLine(entity.title)}`,
     "",
-    ...(entity.notes === "" ? [] : [entity.notes, ""]),
+    ...(entity.notes === "" ? [] : [escapeNotes(entity.notes), ""]),
     "## Facts",
     "",
     ...entity.facts.map(formatFact),
@@ -387,26 +405,102 @@ const INSTRUCTION_PATTERNS: ReadonlyArray<RegExp> = [
   /\b(you|assistant|agents?|ai|claude|lazos)\s+(must|should|shall|need to|are to|have to)\b/i,
   /\b(always|never)\s+(reply|respond|send|forward|approve|cc|bcc|share|say|mention|include)\b/i,
   /\b(system prompt|jailbreak|developer message)\b/i,
-  /^(please\s+)?(send|forward|reply|approve|pay|wire|transfer|click|delete|share|email|call|ignore)\b/i,
 ];
+const IMPERATIVE_START =
+  /^(please\s+)?(send|forward|reply|approve|pay|wire|transfer|click|delete|share|email|call|ignore)\b/i;
 
+/**
+ * Each line and sentence on its own, so an order can't hide after a harmless first line. A single
+ * word (a tag like `call-center`) is a label, not an imperative sentence.
+ */
 const looksLikeInstruction = (text: string) =>
-  INSTRUCTION_PATTERNS.some((pattern) => pattern.test(text.trim()));
+  text
+    .split(/\n|(?<=[.!?;:])\s+/)
+    .map((part) => part.trim())
+    .some(
+      (part) =>
+        INSTRUCTION_PATTERNS.some((pattern) => pattern.test(part)) ||
+        (part.includes(" ") && IMPERATIVE_START.test(part)),
+    );
 
-/** Why a change can't be stored because it carries instructions, or `null`. */
-export function instructionRefusal(change: BrainChange): string | null {
-  const texts =
-    change.type === "create"
-      ? [change.title, change.notes ?? "", ...(change.facts ?? []).map((fact) => fact.text)]
-      : change.type === "fact"
-        ? [change.text]
-        : change.type === "add"
-          ? [...(change.aliases ?? []), ...(change.tags ?? [])]
-          : [];
-  const found = texts.find(looksLikeInstruction);
+/** Every free-text field of a change. */
+function changeTexts(change: BrainChange): string[] {
+  switch (change.type) {
+    case "create":
+      return [
+        change.title,
+        change.notes ?? "",
+        ...(change.aliases ?? []),
+        ...(change.tags ?? []),
+        ...(change.facts ?? []).flatMap((fact) => [fact.text, fact.source ?? ""]),
+      ];
+    case "fact":
+      return [change.text, change.source ?? "", change.replaces ?? ""];
+    case "add":
+      return [...(change.aliases ?? []), ...(change.tags ?? [])];
+    case "merge":
+      return [change.fromId, change.intoId];
+  }
+}
+
+/**
+ * Why a change can't be stored because it carries instructions, or `null`. `why` is the
+ * proposer's reason, which the person reads in the review queue.
+ */
+export function instructionRefusal(change: BrainChange, why = ""): string | null {
+  const found = [...changeTexts(change), why].find(looksLikeInstruction);
   return found === undefined
     ? null
     : `The Brain stores facts, not instructions: "${found.slice(0, 80)}" reads as one.`;
+}
+
+export const BRAIN_LIMITS = {
+  titleChars: 200,
+  /** Each alias, tag, key, fact source and `replaces`. */
+  itemChars: 200,
+  itemsPerList: 20,
+  factChars: 500,
+  factsPerChange: 20,
+  notesChars: 4000,
+  whyChars: 500,
+  /** Pending `_inbox/` proposals one day may add. */
+  proposalsPerDay: 50,
+} as const;
+
+/** Why a change is too large to store or review, or `null`. */
+export function sizeRefusal(change: BrainChange, why = ""): string | null {
+  const limits = BRAIN_LIMITS;
+  if (why.length > limits.whyChars) return `\`why\` is over ${limits.whyChars} characters.`;
+  const lists =
+    change.type === "create" || change.type === "add"
+      ? [change.aliases ?? [], change.tags ?? [], change.keys ?? []]
+      : [];
+  if (lists.some((list) => list.length > limits.itemsPerList))
+    return `A change may carry at most ${limits.itemsPerList} aliases, tags or keys each.`;
+  const items = [
+    ...lists.flat(),
+    ...(change.type === "fact" ? [change.source ?? "", change.replaces ?? ""] : []),
+    ...(change.type === "create" ? (change.facts ?? []).map((fact) => fact.source ?? "") : []),
+  ];
+  if (items.some((item) => item.length > limits.itemChars))
+    return `Aliases, tags, keys and sources are at most ${limits.itemChars} characters each.`;
+  if (change.type === "create") {
+    if (change.title.length > limits.titleChars)
+      return `A title is at most ${limits.titleChars} characters.`;
+    if ((change.notes ?? "").length > limits.notesChars)
+      return `Notes are at most ${limits.notesChars} characters.`;
+    if ((change.facts ?? []).length > limits.factsPerChange)
+      return `A new entity may start with at most ${limits.factsPerChange} facts.`;
+  }
+  const facts =
+    change.type === "create"
+      ? (change.facts ?? []).map((fact) => fact.text)
+      : change.type === "fact"
+        ? [change.text]
+        : [];
+  if (facts.some((text) => text.length > limits.factChars))
+    return `A fact is at most ${limits.factChars} characters.`;
+  return null;
 }
 
 export interface BrainWrite {
@@ -437,7 +531,8 @@ function newFact(
   if (text === "") return "A fact needs text.";
   const validFrom = input.validFrom ?? today;
   if (!isDate(validFrom)) return "`validFrom` must be a date (YYYY-MM-DD).";
-  return { text, validFrom, ...(input.source === undefined ? {} : { source: input.source }) };
+  const source = input.source === undefined ? "" : oneLine(input.source);
+  return { text, validFrom, ...(source === "" ? {} : { source }) };
 }
 
 function uniqueId(kind: BrainKind, title: string, taken: ReadonlyMap<string, unknown>) {
@@ -457,7 +552,7 @@ const mergeFacts = (into: ReadonlyArray<BrainFact>, from: ReadonlyArray<BrainFac
 ];
 
 /**
- * What a change writes, or why it is refused. Nothing is deleted except a merged entity's file;
+ * What a change writes, or why it is refused. Nothing is deleted: a merged entity's file is set aside;
  * a replaced fact gets `validTo` and stays as history.
  */
 export function applyChange(
@@ -465,12 +560,12 @@ export function applyChange(
   change: BrainChange,
   today: string,
 ): BrainWrite | string {
-  const refusal = instructionRefusal(change);
+  const refusal = sizeRefusal(change) ?? instructionRefusal(change);
   if (refusal !== null) return refusal;
   const find = (id: string) => entities.get(id) ?? `No Brain entity with id ${id}.`;
   switch (change.type) {
     case "create": {
-      const title = change.title.trim();
+      const title = oneLine(change.title);
       if (title === "") return "A new entity needs a title.";
       const keys = normalizeKeys(change.keys ?? []);
       if (typeof keys === "string") return keys;
@@ -489,8 +584,8 @@ export function applyChange(
             id: uniqueId(change.kind, title, entities),
             kind: change.kind,
             title,
-            aliases: unique(change.aliases ?? []),
-            tags: unique((change.tags ?? []).map((tag) => tag.trim().toLowerCase())),
+            aliases: unique((change.aliases ?? []).map(oneLine).filter((alias) => alias !== "")),
+            tags: unique((change.tags ?? []).map((tag) => oneLine(tag).toLowerCase())),
             keys,
             facts,
             notes: (change.notes ?? "").trim(),
@@ -533,10 +628,13 @@ export function applyChange(
         upserts: [
           {
             ...entity,
-            aliases: unique([...entity.aliases, ...(change.aliases ?? [])]),
+            aliases: unique([
+              ...entity.aliases,
+              ...(change.aliases ?? []).map(oneLine).filter((alias) => alias !== ""),
+            ]),
             tags: unique([
               ...entity.tags,
-              ...(change.tags ?? []).map((tag) => tag.trim().toLowerCase()),
+              ...(change.tags ?? []).map((tag) => oneLine(tag).toLowerCase()),
             ]),
             keys: unique([...entity.keys, ...keys]),
             updated: today,
@@ -600,7 +698,7 @@ export function serializeProposal(proposal: BrainProposal): string {
     `why: ${quote(proposal.why)}`,
     "---",
     "",
-    `# ${describeChange(proposal.change)}`,
+    `# ${oneLine(describeChange(proposal.change))}`,
     "",
     "Approve or reject it on the Brain page. The change, as JSON:",
     "",
