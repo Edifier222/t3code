@@ -10,6 +10,12 @@ import {
   liveCards,
   MAX_BUILD_ATTEMPTS,
 } from "@t3tools/shared/board";
+import {
+  failingJobs,
+  type JobSummary,
+  type LazosRunEntry,
+  summarizeJobs,
+} from "@t3tools/shared/lazosRuns";
 import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
 
 import { threadState } from "../board/boardModel";
@@ -92,6 +98,12 @@ export type NeedsYouItem =
       readonly thread: HomeThread | null;
     }
   | {
+      readonly kind: "job-failing";
+      readonly key: string;
+      readonly at: string;
+      readonly summary: JobSummary;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -105,7 +117,7 @@ export type NeedsYouItem =
  * A done FYI item comes back when it changes, because its key carries what changed.
  */
 export function needsAnswer(item: NeedsYouItem): boolean {
-  return item.kind !== "card" && item.kind !== "usage-limit";
+  return item.kind !== "card" && item.kind !== "usage-limit" && item.kind !== "job-failing";
 }
 
 /** 0: an agent is stopped on you. 1: something broke or waits on your call. 2: drafts. */
@@ -117,6 +129,7 @@ function urgency(item: NeedsYouItem): number {
     case "send-failed":
     case "card":
     case "usage-limit":
+    case "job-failing":
       return 1;
     case "drafts":
       return 2;
@@ -151,6 +164,8 @@ export interface HomeSources {
   readonly replies: RepliesFile | null;
   readonly board: BoardFile | null;
   readonly tasks: ReadonlyArray<HomeTask>;
+  /** The LazOS run ledger; `null` while it is loading or unreadable. */
+  readonly runs: ReadonlyArray<LazosRunEntry> | null;
 }
 
 function cardsByThread(board: BoardFile | null): Map<string, BoardCard> {
@@ -266,6 +281,18 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
         .sort((a, b) => instant(b) - instant(a))[0]!,
       resetAt: resets[0] ?? null,
       threads: limited,
+    });
+  }
+
+  // A job that keeps failing; a new failure brings a done item back.
+  for (const summary of failingJobs(summarizeJobs(sources.runs ?? [], now, now))) {
+    const failure = summary.lastFailure;
+    if (failure === null) continue;
+    items.push({
+      kind: "job-failing",
+      key: `job-failing:${summary.job}:${failure.startedAt}`,
+      at: failure.endedAt ?? failure.startedAt,
+      summary,
     });
   }
 

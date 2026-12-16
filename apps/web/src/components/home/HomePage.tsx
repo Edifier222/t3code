@@ -14,6 +14,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
+import { failureGroups, type JobSummary, summarizeJobs } from "@t3tools/shared/lazosRuns";
 import type { Reply, ReplyResolution } from "@t3tools/shared/replies";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
@@ -69,6 +70,9 @@ const FIRST_VISIT_WINDOW_MS = 24 * 60 * 60_000;
 /** Thread requests whose details are loaded; the rest only link to their thread. */
 const DETAIL_LIMIT = 5;
 const TOP_DRAFTS = 3;
+/** The jobs table covers this window. */
+const JOBS_WINDOW_MS = 7 * 24 * 60 * 60_000;
+const TOP_ERRORS = 3;
 
 export function HomePage() {
   const gt = useGT();
@@ -98,6 +102,9 @@ export function HomePage() {
   );
 
   const running = runningItems(sources);
+  const weekAgo = new Date(nowMs - JOBS_WINDOW_MS).toISOString();
+  const jobs = summarizeJobs(sources.runs ?? [], weekAgo, sources.now);
+  const errors = failureGroups(sources.runs ?? [], weekAgo).slice(0, TOP_ERRORS);
   const catchUp = catchUpItems(sources, since);
   const withDetails = new Set(
     home.needsYou
@@ -217,6 +224,12 @@ export function HomePage() {
                 />
               ))}
             </Section>
+
+            {jobs.length > 0 ? (
+              <Section title={gt`Scheduled jobs this week`} count={jobs.length} empty="">
+                <JobsTable jobs={jobs} errors={errors} />
+              </Section>
+            ) : null}
           </div>
         </div>
       </div>
@@ -447,6 +460,42 @@ function NeedsYouRow({
         </Row>
       );
     }
+    case "job-failing": {
+      const { summary } = item;
+      return (
+        <Row
+          source={gt`Scheduled`}
+          title={jobLabel(summary.job, gt)}
+          age={age}
+          actions={
+            <>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void navigate({ to: "/settings/scheduled-tasks" })}
+              >
+                <T>Open scheduled tasks</T>
+              </Button>
+              {doneButton}
+            </>
+          }
+        >
+          <span className="text-xs text-destructive-foreground">
+            {gt`${plural({ count: summary.failingStreak }, { one: "Failed once", other: part`Failed ${{ count: summary.failingStreak }} times in a row` })}`}
+          </span>
+          {summary.lastFailure?.error !== undefined ? (
+            <span className="line-clamp-2 text-xs text-muted-foreground">
+              {summary.lastFailure.error}
+            </span>
+          ) : null}
+          {summary.retryAt !== null ? (
+            <span className="text-xs text-muted-foreground">
+              {gt`Runs again after the usage reset ${{ resetAt: formatUpcomingTimestamp(summary.retryAt, timestampFormat, nowMs, undefined, m) }}`}
+            </span>
+          ) : null}
+        </Row>
+      );
+    }
     case "usage-limit": {
       const count = item.threads.length;
       return (
@@ -484,6 +533,103 @@ function NeedsYouRow({
       );
     }
   }
+}
+
+function jobLabel(job: string, gt: ReturnType<typeof useGT>) {
+  switch (job) {
+    case "gmail-inbox":
+      return gt`Gmail inbox`;
+    case "slack-inbox":
+      return gt`Slack inbox`;
+    case "github-prs":
+      return gt`GitHub PRs`;
+    case "meeting-prep":
+      return gt`Meeting prep`;
+    default:
+      return job;
+  }
+}
+
+const formatTokens = (count: number) =>
+  new Intl.NumberFormat(undefined, { notation: "compact" }).format(count);
+
+/** Per LazOS job over the last week: runs, skips, missed slots and tokens, then the top errors. */
+function JobsTable({
+  jobs,
+  errors,
+}: {
+  jobs: ReadonlyArray<JobSummary>;
+  errors: ReturnType<typeof failureGroups>;
+}) {
+  const gt = useGT();
+  return (
+    <div className="flex flex-col gap-2">
+      <table className="w-full text-xs">
+        <thead className="text-muted-foreground">
+          <tr className="text-left">
+            <th className="py-1 font-normal">
+              <T>Job</T>
+            </th>
+            <th className="py-1 text-right font-normal">
+              <T>Runs</T>
+            </th>
+            <th className="py-1 text-right font-normal">
+              <T>Failed</T>
+            </th>
+            <th className="py-1 text-right font-normal">
+              <T>Skipped</T>
+            </th>
+            <th className="py-1 text-right font-normal">
+              <T>Missed</T>
+            </th>
+            <th className="py-1 text-right font-normal">
+              <T>Tokens in / out</T>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {jobs.map((job) => (
+            <tr key={job.job} className="border-t">
+              <td className="py-1">{jobLabel(job.job, gt)}</td>
+              <td className="py-1 text-right">{job.runs}</td>
+              <td
+                className={
+                  job.failed > 0 ? "py-1 text-right text-destructive-foreground" : "py-1 text-right"
+                }
+              >
+                {job.failed}
+              </td>
+              <td className="py-1 text-right">{job.skipped}</td>
+              <td className="py-1 text-right">{job.missed}</td>
+              <td className="py-1 text-right">
+                {job.runsWithUsage === 0
+                  ? "–"
+                  : `${formatTokens(job.inputTokens)} / ${formatTokens(job.outputTokens)}`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {errors.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">
+            <T>Errors this week</T>
+          </span>
+          {errors.map((group) => (
+            <div key={group.signature} className="flex min-w-0 gap-2 text-xs">
+              <span className="shrink-0 tabular-nums text-muted-foreground">×{group.count}</span>
+              <span className="min-w-0 flex-1 line-clamp-2">
+                {group.latest.error ?? group.signature}
+              </span>
+              <span className="shrink-0 text-muted-foreground">
+                {group.jobs.map((job) => jobLabel(job, gt)).join(", ")}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function sourceLabel(reply: Reply, gt: ReturnType<typeof useGT>) {

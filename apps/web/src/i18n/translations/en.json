@@ -12916,6 +12916,7 @@
   "38b0bf38be05fd3a": "No agents are working.",
   "bac20f36645cc1a0": "Catch-up",
   "8cae07ac9ba2d205": "Nothing finished since you last looked.",
+  "6bbbab9bba662e7d": "Scheduled jobs this week",
   "2b80cc36d570dea1": "Asks for your approval",
   "4e6eeb790936d49e": "Asks you a question",
   "9fd705fb67c5e385": "A plan is ready for your review",
@@ -12935,6 +12936,18 @@
   "9dcc294148a713e5": "Investigation finished: your turn",
   "e8e10ba07d54bcf0": [["step"], " agent waits on you"],
   "9f43c0e723e2d45f": "Waits on you",
+  "ca31a524af20ad2e": "Scheduled",
+  "6463d8e67d19fb84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Failed once",
+        "other": ["Failed ", ["count"], " times in a row"]
+      }
+    ]
+  ],
+  "5c6fcdd066a05648": ["Runs again after the usage reset ", ["resetAt"]],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -12950,13 +12963,16 @@
   "f922628c797fdeba": "Replies didn't change that.",
   "c05c4feb6d01de5f": "Sending failed.",
   "e3ab2e2511c53475": "Sending",
-  "ca31a524af20ad2e": "Scheduled",
   "44bb3fd2005f9a8a": "Reply sent",
   "768513bff54b3cd6": "Card done",
   "db1d5e4814c01f2a": "Run finished",
   "72dba8a6224b38cf": "Run failed",
   "e05682fd36bc217f": "Slack",
   "59d4f2401f511965": "Gmail",
+  "89aed0a349d94931": "Gmail inbox",
+  "e387f8a8317c22e2": "Slack inbox",
+  "87601561f483dcd1": "GitHub PRs",
+  "1f2846f343fbd277": "Meeting prep",
   "ca749b12449e9284": "Home",
   "0c142df0a7c6342f": "Couldn't read Replies. Drafts and sends may be missing here.",
   "c921f4af61cf768e": "Couldn't read the Board. Its cards may be missing here.",
@@ -12964,7 +12980,15 @@
   "d196bbded33998b4": "Mark done",
   "80406083dc14234b": "Open Replies",
   "9ee20f324c48d602": "Open Board",
+  "df91c0394c6d91d3": "Open scheduled tasks",
   "ed9036bba5a2e75b": "Open Usage",
+  "2803195059fa2d83": "Job",
+  "55c16b90d148827c": "Runs",
+  "1168d0b54232a485": "Failed",
+  "f4baf8deafbb227d": "Skipped",
+  "5a158bf07a2c0d7f": "Missed",
+  "660bde5f32abc8aa": "Tokens in / out",
+  "e894294b2ff495a3": "Errors this week",
   "dc856482d6366493": "The agent stopped. Open the thread to restart it.",
   "182049c015041be2": "Reopen",
   "1b9df41db3c78576": "This may already have been sent on Slack; check before retrying.",
@@ -22172,7 +22196,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Providers",
-  "f4baf8deafbb227d": "Skipped",
   "f938bb483eb3d189": "restarts last",
   "c7a96a282279387e": "update T3 Code on that machine",
   "4a537961b4c9ed6d": "not connected",

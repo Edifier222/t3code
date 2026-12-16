@@ -13240,6 +13240,7 @@
   "38b0bf38be05fd3a": "Keine Agenten arbeiten gerade.",
   "bac20f36645cc1a0": "Nachholen",
   "8cae07ac9ba2d205": "Seit deinem letzten Besuch ist nichts fertig geworden.",
+  "6bbbab9bba662e7d": "Geplante Jobs diese Woche",
   "2b80cc36d570dea1": "Bittet um deine Freigabe",
   "4e6eeb790936d49e": "Stellt dir eine Frage",
   "9fd705fb67c5e385": "Ein Plan wartet auf deine Prüfung",
@@ -13259,6 +13260,18 @@
   "9dcc294148a713e5": "Untersuchung fertig: du bist dran",
   "e8e10ba07d54bcf0": ["Agent für ", ["step"], " wartet auf dich"],
   "9f43c0e723e2d45f": "Wartet auf dich",
+  "ca31a524af20ad2e": "Geplant",
+  "6463d8e67d19fb84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Einmal fehlgeschlagen",
+        "other": [["count"], " Mal in Folge fehlgeschlagen"]
+      }
+    ]
+  ],
+  "5c6fcdd066a05648": ["Läuft nach dem Zurücksetzen des Nutzungslimits wieder ", ["resetAt"]],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13274,13 +13287,16 @@
   "f922628c797fdeba": "Replies hat das nicht geändert.",
   "c05c4feb6d01de5f": "Senden fehlgeschlagen.",
   "e3ab2e2511c53475": "Wird gesendet",
-  "ca31a524af20ad2e": "Geplant",
   "44bb3fd2005f9a8a": "Antwort gesendet",
   "768513bff54b3cd6": "Karte erledigt",
   "db1d5e4814c01f2a": "Ausführung beendet",
   "72dba8a6224b38cf": "Ausführung fehlgeschlagen",
   "e05682fd36bc217f": "Slack",
   "59d4f2401f511965": "Gmail",
+  "89aed0a349d94931": "Gmail-Posteingang",
+  "e387f8a8317c22e2": "Slack-Posteingang",
+  "87601561f483dcd1": "GitHub-PRs",
+  "1f2846f343fbd277": "Meeting-Vorbereitung",
   "ca749b12449e9284": "Start",
   "0c142df0a7c6342f": "Antworten konnten nicht gelesen werden. Entwürfe und Sendungen fehlen hier eventuell.",
   "c921f4af61cf768e": "Das Board konnte nicht gelesen werden. Seine Karten fehlen hier eventuell.",
@@ -13288,7 +13304,15 @@
   "d196bbded33998b4": "Als erledigt markieren",
   "80406083dc14234b": "Antworten öffnen",
   "9ee20f324c48d602": "Board öffnen",
+  "df91c0394c6d91d3": "Geplante Aufgaben öffnen",
   "ed9036bba5a2e75b": "Nutzung öffnen",
+  "2803195059fa2d83": "Job",
+  "55c16b90d148827c": "Läufe",
+  "1168d0b54232a485": "Fehlgeschlagen",
+  "f4baf8deafbb227d": "Übersprungen",
+  "5a158bf07a2c0d7f": "Verpasst",
+  "660bde5f32abc8aa": "Tokens ein / aus",
+  "e894294b2ff495a3": "Fehler diese Woche",
   "dc856482d6366493": "Der Agent wurde beendet. Öffne den Thread, um ihn neu zu starten.",
   "182049c015041be2": "Wieder öffnen",
   "1b9df41db3c78576": "Das wurde vielleicht schon über Slack gesendet. Prüfe es, bevor du es erneut versuchst.",
@@ -22521,7 +22545,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Anbieter",
-  "f4baf8deafbb227d": "Übersprungen",
   "f938bb483eb3d189": "startet zuletzt neu",
   "c7a96a282279387e": "T3 Code auf diesem Rechner aktualisieren",
   "4a537961b4c9ed6d": "nicht verbunden",

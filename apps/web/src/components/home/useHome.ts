@@ -1,5 +1,6 @@
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import { parseBoardFile } from "@t3tools/shared/board";
+import { parseRunsFile, RUNS_FILE_NAME } from "@t3tools/shared/lazosRuns";
 import { parseRepliesFile } from "@t3tools/shared/replies";
 import * as Schema from "effect/Schema";
 
@@ -31,10 +32,13 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     environment?.serverConfig,
   );
   const connected = scratchRoot !== null;
-  const repliesText = usePolledFile(
+  const repliesPath = connected ? (environment?.serverConfig?.repliesPath ?? null) : null;
+  // The ledger sits next to the replies file in the server's LazOS folder.
+  const runsText = usePolledFile(
     environmentId,
-    connected ? (environment?.serverConfig?.repliesPath ?? null) : null,
+    repliesPath === null ? null : repliesPath.replace(/[^\\/]+$/, RUNS_FILE_NAME),
   );
+  const repliesText = usePolledFile(environmentId, repliesPath);
   const boardText = usePolledFile(
     environmentId,
     boardFilePath(scratchRoot, environment?.serverConfig?.boardPath),
@@ -54,6 +58,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     replies: typeof repliesText === "string" ? parseRepliesFile(repliesText) : null,
     board: typeof boardText === "string" ? parseBoardFile(boardText) : null,
     tasks: tasksQuery.data?.tasks ?? [],
+    runs: typeof runsText === "string" ? parseRunsFile(runsText) : null,
   };
   const done = new Set(doneKeys);
   const markDone = (key: string) =>

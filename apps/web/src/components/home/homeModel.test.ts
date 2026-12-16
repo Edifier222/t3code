@@ -107,6 +107,7 @@ const sources = (patch: Partial<HomeSources>): HomeSources => ({
   replies: null,
   board: null,
   tasks: [],
+  runs: null,
   ...patch,
 });
 
@@ -185,6 +186,24 @@ describe("needsYouItems", () => {
     );
     const changed = { ...blocked, updatedAt: "2026-12-16T11:00:00.000Z" };
     expect(needsYouItems(sources({ board: boardFile(changed) }), done)).toHaveLength(1);
+  });
+
+  it("flags a scheduled job after three failures in a row, and again after a new failure", () => {
+    const failed = (startedAt: string) =>
+      ({ job: "gmail-inbox", startedAt, outcome: "failed", error: "Timed out" }) as const;
+    const runs = [
+      failed("2026-12-16T09:00:00.000Z"),
+      failed("2026-12-16T09:05:00.000Z"),
+      failed("2026-12-16T09:10:00.000Z"),
+    ];
+    expect(needsYouItems(sources({ runs: runs.slice(0, 2) }), new Set())).toEqual([]);
+    const [item] = needsYouItems(sources({ runs }), new Set());
+    expect(item?.kind).toBe("job-failing");
+    const done = new Set([item!.key]);
+    expect(needsYouItems(sources({ runs }), done)).toEqual([]);
+    expect(
+      needsYouItems(sources({ runs: [...runs, failed("2026-12-16T09:15:00.000Z")] }), done),
+    ).toHaveLength(1);
   });
 
   it("leaves out archived threads and FYI replies, and counts each draft for the badge", () => {

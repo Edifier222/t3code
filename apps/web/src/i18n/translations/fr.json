@@ -13191,6 +13191,7 @@
   "38b0bf38be05fd3a": "Aucun agent ne travaille.",
   "bac20f36645cc1a0": "Rattrapage",
   "8cae07ac9ba2d205": "Rien ne s’est terminé depuis votre dernière visite.",
+  "6bbbab9bba662e7d": "Tâches planifiées cette semaine",
   "2b80cc36d570dea1": "Demande votre approbation",
   "4e6eeb790936d49e": "Vous pose une question",
   "9fd705fb67c5e385": "Un plan attend votre relecture",
@@ -13210,6 +13211,21 @@
   "9dcc294148a713e5": "Investigation terminée : à vous",
   "e8e10ba07d54bcf0": ["L’agent ", ["step"], " vous attend"],
   "9f43c0e723e2d45f": "Vous attend",
+  "ca31a524af20ad2e": "Planifiée",
+  "6463d8e67d19fb84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "A échoué une fois",
+        "other": ["A échoué ", ["count"], " fois de suite"]
+      }
+    ]
+  ],
+  "5c6fcdd066a05648": [
+    "Reprendra après la réinitialisation de la limite d’utilisation ",
+    ["resetAt"]
+  ],
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13225,13 +13241,16 @@
   "f922628c797fdeba": "Replies n’a pas changé cela.",
   "c05c4feb6d01de5f": "L’envoi a échoué.",
   "e3ab2e2511c53475": "Envoi",
-  "ca31a524af20ad2e": "Planifiée",
   "44bb3fd2005f9a8a": "Réponse envoyée",
   "768513bff54b3cd6": "Carte terminée",
   "db1d5e4814c01f2a": "Exécution terminée",
   "72dba8a6224b38cf": "Exécution échouée",
   "e05682fd36bc217f": "Slack",
   "59d4f2401f511965": "Gmail",
+  "89aed0a349d94931": "Boîte Gmail",
+  "e387f8a8317c22e2": "Boîte Slack",
+  "87601561f483dcd1": "PR GitHub",
+  "1f2846f343fbd277": "Préparation de réunion",
   "ca749b12449e9284": "Accueil",
   "0c142df0a7c6342f": "Impossible de lire Réponses. Des brouillons et des envois peuvent manquer ici.",
   "c921f4af61cf768e": "Impossible de lire le tableau. Ses cartes peuvent manquer ici.",
@@ -13239,7 +13258,15 @@
   "d196bbded33998b4": "Marquer comme fait",
   "80406083dc14234b": "Ouvrir Réponses",
   "9ee20f324c48d602": "Ouvrir le tableau",
+  "df91c0394c6d91d3": "Ouvrir les tâches planifiées",
   "ed9036bba5a2e75b": "Ouvrir l’utilisation",
+  "2803195059fa2d83": "Tâche",
+  "55c16b90d148827c": "Exécutions",
+  "1168d0b54232a485": "Échecs",
+  "f4baf8deafbb227d": "Ignorés",
+  "5a158bf07a2c0d7f": "Manquées",
+  "660bde5f32abc8aa": "Jetons entrée / sortie",
+  "e894294b2ff495a3": "Erreurs cette semaine",
   "dc856482d6366493": "L’agent s’est arrêté. Ouvrez le fil pour le relancer.",
   "182049c015041be2": "Rouvrir",
   "1b9df41db3c78576": "Ce message a peut-être déjà été envoyé sur Slack ; vérifiez avant de réessayer.",
@@ -22553,7 +22580,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Fournisseurs",
-  "f4baf8deafbb227d": "Ignorés",
   "f938bb483eb3d189": "redémarre en dernier",
   "c7a96a282279387e": "mettez à jour T3 Code sur cette machine",
   "4a537961b4c9ed6d": "non connecté",
