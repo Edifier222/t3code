@@ -210,10 +210,22 @@ export const LazosSlackConfig = Schema.Struct({
 });
 export type LazosSlackConfig = typeof LazosSlackConfig.Type;
 
+/** An event-trigger job (GitHub PRs, meeting prep): off until the person turns its task on. */
+export const LazosTriggerJobConfig = Schema.Struct({
+  /** The T3 project at the job's folder in `<lazosDir>/agents`. */
+  projectId: Schema.String,
+  scheduledTaskId: Schema.optionalKey(Schema.String),
+  /** Meeting prep: whether the person turned it on, kept across the one-time tasks it places. */
+  enabled: Schema.optionalKey(Schema.Boolean),
+});
+export type LazosTriggerJobConfig = typeof LazosTriggerJobConfig.Type;
+
 export const LazosConfig = Schema.Struct({
   version: Schema.Literal(1),
   gmail: Schema.optionalKey(LazosGmailConfig),
   slack: Schema.optionalKey(LazosSlackConfig),
+  githubPrs: Schema.optionalKey(LazosTriggerJobConfig),
+  meetingPrep: Schema.optionalKey(LazosTriggerJobConfig),
   /** The T3 project at the `polish` folder, made the first time a draft is polished. */
   polishProjectId: Schema.optionalKey(Schema.String),
 });

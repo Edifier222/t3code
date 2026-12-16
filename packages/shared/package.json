@@ -668,6 +668,10 @@
       "types": "./src/replies.ts",
       "import": "./src/replies.ts"
     },
+    "./lazosRuns": {
+      "types": "./src/lazosRuns.ts",
+      "import": "./src/lazosRuns.ts"
+    },
     "./atomicWrite": {
       "types": "./src/atomicWrite.ts",
       "import": "./src/atomicWrite.ts"
