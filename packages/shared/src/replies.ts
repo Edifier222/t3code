@@ -9,6 +9,8 @@ import {
   RepliesFile,
   Reply,
   ReplyInput,
+  ReplyPolishing,
+  ReplyPolishRequest,
   ReplyResolution,
   ReplySendReport,
   ReplySource,
@@ -19,6 +21,10 @@ export {
   ReplySource,
   ReplyTab,
   ReplyKind,
+  ReplySort,
+  ReplyPolishMode,
+  ReplyPolishRequest,
+  ReplyPolishing,
   ReplyStatus,
   ReplyFrom,
   Reply,
@@ -39,8 +45,16 @@ type SendState =
   | "sendThreadId"
   | "sendStartedAt"
   | "sentMessageId"
-  | "sentAt";
-type ReplyState = SendState | "snoozedUntil" | "dismissReason" | "failReason" | "maybeSent";
+  | "sentAt"
+  | "saveAsDraft"
+  | "savedAsDraft";
+type ReplyState =
+  | SendState
+  | "snoozedUntil"
+  | "dismissReason"
+  | "failReason"
+  | "maybeSent"
+  | "polishing";
 
 function withoutState(reply: Reply): Omit<Reply, ReplyState> {
   const {
@@ -54,6 +68,9 @@ function withoutState(reply: Reply): Omit<Reply, ReplyState> {
     dismissReason: _reason,
     failReason: _fail,
     maybeSent: _maybe,
+    saveAsDraft: _asDraft,
+    savedAsDraft: _savedAsDraft,
+    polishing: _polishing,
     ...rest
   } = reply;
   return rest;
@@ -71,6 +88,9 @@ function stateOf(reply: Reply): Pick<Reply, ReplyState> {
     "dismissReason",
     "failReason",
     "maybeSent",
+    "saveAsDraft",
+    "savedAsDraft",
+    "polishing",
   ];
   return Object.fromEntries(
     keys.flatMap((key) => (reply[key] === undefined ? [] : [[key, reply[key]]])),
@@ -133,6 +153,23 @@ export function viewCounts(open: ReadonlyArray<Reply>): Record<ReplyView, number
   ) as Record<ReplyView, number>;
 }
 
+/** Sorting is a second axis over the views; `skip` replies are FYI, so they have no filter. */
+export const REPLY_SORT_FILTERS = ["any", "dispatch", "prep", "yours"] as const;
+export type ReplySortFilter = (typeof REPLY_SORT_FILTERS)[number];
+
+/** Replies sorted before sorting existed have no `sort` and show only under `any`. */
+export const inSort = (reply: Reply, filter: ReplySortFilter) =>
+  filter === "any" || reply.sort === filter;
+
+export function sortCounts(replies: ReadonlyArray<Reply>): Record<ReplySortFilter, number> {
+  return Object.fromEntries(
+    REPLY_SORT_FILTERS.map((filter) => [
+      filter,
+      replies.filter((reply) => inSort(reply, filter)).length,
+    ]),
+  ) as Record<ReplySortFilter, number>;
+}
+
 /** A send in flight: nothing an agent writes may change it. */
 export const isSendInFlight = (reply: Reply) =>
   reply.status === "approved" || reply.status === "sending";
@@ -144,13 +181,18 @@ export const isSendInFlight = (reply: Reply) =>
  */
 export function upsertReply(existing: Reply | undefined, input: ReplyInput, now: string): Reply {
   if (existing !== undefined && isSendInFlight(existing)) return existing;
-  const { hat, why, remindIfNoReply, messageId, threadTs, replyAll, ...fields } = input;
+  const { hat, sort, nextStep, why, remindIfNoReply, messageId, threadTs, replyAll, ...fields } =
+    input;
   const fresh: Reply = {
     ...fields,
+    // Skip means no action: it is shown with the FYI updates whatever kind the agent gave.
+    kind: sort === "skip" ? "fyi" : fields.kind,
     ...(messageId === undefined ? {} : { messageId }),
     ...(threadTs === undefined ? {} : { threadTs }),
     ...(replyAll === undefined ? {} : { replyAll }),
     ...(hat === undefined ? {} : { hat }),
+    ...(sort === undefined ? {} : { sort }),
+    ...(nextStep === undefined || nextStep.trim() === "" ? {} : { nextStep: nextStep.trim() }),
     why: why ?? [],
     remindIfNoReply: remindIfNoReply ?? false,
     status: "open",
@@ -164,6 +206,7 @@ export function upsertReply(existing: Reply | undefined, input: ReplyInput, now:
     ...stateOf(existing),
     status: existing.status,
     draft: existing.draft,
+    ...(existing.previousDraft === undefined ? {} : { previousDraft: existing.previousDraft }),
     remindIfNoReply: existing.remindIfNoReply,
   };
 }
@@ -176,9 +219,12 @@ export function resolveReply(
 ): Reply | string {
   if (reply.status === "sending")
     return "This reply is being sent now. Wait for it to be sent or to fail.";
+  if (resolution.saveAsDraft === true && reply.source !== "slack")
+    return "Only a Slack reply can be saved as a Slack draft.";
+  const draftChanged = resolution.draft !== undefined && resolution.draft !== reply.draft;
   const base: Reply = {
     ...withoutState(reply),
-    ...(resolution.draft === undefined ? {} : { draft: resolution.draft }),
+    ...(draftChanged ? { draft: resolution.draft, previousDraft: reply.draft } : {}),
     ...(resolution.remindIfNoReply === undefined
       ? {}
       : { remindIfNoReply: resolution.remindIfNoReply }),
@@ -187,10 +233,22 @@ export function resolveReply(
   };
   switch (resolution.action) {
     case "approve":
-      return { ...base, status: "approved", approvedAt: now, approvedBy: "user" };
+      return {
+        ...base,
+        status: "approved",
+        approvedAt: now,
+        approvedBy: "user",
+        ...(resolution.saveAsDraft === true ? { saveAsDraft: true } : {}),
+      };
     case "retry":
       return reply.status === "failed"
-        ? { ...base, status: "approved", approvedAt: now, approvedBy: "user" }
+        ? {
+            ...base,
+            status: "approved",
+            approvedAt: now,
+            approvedBy: "user",
+            ...(reply.saveAsDraft === true ? { saveAsDraft: true } : {}),
+          }
         : "Only a reply that failed to send can be retried.";
     case "answered":
       return { ...base, status: "sent", sentAt: now };
@@ -206,9 +264,109 @@ export function resolveReply(
         : "Snoozing needs `snoozedUntil` as an ISO 8601 time.";
     case "reopen":
       return { ...base, status: "open" };
-    case "edit":
-      return { ...base, ...stateOf(reply) };
+    case "edit": {
+      // The person's own edit wins over a polish still at work on the old draft.
+      const { polishing: _polishing, ...state } = stateOf(reply);
+      return { ...base, ...(draftChanged ? state : stateOf(reply)) };
+    }
   }
+}
+
+/** A polish thread that has not answered by then no longer shows as at work. */
+export const POLISH_TIMEOUT_MS = 3 * 60_000;
+
+export function isPolishing(reply: Reply, now: string): boolean {
+  if (reply.polishing === undefined) return false;
+  const started = instant(reply.polishing.startedAt);
+  return !Number.isNaN(started) && instant(now) - started < POLISH_TIMEOUT_MS;
+}
+
+/** The reply with a polish thread at work on it, or why it can't be polished now. */
+export function beginPolish(
+  reply: Reply,
+  request: ReplyPolishRequest,
+  threadId: string,
+  now: string,
+): Reply | string {
+  if (effectiveStatus(reply, now) !== "open" || reply.kind !== "reply")
+    return "Only an open reply can be polished.";
+  if (isPolishing(reply, now)) return "This draft is already being polished.";
+  const instruction = request.instruction?.trim() ?? "";
+  const context = request.context?.trim() ?? "";
+  if (request.mode === "revise" && instruction === "") return "Say how to revise the draft.";
+  return {
+    ...reply,
+    polishing: {
+      mode: request.mode,
+      ...(request.mode === "revise" ? { instruction } : {}),
+      ...(context === "" ? {} : { context }),
+      threadId,
+      startedAt: now,
+    },
+    updatedAt: now,
+  };
+}
+
+/**
+ * A polish thread's new draft. Only the thread the server started for this polish may give one,
+ * only while the reply is still open, and it changes the draft and nothing else: never the status.
+ */
+export function applyPolishedDraft(
+  reply: Reply,
+  draft: string,
+  fromThreadId: string,
+  now: string,
+): Reply | string {
+  if (reply.polishing?.threadId !== fromThreadId)
+    return "Only the thread LazOS started to polish this reply can change its draft.";
+  if (reply.status !== "open") return "The reply is no longer open, so its draft stays.";
+  if (draft.trim() === "") return "The new draft is empty.";
+  const { polishing: _polishing, ...rest } = reply;
+  return { ...rest, draft, previousDraft: reply.draft, updatedAt: now };
+}
+
+/** Clears a polish that could not start, so the page stops showing it. */
+export function cancelPolish(reply: Reply, threadId: string, now: string): Reply {
+  if (reply.polishing?.threadId !== threadId) return reply;
+  const { polishing: _polishing, ...rest } = reply;
+  return { ...rest, updatedAt: now };
+}
+
+export const DRAFT_EDITS_FILE_NAME = "draft-edits.jsonl";
+
+/** One line of `<lazosDir>/draft-edits.jsonl`, which the later Brain learning reads. */
+export interface DraftEdit {
+  readonly at: string;
+  readonly replyId: string;
+  readonly source: ReplySource;
+  readonly by: "user" | "polish" | "revise";
+  readonly old: string;
+  readonly new: string;
+  readonly instruction?: string;
+  readonly context?: string;
+}
+
+/**
+ * The log line for a draft change between two versions of a reply, or `null` when none. `polish`
+ * is the polish that made the change; without it the change is the person's own.
+ */
+export function draftEdit(
+  before: Reply,
+  after: Reply,
+  now: string,
+  polish?: ReplyPolishing,
+): DraftEdit | null {
+  if (before.draft === after.draft) return null;
+  return {
+    at: now,
+    replyId: after.id,
+    source: after.source,
+    by: polish?.mode ?? "user",
+    old: before.draft,
+    new: after.draft,
+    ...(polish?.instruction === undefined ? {} : { instruction: polish.instruction }),
+    ...(polish?.context === undefined ? {} : { context: polish.context }),
+  };
 }
 
 /** Sends that never report back (the thread died or was stopped) fail after this long. */
@@ -224,6 +382,8 @@ const SLACK_TS = /^\d+\.\d+$/;
 /** Why the sender must not send this approved reply, or `null` when it may. */
 export function sendRefusal(reply: Reply): string | null {
   if (reply.approvedBy !== "user") return "Approve it in Replies to send it.";
+  if (reply.saveAsDraft === true && reply.source !== "slack")
+    return "Only a Slack reply can be saved as a Slack draft.";
   switch (reply.source) {
     case "gmail":
       if (!GMAIL_ID.test(reply.sourceRef) || !GMAIL_ID.test(reply.messageId ?? ""))
@@ -275,6 +435,23 @@ export function expireStaleSend(reply: Reply, now: string): Reply {
 const normalizeBody = (text: string) => text.replace(/\r/g, "").replace(/\s+/g, " ").trim();
 
 /**
+ * A Slack draft returns only a link to its channel, so the report names the channel and thread
+ * passed and the exact text; nothing is posted, and the person sends it from Slack.
+ */
+function recordDraftReport(reply: Reply, report: ReplySendReport, now: string): Reply {
+  if (report.sentBody === undefined)
+    return failed(reply, "The draft step didn't report what it saved", now);
+  if (report.channelId !== reply.sourceRef)
+    return failed(reply, "Slack saved the draft in a different conversation than the reply's", now);
+  if (report.threadTs !== reply.threadTs)
+    return failed(reply, "Slack saved the draft outside the reply's thread", now);
+  if (normalizeBody(report.sentBody) !== normalizeBody(reply.draft))
+    return failed(reply, "The saved draft doesn't match the approved text", now);
+  const { failReason: _fail, maybeSent: _maybe, ...rest } = reply;
+  return { ...rest, status: "sent", savedAsDraft: true, sentAt: now, updatedAt: now };
+}
+
+/**
  * Gmail may add the signature and the quoted original after the text, so what was sent only has
  * to start with the approved draft. Slack sends read nothing back: the report must name the
  * reply's own channel and thread, and exactly the approved text. A late report still counts: the
@@ -284,6 +461,7 @@ export function recordSendReport(reply: Reply, report: ReplySendReport, now: str
   const service = reply.source === "slack" ? "Slack" : "Gmail";
   if (report.error !== undefined && report.error.trim() !== "")
     return reply.status === "sending" ? failed(reply, report.error.trim(), now) : reply;
+  if (reply.saveAsDraft === true) return recordDraftReport(reply, report, now);
   if (report.sentBody === undefined)
     return failed(reply, `The send step didn't report what ${service} sent`, now);
   if (reply.source === "slack") {

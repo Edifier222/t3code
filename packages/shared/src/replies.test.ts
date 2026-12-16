@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  applyPolishedDraft,
+  beginPolish,
   claimForSending,
+  draftEdit,
   effectiveStatus,
   expireStaleSend,
   parseRepliesFile,
   type Reply,
   type ReplyInput,
+  isPolishing,
   recordSendReport,
   resolveReply,
+  sortCounts,
   upsertReply,
 } from "./replies.ts";
 
@@ -243,5 +248,154 @@ describe("sending on Slack", () => {
     expect(expireStaleSend({ ...sending, source: "gmail" }, "2026-12-16T10:15:00Z").maybeSent).toBe(
       undefined,
     );
+  });
+});
+
+describe("sorting", () => {
+  const now = "2026-12-16T10:00:00Z";
+
+  it("keeps the sort and next step, and shows a skipped message as FYI", () => {
+    const sorted = upsertReply(
+      undefined,
+      input({ sort: "prep", nextStep: "  Add the Q3 number, then send " }),
+      now,
+    );
+    expect(sorted.sort).toBe("prep");
+    expect(sorted.nextStep).toBe("Add the Q3 number, then send");
+    expect(upsertReply(undefined, input({ sort: "skip" }), now).kind).toBe("fyi");
+  });
+
+  it("counts every reply under any, and unsorted ones under no sort", () => {
+    const replies = [
+      upsertReply(undefined, input({ id: "a", sort: "dispatch" }), now),
+      upsertReply(undefined, input({ id: "b", sort: "yours" }), now),
+      upsertReply(undefined, input({ id: "c" }), now),
+    ];
+    expect(sortCounts(replies)).toEqual({ any: 3, dispatch: 1, prep: 0, yours: 1 });
+  });
+});
+
+describe("polishing", () => {
+  const now = "2026-12-16T10:00:00Z";
+  const later = "2026-12-16T10:01:00Z";
+  const open = upsertReply(undefined, input(), now);
+  const polishing = beginPolish(
+    open,
+    { mode: "revise", instruction: " shorter ", context: "Budget is approved" },
+    "thread-polish-1",
+    now,
+  ) as Reply;
+
+  it("starts only on an open reply, once at a time, and revise needs an instruction", () => {
+    expect(polishing.polishing).toEqual({
+      mode: "revise",
+      instruction: "shorter",
+      context: "Budget is approved",
+      threadId: "thread-polish-1",
+      startedAt: now,
+    });
+    expect(isPolishing(polishing, later)).toBe(true);
+    expect(isPolishing(polishing, "2026-12-16T10:03:00Z")).toBe(false);
+    expect(beginPolish(polishing, { mode: "polish" }, "t2", later)).toBe(
+      "This draft is already being polished.",
+    );
+    expect(beginPolish(open, { mode: "revise", instruction: " " }, "t2", later)).toBe(
+      "Say how to revise the draft.",
+    );
+    const dismissed = resolveReply(open, { action: "dismiss" }, now) as Reply;
+    expect(beginPolish(dismissed, { mode: "polish" }, "t2", later)).toBe(
+      "Only an open reply can be polished.",
+    );
+  });
+
+  it("lets only its own thread change the draft, keeps it open, and keeps the old draft", () => {
+    expect(applyPolishedDraft(polishing, "Short.", "another-thread", later)).toBe(
+      "Only the thread LazOS started to polish this reply can change its draft.",
+    );
+    const polished = applyPolishedDraft(polishing, "Short.", "thread-polish-1", later) as Reply;
+    expect(polished.status).toBe("open");
+    expect(polished.approvedBy).toBeUndefined();
+    expect(polished.draft).toBe("Short.");
+    expect(polished.previousDraft).toBe("Thursday works.");
+    expect(polished.polishing).toBeUndefined();
+    expect(draftEdit(polishing, polished, later, polishing.polishing)).toEqual({
+      at: later,
+      replyId: "r1",
+      source: "gmail",
+      by: "revise",
+      old: "Thursday works.",
+      new: "Short.",
+      instruction: "shorter",
+      context: "Budget is approved",
+    });
+  });
+
+  it("never changes a reply the person approved or edited meanwhile", () => {
+    const approved = resolveReply(polishing, { action: "approve" }, later) as Reply;
+    expect(applyPolishedDraft(approved, "Short.", "thread-polish-1", later)).toEqual(
+      expect.any(String),
+    );
+    const edited = resolveReply(polishing, { action: "edit", draft: "Mine" }, later) as Reply;
+    expect(edited.polishing).toBeUndefined();
+    expect(edited.previousDraft).toBe("Thursday works.");
+    expect(draftEdit(polishing, edited, later)?.by).toBe("user");
+    expect(applyPolishedDraft(edited, "Short.", "thread-polish-1", later)).toEqual(
+      expect.any(String),
+    );
+  });
+});
+
+describe("saving to Slack drafts", () => {
+  const now = "2026-12-16T10:00:00Z";
+  const slackReply = upsertReply(
+    undefined,
+    input({
+      id: "slack:C123:1700000000.000100",
+      source: "slack",
+      sourceRef: "C123",
+      messageId: "1700000000.000200",
+      threadTs: "1700000000.000100",
+      from: { name: "Jordan Patel", address: "U9" },
+    }),
+    now,
+  );
+
+  it("is approved by the person, only for Slack, and kept on retry", () => {
+    expect(
+      resolveReply(
+        upsertReply(undefined, input(), now),
+        { action: "approve", saveAsDraft: true },
+        now,
+      ),
+    ).toBe("Only a Slack reply can be saved as a Slack draft.");
+    const approved = resolveReply(
+      slackReply,
+      { action: "approve", saveAsDraft: true },
+      now,
+    ) as Reply;
+    expect(approved.approvedBy).toBe("user");
+    expect(approved.saveAsDraft).toBe(true);
+    const failed = { ...approved, status: "failed" as const };
+    expect((resolveReply(failed, { action: "retry" }, now) as Reply).saveAsDraft).toBe(true);
+    expect((resolveReply(failed, { action: "reopen" }, now) as Reply).saveAsDraft).toBeUndefined();
+  });
+
+  it("is marked saved when the report names the channel, thread and approved text", () => {
+    const approved = resolveReply(
+      slackReply,
+      { action: "approve", saveAsDraft: true },
+      now,
+    ) as Reply;
+    const sending = claimForSending(approved, "thread-draft-1", now) as Reply;
+    const report = {
+      sentBody: "Thursday works.",
+      channelId: "C123",
+      threadTs: "1700000000.000100",
+    };
+    const saved = recordSendReport(sending, report, now);
+    expect(saved.status).toBe("sent");
+    expect(saved.savedAsDraft).toBe(true);
+    expect(recordSendReport(sending, { ...report, channelId: "C9" }, now).status).toBe("failed");
+    expect(recordSendReport(sending, { ...report, sentBody: "Other" }, now).status).toBe("failed");
   });
 });

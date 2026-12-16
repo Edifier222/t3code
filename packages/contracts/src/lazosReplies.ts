@@ -30,6 +30,35 @@ export const ReplyStatus = Schema.Literals([
 ]);
 export type ReplyStatus = typeof ReplyStatus.Type;
 
+/**
+ * What LazOS can do with a reply once the person approves: `dispatch` (the draft is ready to
+ * send), `prep` (material is ready but the person must add judgment), `yours` (only the person
+ * can do it), `skip` (no action; shown as FYI).
+ */
+export const ReplySort = Schema.Literals(["dispatch", "prep", "yours", "skip"]);
+export type ReplySort = typeof ReplySort.Type;
+
+export const ReplyPolishMode = Schema.Literals(["polish", "revise"]);
+export type ReplyPolishMode = typeof ReplyPolishMode.Type;
+
+/** What the person asked for when they tapped Polish or Revise. */
+export const ReplyPolishRequest = Schema.Struct({
+  mode: ReplyPolishMode,
+  /** Revise only: the person's own instruction, such as "shorter". */
+  instruction: Schema.optionalKey(Schema.String),
+  /** Facts the agent lacks, from the "Add context" line. */
+  context: Schema.optionalKey(Schema.String),
+});
+export type ReplyPolishRequest = typeof ReplyPolishRequest.Type;
+
+/** A polish thread at work on the draft; only that thread may change it. */
+export const ReplyPolishing = Schema.Struct({
+  ...ReplyPolishRequest.fields,
+  threadId: Schema.String,
+  startedAt: Schema.String,
+});
+export type ReplyPolishing = typeof ReplyPolishing.Type;
+
 export const ReplyFrom = Schema.Struct({ name: Schema.String, address: Schema.String });
 
 export const Reply = Schema.Struct({
@@ -49,10 +78,16 @@ export const Reply = Schema.Struct({
   tab: ReplyTab,
   kind: ReplyKind,
   hat: Schema.optionalKey(Schema.String),
+  sort: Schema.optionalKey(ReplySort),
+  /** The suggested next step, in one line. */
+  nextStep: Schema.optionalKey(Schema.String),
   /** What they want, in one line. */
   wants: Schema.String,
   body: Schema.String,
   draft: Schema.String,
+  /** The draft before its last change, so the person can go back to it. */
+  previousDraft: Schema.optionalKey(Schema.String),
+  polishing: Schema.optionalKey(ReplyPolishing),
   why: Schema.Array(Schema.String),
   remindIfNoReply: Schema.Boolean,
   status: ReplyStatus,
@@ -61,6 +96,10 @@ export const Reply = Schema.Struct({
   approvedAt: Schema.optionalKey(Schema.String),
   /** Set only by the person's own decision in Replies; the sender claims nothing else. */
   approvedBy: Schema.optionalKey(Schema.Literal("user")),
+  /** Slack only: the approval was to save it to the person's Slack drafts, not to post it. */
+  saveAsDraft: Schema.optionalKey(Schema.Boolean),
+  /** Sent to the person's Slack drafts rather than posted; they send it from Slack. */
+  savedAsDraft: Schema.optionalKey(Schema.Boolean),
   /** The thread the server started to send it. */
   sendThreadId: Schema.optionalKey(Schema.String),
   sendStartedAt: Schema.optionalKey(Schema.String),
@@ -97,6 +136,8 @@ export const ReplyInput = Schema.Struct({
   tab: ReplyTab,
   kind: ReplyKind,
   hat: Schema.optional(Schema.String),
+  sort: Schema.optional(ReplySort),
+  nextStep: Schema.optional(Schema.String),
   wants: Schema.String,
   body: Schema.String,
   draft: Schema.String,
@@ -127,6 +168,8 @@ export const ReplyResolution = Schema.Struct({
   snoozedUntil: Schema.optional(Schema.String),
   dismissReason: Schema.optional(Schema.String),
   remindIfNoReply: Schema.optional(Schema.Boolean),
+  /** Approve only, on a Slack reply: save it to the person's Slack drafts instead of posting. */
+  saveAsDraft: Schema.optional(Schema.Boolean),
 });
 export type ReplyResolution = typeof ReplyResolution.Type;
 
@@ -162,6 +205,8 @@ export const LazosSlackConfig = Schema.Struct({
   ...LazosGmailConfig.fields,
   /** The person's own Slack user id: whose messages count as theirs. */
   userId: Schema.String,
+  /** The T3 project at the `slack-draft` folder, made the first time a reply is saved as a draft. */
+  draftProjectId: Schema.optionalKey(Schema.String),
 });
 export type LazosSlackConfig = typeof LazosSlackConfig.Type;
 
@@ -169,6 +214,8 @@ export const LazosConfig = Schema.Struct({
   version: Schema.Literal(1),
   gmail: Schema.optionalKey(LazosGmailConfig),
   slack: Schema.optionalKey(LazosSlackConfig),
+  /** The T3 project at the `polish` folder, made the first time a draft is polished. */
+  polishProjectId: Schema.optionalKey(Schema.String),
 });
 export type LazosConfig = typeof LazosConfig.Type;
 
@@ -184,6 +231,12 @@ export const LazosRepliesResolveResult = Schema.Struct({
   refused: Schema.Array(Schema.String),
 });
 export type LazosRepliesResolveResult = typeof LazosRepliesResolveResult.Type;
+
+export const LazosReplyPolishInput = Schema.Struct({
+  id: Schema.String,
+  request: ReplyPolishRequest,
+});
+export type LazosReplyPolishInput = typeof LazosReplyPolishInput.Type;
 
 export class LazosRepliesError extends Schema.TaggedError<LazosRepliesError>()(
   "LazosRepliesError",
