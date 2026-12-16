@@ -51,7 +51,7 @@ it("tells the inbox task to read about-me, draft in the person's voice, and neve
   const prompt = buildIngestPrompt({ aboutMePath: "/home/me/.t3/lazos/about-me.md" });
   expect(prompt).toContain("If /home/me/.t3/lazos/about-me.md exists, read it first");
   expect(prompt).toContain(
-    "in:inbox -category:promotions -category:social -category:forums newer_than:3d",
+    "in:inbox -category:promotions -category:social -category:forums -category:updates newer_than:3d",
   );
   expect(prompt).toContain("id `gmail:<threadId>`");
   expect(prompt).toContain("action `answered`");

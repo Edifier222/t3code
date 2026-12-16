@@ -45,7 +45,7 @@ export function buildIngestPrompt(input: { readonly aboutMePath: string }): stri
     "",
     `1. If ${input.aboutMePath} exists, read it first: it says who the person is, their team, their vendors and their tone.`,
     "2. Call `lazos_replies_list` with status open, then approved, sending, sent and failed, to see what Replies already holds.",
-    '3. Call Gmail `search_threads` with query "in:inbox -category:promotions -category:social -category:forums newer_than:3d" and pageSize 30. Read each candidate with `get_thread`.',
+    '3. Call Gmail `search_threads` with query "in:inbox -category:promotions -category:social -category:forums -category:updates newer_than:3d", pageSize 50 and view THREAD_VIEW_MINIMAL. Follow `nextPageToken` until there are no more pages (stop at 150 threads). Triage from sender, subject and snippet; call `get_thread` only on threads that may need a reply, and skip a thread already in Replies whose latest message id is unchanged.',
     "4. A message from the person has the SENT label. If the latest message in a thread already in Replies is from the person, call `lazos_reply_resolve` with action `answered` on it (the only action you have). Skip every other thread whose latest message is from the person.",
     "5. Skip spam, sales pitches, cold outreach, newsletters, notifications, no-reply or automated senders, and calendar invites. Skip a thread where the person is only Cc'd unless they are asked something directly.",
     "6. For each thread you keep, call `lazos_reply_upsert` with:",
