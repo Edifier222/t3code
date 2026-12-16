@@ -23,6 +23,8 @@
     "speech:catalog:sync": "node scripts/sync-speech-catalog.ts",
     "speech:catalog:check": "node scripts/sync-speech-catalog.ts --check",
     "lazos:seed-replies": "node scripts/lazos-seed-replies.ts",
+    "lazos:brain-seed": "node scripts/lazos-brain-seed.ts",
+    "lazos:brain-recall": "node scripts/lazos-brain-recall.ts",
     "test": "vp test run",
     "record:codex-replay": "bun scripts/record-codex-app-server-replay-fixture.ts",
     "record:claude-replay": "bun scripts/record-claude-agent-sdk-replay-fixture.ts",

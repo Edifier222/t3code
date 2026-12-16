@@ -5,7 +5,7 @@
  */
 import type { Reply } from "@t3tools/shared/replies";
 
-import { SORT_FIELD_LINES } from "./replyPrompts.ts";
+import { BRAIN_PROPOSE_LINE, brainTabLines, SORT_FIELD_LINES } from "./replyPrompts.ts";
 
 export const SLACK_TASK_TITLE = "LazOS: Slack";
 
@@ -101,13 +101,17 @@ export function buildSlackIngestPrompt(input: {
     "   - threadTs: the thread root's ts for a thread; for a channel mention not in a thread, the mention's own ts (the reply goes in its thread); leave it out for a DM or group DM message that is not in a thread (the reply goes in the conversation itself);",
     "   - messageId the latest inbound message's ts, receivedAt its time (ISO 8601);",
     "   - from (their display name, and their Slack user id as address), where (`#channel-name`, `DM` or `group DM`);",
-    "   - tab: `team` for the person's direct reports, `teams` for other people at the company, `vendors` for external service providers (Slack Connect), `other` for anyone else;",
+    ...brainTabLines(
+      "Slack user id",
+      "`team` for the person's direct reports, `teams` for other people at the company, `vendors` for external service providers (Slack Connect), `other` for anyone else",
+    ),
     "   - kind `fyi` when no reply is needed, else `reply`; wants (what they want, one line); body (their messages since the person's last one, trimmed);",
     ...SORT_FIELD_LINES,
     `   - draft: Slack style in the person's voice: short and casual, markdown allowed, no greeting line or sign-off. Before drafting, read 3 to 5 of the person's recent messages to that person or channel (search "from:${me} in:<#channel_id>" or read the DM) for their tone;`,
     "   - why: 2 or 3 short reasons for the draft, each citing its source (a message, the person's own message, about-me);",
     "   - replyAll false.",
     "   Upserting an existing id is safe: Replies keeps the person's own decisions and drafts.",
+    BRAIN_PROPOSE_LINE,
     "",
     "Never send, draft, schedule, react, or create anything in Slack in this task. End with one line: how many conversations you checked, added, marked answered and skipped.",
   ].join("\n");

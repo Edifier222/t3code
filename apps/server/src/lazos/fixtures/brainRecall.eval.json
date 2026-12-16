@@ -1,0 +1,40 @@
+{
+  "k": 5,
+  "minRecall": 0.9,
+  "cases": [
+    { "question": "who leads fraud investigations", "expected": ["person:maya-ortiz"] },
+    { "question": "maya.ortiz@example.com", "expected": ["person:maya-ortiz"] },
+    { "question": "who runs identity verification", "expected": ["person:ben-okafor"] },
+    { "question": "who owns payouts and Stripe", "expected": ["person:priya-nair"] },
+    { "question": "who is our account manager at ShieldOps", "expected": ["person:tom-reyes"] },
+    { "question": "who is the person's manager", "expected": ["person:sam-carter"] },
+    {
+      "question": "which vendor does identity verification",
+      "expected": ["org:verifyly"],
+      "kinds": ["org"]
+    },
+    { "question": "outsourced review team overnight queue", "expected": ["org:shieldops"] },
+    {
+      "question": "when does the ShieldOps contract renew",
+      "expected": ["org:shieldops", "thread:shieldops-renewal"]
+    },
+    { "question": "TNS-412", "expected": ["ticket:tns-412"] },
+    { "question": "block repeat fraud devices ticket", "expected": ["ticket:tns-412"] },
+    { "question": "https://github.com/example/api/pull/981", "expected": ["ticket:api-pr-981"] },
+    { "question": "payout hold for unverified hosts", "expected": ["ticket:api-pr-981"] },
+    { "question": "Verifyly rollout status", "expected": ["project:id-check-rollout"] },
+    { "question": "chargebacks project", "expected": ["project:chargeback-reduction"] },
+    {
+      "question": "direct reports",
+      "expected": ["person:maya-ortiz", "person:ben-okafor"],
+      "kinds": ["person"]
+    },
+    {
+      "question": "vendors",
+      "expected": ["person:tom-reyes", "person:lena-fischer", "org:shieldops", "org:verifyly"]
+    },
+    { "question": "who used to lead the chargeback queue", "expected": ["person:maya-ortiz"] },
+    { "question": "U01MAYA001", "expected": ["person:maya-ortiz"] },
+    { "question": "Tommy", "expected": ["person:tom-reyes"] }
+  ]
+}

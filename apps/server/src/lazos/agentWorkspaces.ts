@@ -187,6 +187,9 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_gmail_setup",
   "lazos_slack_setup",
   "lazos_meeting_prep_schedule",
+  "lazos_brain_search",
+  "lazos_brain_get",
+  "lazos_brain_propose",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -222,6 +225,16 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "html_preview",
 ];
 
+/** Inbox roles fill Replies and read the Brain for who-is-who; Brain changes only wait for review. */
+const INBOX_T3_TOOLS = [
+  "lazos_replies_list",
+  "lazos_reply_upsert",
+  "lazos_reply_resolve",
+  "lazos_brain_search",
+  "lazos_brain_get",
+  "lazos_brain_propose",
+] as const;
+
 /**
  * A role allows tools from one connector only; the other connector is denied as a whole. A role
  * with no connector has both denied.
@@ -244,7 +257,7 @@ const ROLE_TOOLS: Record<
   inbox: {
     connector: "gmail",
     allowed: ["search_threads", "get_thread", "get_message"],
-    t3: ["lazos_replies_list", "lazos_reply_upsert", "lazos_reply_resolve"],
+    t3: [...INBOX_T3_TOOLS],
   },
   send: {
     connector: "gmail",
@@ -263,7 +276,7 @@ const ROLE_TOOLS: Record<
       "slack_search_channels",
       "slack_list_user_channels",
     ],
-    t3: ["lazos_replies_list", "lazos_reply_upsert", "lazos_reply_resolve"],
+    t3: [...INBOX_T3_TOOLS],
   },
   // No reads: its context holds only LazOS's brief, so no Slack text can steer where it posts.
   "slack-send": {

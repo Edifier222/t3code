@@ -3,6 +3,7 @@ import { BoardService } from "../board/BoardService.ts";
 import { T3_MCP_TOOLS } from "../lazos/agentWorkspaces.ts";
 import { LazosAgentsService } from "../lazos/LazosAgentsService.ts";
 import { RepliesService } from "../lazos/RepliesService.ts";
+import { BrainService } from "../lazos/BrainService.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
@@ -74,6 +75,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(AssetSigner)({}),
   Layer.mock(BoardService)({ path: "" }),
   Layer.mock(RepliesService)({ path: "" }),
+  Layer.mock(BrainService)({ dir: "" }),
   Layer.mock(LazosAgentsService)({}),
   Layer.mock(DeviceService)({}),
   Layer.mock(DocumentText)({}),

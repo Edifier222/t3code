@@ -20,6 +20,9 @@ it("lets each mail and Slack agent use only its own tools", () => {
     "mcp__t3-code__lazos_replies_list",
     "mcp__t3-code__lazos_reply_upsert",
     "mcp__t3-code__lazos_reply_resolve",
+    "mcp__t3-code__lazos_brain_search",
+    "mcp__t3-code__lazos_brain_get",
+    "mcp__t3-code__lazos_brain_propose",
   ]);
   expect(inbox.permissions.deny).toEqual(
     expect.arrayContaining([
@@ -67,6 +70,9 @@ it("lets each mail and Slack agent use only its own tools", () => {
     "mcp__t3-code__lazos_replies_list",
     "mcp__t3-code__lazos_reply_upsert",
     "mcp__t3-code__lazos_reply_resolve",
+    "mcp__t3-code__lazos_brain_search",
+    "mcp__t3-code__lazos_brain_get",
+    "mcp__t3-code__lazos_brain_propose",
   ]);
   expect(slackInbox.permissions.deny).toEqual(
     expect.arrayContaining([
@@ -125,6 +131,15 @@ it("lets each mail and Slack agent use only its own tools", () => {
       "mcp__t3-code__lazos_reply_send_report",
     ]),
   );
+  // Nothing that sends reads the Brain or proposes to it.
+  for (const settings of [send, slackSend, slackDraft, polish])
+    expect(settings.permissions.deny).toEqual(
+      expect.arrayContaining([
+        "mcp__t3-code__lazos_brain_search",
+        "mcp__t3-code__lazos_brain_get",
+        "mcp__t3-code__lazos_brain_propose",
+      ]),
+    );
   for (const settings of [inbox, send, slackInbox, slackSend, slackDraft, polish])
     expect(
       settings.permissions.allow.filter((rule) => settings.permissions.deny.includes(rule)),

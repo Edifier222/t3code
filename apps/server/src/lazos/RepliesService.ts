@@ -28,6 +28,7 @@ import {
   serializeRepliesFile,
   upsertReply,
 } from "@t3tools/shared/replies";
+import { signalFromReply } from "@t3tools/shared/lazosBrain";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -39,6 +40,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
+import * as BrainService from "./BrainService.ts";
 
 export class RepliesFileError extends Schema.TaggedError<RepliesFileError>()("RepliesFileError", {
   path: Schema.String,
@@ -129,6 +131,7 @@ export class RepliesService extends Context.Service<
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
+  const brain = yield* BrainService.BrainService;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
@@ -229,9 +232,18 @@ const make = Effect.gen(function* () {
         return yield* new ReplyRequestError({ detail: "A reply needs an `id`." });
       if (!isTimestamp(input.receivedAt))
         return yield* new ReplyRequestError({ detail: "`receivedAt` must be an ISO 8601 time." });
-      return yield* updateOne((file, now) =>
-        Effect.succeed(upsertReply(file.replies[input.id], input, now)),
-      );
+      return yield* updateOne((file, now) => {
+        const existing = file.replies[input.id];
+        const next = upsertReply(existing, input, now);
+        if (next === existing) return Effect.succeed(next);
+        // Linking by hard keys (the sender's email or Slack id, keys named in the text) needs no review.
+        return brain.linkSignal(signalFromReply(next)).pipe(
+          Effect.map((links) => {
+            const { brainLinks: _old, ...rest } = next;
+            return links.length === 0 ? rest : { ...rest, brainLinks: [...links] };
+          }),
+        );
+      });
     },
   );
 

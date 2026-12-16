@@ -1,0 +1,370 @@
+/**
+ * The LazOS Brain on the server: Markdown entities under `<lazosDir>/brain/` are the truth, the
+ * FTS5 index is rebuilt from them whenever a file changes, agents propose changes into `_inbox/`,
+ * and only the person's review (or their own about-me seed) writes an entity.
+ */
+import type {
+  BrainChange,
+  BrainEntity,
+  BrainHit,
+  BrainKind,
+  BrainProposal,
+  Signal,
+} from "@t3tools/contracts";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import {
+  applyChange,
+  BRAIN_DIR_NAME,
+  BRAIN_INBOX_DIR,
+  BRAIN_KINDS,
+  type BrainWrite,
+  dateOf,
+  entityPath,
+  idOfPath,
+  KIND_FOLDERS,
+  keyIndex,
+  linkKeys,
+  parseEntity,
+  parseProposal,
+  seedFromAboutMe,
+  serializeEntity,
+  serializeProposal,
+} from "@t3tools/shared/lazosBrain";
+import { ABOUT_ME_FILE_NAME } from "@t3tools/shared/replies";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Random from "effect/Random";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+
+import * as ServerConfig from "../config.ts";
+import { type BrainIndex, buildBrainIndex } from "./brainIndex.ts";
+
+/** Rejected proposals are kept for the later learning slice, never deleted. */
+export const BRAIN_REJECTED_DIR = "_rejected";
+
+export class BrainFileError extends Schema.TaggedError<BrainFileError>()("BrainFileError", {
+  path: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {
+  override get message(): string {
+    return `The Brain file ${this.path} ${this.detail}.`;
+  }
+}
+
+export class BrainRequestError extends Schema.TaggedError<BrainRequestError>()(
+  "BrainRequestError",
+  { detail: Schema.String },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export interface BrainInbox {
+  readonly proposals: ReadonlyArray<BrainProposal>;
+  readonly unreadable: ReadonlyArray<string>;
+}
+
+export class BrainService extends Context.Service<
+  BrainService,
+  {
+    readonly dir: string;
+    readonly search: (input: {
+      readonly query: string;
+      readonly kinds?: ReadonlyArray<BrainKind> | undefined;
+      readonly limit?: number | undefined;
+    }) => Effect.Effect<ReadonlyArray<BrainHit>, BrainFileError>;
+    readonly get: (id: string) => Effect.Effect<BrainEntity, BrainFileError | BrainRequestError>;
+    /** Other entities that share a hard key with this one. */
+    readonly related: (
+      entity: BrainEntity,
+    ) => Effect.Effect<ReadonlyArray<BrainHit>, BrainFileError>;
+    /**
+     * The entities a Signal's hard keys point at. Linking by hard key needs no review; a Brain
+     * that can't be read links nothing rather than failing the caller.
+     */
+    readonly linkSignal: (signal: Signal) => Effect.Effect<ReadonlyArray<string>>;
+    readonly inbox: Effect.Effect<BrainInbox, BrainFileError>;
+    /** Writes a proposal to `_inbox/` and nothing else; refused when it could never apply. */
+    readonly propose: (input: {
+      readonly change: BrainChange;
+      readonly proposedBy: string;
+      readonly why: string;
+    }) => Effect.Effect<BrainProposal, BrainFileError | BrainRequestError>;
+    /** The person's decision on a proposal; an approval may carry their edited change. */
+    readonly review: (input: {
+      readonly id: string;
+      readonly action: "approve" | "reject";
+      readonly change?: BrainChange | undefined;
+    }) => Effect.Effect<ReadonlyArray<string>, BrainFileError | BrainRequestError>;
+    /** People from `<lazosDir>/about-me.md`, which the person wrote, so it applies directly. */
+    readonly seed: Effect.Effect<
+      { readonly created: number; readonly updated: number },
+      BrainFileError | BrainRequestError
+    >;
+  }
+>()("t3/lazos/BrainService") {}
+
+interface Loaded {
+  readonly signature: string;
+  /** What counts as a current fact changes at midnight, so the index is per day. */
+  readonly day: string;
+  readonly entities: ReadonlyMap<string, BrainEntity>;
+  readonly index: BrainIndex;
+}
+
+/** Reads the Brain at `dir`; shared by the service and the importer and recall scripts. */
+export const makeBrainStore = Effect.fn("BrainService.makeStore")(function* (dir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const lock = yield* Semaphore.make(1);
+  let loaded: Loaded | null = null;
+
+  const fileError = (filePath: string, detail: string) => (cause: unknown) =>
+    new BrainFileError({ path: filePath, detail, cause });
+
+  const today = DateTime.now.pipe(Effect.map((now) => dateOf(DateTime.formatIso(now))));
+
+  const listMarkdown = (folder: string) =>
+    fs.readDirectory(folder).pipe(
+      Effect.map((names) => names.filter((name) => name.endsWith(".md")).sort()),
+      Effect.catchTags({
+        PlatformError: (cause) =>
+          cause.reason._tag === "NotFound"
+            ? Effect.succeed([] as string[])
+            : Effect.fail(fileError(folder, "can't be listed")(cause)),
+      }),
+    );
+
+  /** Each entity file with its size and change time, so an unchanged Brain isn't re-read. */
+  const entityFiles = Effect.forEach(BRAIN_KINDS, (kind) =>
+    listMarkdown(path.join(dir, KIND_FOLDERS[kind])).pipe(
+      Effect.flatMap((names) =>
+        Effect.forEach(names, (name) => {
+          const relative = `${KIND_FOLDERS[kind]}/${name}`;
+          return fs.stat(path.join(dir, relative)).pipe(
+            Effect.map((info) => ({
+              relative,
+              stamp: `${relative}:${String(info.size)}:${Option.getOrUndefined(info.mtime)?.getTime() ?? 0}`,
+            })),
+            Effect.orElseSucceed(() => ({ relative, stamp: `${relative}:gone` })),
+          );
+        }),
+      ),
+    ),
+  ).pipe(Effect.map((groups) => groups.flat()));
+
+  const load = Effect.fn("BrainService.load")(function* () {
+    const files = yield* entityFiles;
+    const signature = files.map((file) => file.stamp).join("\n");
+    const day = yield* today;
+    if (loaded !== null && loaded.signature === signature && loaded.day === day) return loaded;
+    const entities = new Map<string, BrainEntity>();
+    for (const { relative } of files) {
+      const id = idOfPath(relative);
+      if (id === null) continue;
+      const text = yield* fs
+        .readFileString(path.join(dir, relative))
+        .pipe(Effect.orElseSucceed(() => ""));
+      const entity = parseEntity(text, id);
+      if (entity === null) {
+        yield* Effect.logWarning("LazOS Brain skipped a file it can't read", { file: relative });
+        continue;
+      }
+      entities.set(id, entity);
+    }
+    loaded?.index.close();
+    loaded = { signature, day, entities, index: buildBrainIndex([...entities.values()], day) };
+    return loaded;
+  });
+
+  const write = Effect.fn("BrainService.write")(function* (change: BrainWrite) {
+    for (const entity of change.upserts) {
+      const relative = entityPath(entity.id);
+      if (relative === null) continue;
+      const filePath = path.join(dir, relative);
+      yield* writeFileStringAtomically({ filePath, contents: serializeEntity(entity) }).pipe(
+        Effect.provide(context),
+        Effect.mapError(fileError(filePath, "can't be written")),
+      );
+    }
+    for (const id of change.removes) {
+      const relative = entityPath(id);
+      if (relative === null) continue;
+      yield* fs.remove(path.join(dir, relative)).pipe(Effect.ignore);
+    }
+    // Same size and second can hide a change from the signature; forget the cache instead.
+    loaded?.index.close();
+    loaded = null;
+  });
+
+  return { dir, load, write, today, lock, fileError };
+});
+
+const make = Effect.gen(function* () {
+  const config = yield* ServerConfig.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const dir = path.join(config.lazosDir, BRAIN_DIR_NAME);
+  const inboxDir = path.join(dir, BRAIN_INBOX_DIR);
+  const store = yield* makeBrainStore(dir);
+  const { load, write, today, lock, fileError } = store;
+
+  const search: BrainService["Service"]["search"] = Effect.fn("BrainService.search")(
+    function* (input) {
+      return (yield* load()).index.search(input);
+    },
+  );
+
+  const get: BrainService["Service"]["get"] = Effect.fn("BrainService.get")(function* (id) {
+    const entity = (yield* load()).entities.get(id);
+    if (entity === undefined)
+      return yield* new BrainRequestError({ detail: `No Brain entity with id ${id}.` });
+    return entity;
+  });
+
+  const related: BrainService["Service"]["related"] = Effect.fn("BrainService.related")(
+    function* (entity) {
+      const { entities, index } = yield* load();
+      const ids = linkKeys(entity.keys, keyIndex(entities.values())).filter(
+        (id) => id !== entity.id,
+      );
+      return ids.flatMap((id) => index.hitOf(id) ?? []);
+    },
+  );
+
+  const linkSignal: BrainService["Service"]["linkSignal"] = (signal) =>
+    load().pipe(
+      Effect.map(({ entities }) => linkKeys(signal.links, keyIndex(entities.values()))),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("LazOS Brain could not link a signal", { cause }).pipe(
+          Effect.as([] as ReadonlyArray<string>),
+        ),
+      ),
+    );
+
+  const proposalPath = (id: string) => path.join(inboxDir, `${id}.md`);
+
+  const inbox: BrainService["Service"]["inbox"] = Effect.gen(function* () {
+    const names = yield* fs.readDirectory(inboxDir).pipe(
+      Effect.map((entries) => entries.filter((name) => name.endsWith(".md")).sort()),
+      Effect.catchTags({
+        PlatformError: (cause) =>
+          cause.reason._tag === "NotFound"
+            ? Effect.succeed([] as string[])
+            : Effect.fail(fileError(inboxDir, "can't be listed")(cause)),
+      }),
+    );
+    const proposals: BrainProposal[] = [];
+    const unreadable: string[] = [];
+    for (const name of names) {
+      const id = name.slice(0, -3);
+      const text = yield* fs
+        .readFileString(path.join(inboxDir, name))
+        .pipe(Effect.orElseSucceed(() => ""));
+      const proposal = parseProposal(text, id);
+      if (proposal === null) unreadable.push(name);
+      else proposals.push(proposal);
+    }
+    return { proposals, unreadable };
+  });
+
+  const propose: BrainService["Service"]["propose"] = Effect.fn("BrainService.propose")(function* ({
+    change,
+    proposedBy,
+    why,
+  }) {
+    const day = yield* today;
+    const result = applyChange((yield* load()).entities, change, day);
+    if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const suffix = (yield* Random.nextIntBetween(0, 36 ** 6)).toString(36).padStart(6, "0");
+    const proposal: BrainProposal = {
+      id: `${day}-${suffix}`,
+      proposedAt: now,
+      proposedBy,
+      why: why.trim(),
+      change,
+    };
+    const filePath = proposalPath(proposal.id);
+    yield* writeFileStringAtomically({ filePath, contents: serializeProposal(proposal) }).pipe(
+      Effect.provide(context),
+      Effect.mapError(fileError(filePath, "can't be written")),
+    );
+    return proposal;
+  });
+
+  const review: BrainService["Service"]["review"] = Effect.fn("BrainService.review")(function* ({
+    id,
+    action,
+    change,
+  }) {
+    if (!/^[\w-]+$/.test(id))
+      return yield* new BrainRequestError({ detail: `No proposal with id ${id}.` });
+    const filePath = proposalPath(id);
+    const text = yield* fs.readFileString(filePath).pipe(
+      Effect.tapError((cause) => Effect.logDebug("LazOS Brain proposal not read", { cause })),
+      Effect.mapError(() => new BrainRequestError({ detail: `No proposal with id ${id}.` })),
+    );
+    if (action === "reject") {
+      const target = path.join(dir, BRAIN_REJECTED_DIR, `${id}.md`);
+      yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.ignore);
+      yield* fs
+        .rename(filePath, target)
+        .pipe(Effect.mapError(fileError(filePath, "can't be moved")));
+      return [];
+    }
+    const proposal = parseProposal(text, id);
+    const chosen = change ?? proposal?.change;
+    if (chosen === undefined)
+      return yield* new BrainRequestError({
+        detail: "This proposal can't be read; edit it first.",
+      });
+    const result = applyChange((yield* load()).entities, chosen, yield* today);
+    if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
+    yield* write(result);
+    yield* fs.remove(filePath).pipe(Effect.ignore);
+    return result.upserts.map((entity) => entity.id);
+  }, lock.withPermits(1));
+
+  const seed: BrainService["Service"]["seed"] = Effect.gen(function* () {
+    const aboutMePath = path.join(config.lazosDir, ABOUT_ME_FILE_NAME);
+    const text = yield* fs.readFileString(aboutMePath).pipe(
+      Effect.tapError((cause) => Effect.logDebug("LazOS about-me not read", { cause })),
+      Effect.mapError(
+        () => new BrainRequestError({ detail: `There is no ${aboutMePath} to seed from.` }),
+      ),
+    );
+    const result = seedFromAboutMe(text, (yield* load()).entities, yield* today);
+    yield* write(result);
+    return { created: result.created, updated: result.updated };
+  }).pipe(lock.withPermits(1));
+
+  // Built once at start so the first search is fast and a broken file is logged early.
+  yield* load().pipe(
+    Effect.catchCause((cause) => Effect.logWarning("LazOS Brain could not load", { cause })),
+  );
+
+  return BrainService.of({
+    dir,
+    search,
+    get,
+    related,
+    linkSignal,
+    inbox,
+    propose,
+    review,
+    seed,
+  });
+});
+
+export const layer = Layer.effect(BrainService, make);

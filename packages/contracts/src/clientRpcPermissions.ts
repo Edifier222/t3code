@@ -91,6 +91,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lazosRepliesPolish]: AuthOrchestrationOperateScope,
   // Changes what LazOS agents may do without asking, pauses them, or writes a backup.
   [WS_METHODS.lazosControl]: AuthOrchestrationOperateScope,
+  // Writes the person's Brain: an approved proposal, or people from their about-me.
+  [WS_METHODS.lazosBrainReview]: AuthOrchestrationOperateScope,
+  [WS_METHODS.lazosBrainSeed]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

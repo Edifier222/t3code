@@ -12,6 +12,7 @@ import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchRea
 import * as BoardService from "./board/BoardService.ts";
 import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
+import * as BrainService from "./lazos/BrainService.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
@@ -819,7 +820,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Effect.gen(function* () {
       yield* (yield* LazosAgentsService.LazosAgentsService).start();
     }),
-  ).pipe(Layer.provideMerge(LazosAgentsService.layer), Layer.provideMerge(RepliesService.layer)),
+  ).pipe(
+    Layer.provideMerge(LazosAgentsService.layer),
+    Layer.provideMerge(RepliesService.layer),
+    Layer.provideMerge(BrainService.layer),
+  ),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;

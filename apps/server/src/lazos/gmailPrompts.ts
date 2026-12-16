@@ -4,7 +4,7 @@
  */
 import type { Reply } from "@t3tools/shared/replies";
 
-import { SORT_FIELD_LINES } from "./replyPrompts.ts";
+import { BRAIN_PROPOSE_LINE, brainTabLines, SORT_FIELD_LINES } from "./replyPrompts.ts";
 
 export const GMAIL_TASK_TITLE = "LazOS: Gmail inbox";
 
@@ -53,13 +53,17 @@ export function buildIngestPrompt(input: { readonly aboutMePath: string }): stri
     "6. For each thread you keep, call `lazos_reply_upsert` with:",
     "   - id `gmail:<threadId>`, source `gmail`, sourceRef the threadId, messageId the latest inbound message's id, receivedAt its date (ISO 8601);",
     "   - from (name and address), where (their company or email domain);",
-    "   - tab: `team` for the person's direct reports, `teams` for other internal @outdoorsy.co people, `vendors` for external service providers, `other` for anyone else;",
+    ...brainTabLines(
+      "email address",
+      "`team` for the person's direct reports, `teams` for other internal @outdoorsy.co people, `vendors` for external service providers, `other` for anyone else",
+    ),
     "   - kind `fyi` when no reply is needed, else `reply`; wants (what they want, one line); body (the latest message, trimmed of quotes and signatures);",
     ...SORT_FIELD_LINES,
     "   - draft: plain text, no markdown, in the person's voice. Before drafting, read 3 to 5 of their recent sent emails to that person (search `in:sent to:<address>`), or to similar people if there are none. Short and direct, no filler, signed off the way they sign off;",
     "   - why: 2 or 3 short reasons for the draft, each citing its source (a message, a sent email, about-me);",
     "   - replyAll: true when others are on the thread and the reply concerns them.",
     "   Upserting an existing id is safe: Replies keeps the person's own decisions and drafts.",
+    BRAIN_PROPOSE_LINE,
     "",
     "Never send, reply, draft, archive, trash, label, or mark anything read in this task. End with one line: how many threads you checked, added, marked answered and skipped.",
   ].join("\n");

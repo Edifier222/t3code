@@ -523,6 +523,16 @@ import {
   LazosControlResult,
   Reply,
 } from "./lazosReplies.ts";
+import {
+  LazosBrainError,
+  LazosBrainGetResult,
+  LazosBrainInboxResult,
+  LazosBrainReviewInput,
+  LazosBrainReviewResult,
+  LazosBrainSearchInput,
+  LazosBrainSearchResult,
+  LazosBrainSeedResult,
+} from "./lazosBrain.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -704,6 +714,11 @@ export const WS_METHODS = {
   lazosRepliesResolve: "lazos.replies.resolve",
   lazosRepliesPolish: "lazos.replies.polish",
   lazosControl: "lazos.control",
+  lazosBrainSearch: "lazos.brain.search",
+  lazosBrainGet: "lazos.brain.get",
+  lazosBrainInbox: "lazos.brain.inbox",
+  lazosBrainReview: "lazos.brain.review",
+  lazosBrainSeed: "lazos.brain.seed",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2636,6 +2651,40 @@ const WsLazosControlRpc = Rpc.make(WS_METHODS.lazosControl, {
   error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
 });
 
+const LazosBrainRpcError = Schema.Union([LazosBrainError, EnvironmentAuthorizationError]);
+
+/** The Brain page: search, one entity with its linked replies, and the `_inbox/` review queue. */
+const WsLazosBrainSearchRpc = Rpc.make(WS_METHODS.lazosBrainSearch, {
+  payload: LazosBrainSearchInput,
+  success: LazosBrainSearchResult,
+  error: LazosBrainRpcError,
+});
+
+const WsLazosBrainGetRpc = Rpc.make(WS_METHODS.lazosBrainGet, {
+  payload: Schema.Struct({ id: Schema.String }),
+  success: LazosBrainGetResult,
+  error: LazosBrainRpcError,
+});
+
+const WsLazosBrainInboxRpc = Rpc.make(WS_METHODS.lazosBrainInbox, {
+  payload: Schema.Struct({}),
+  success: LazosBrainInboxResult,
+  error: LazosBrainRpcError,
+});
+
+/** Only the person's review lands an agent's proposal in the Brain. */
+const WsLazosBrainReviewRpc = Rpc.make(WS_METHODS.lazosBrainReview, {
+  payload: LazosBrainReviewInput,
+  success: LazosBrainReviewResult,
+  error: LazosBrainRpcError,
+});
+
+const WsLazosBrainSeedRpc = Rpc.make(WS_METHODS.lazosBrainSeed, {
+  payload: Schema.Struct({}),
+  success: LazosBrainSeedResult,
+  error: LazosBrainRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2833,6 +2882,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosRepliesResolveRpc,
   WsLazosRepliesPolishRpc,
   WsLazosControlRpc,
+  WsLazosBrainSearchRpc,
+  WsLazosBrainGetRpc,
+  WsLazosBrainInboxRpc,
+  WsLazosBrainReviewRpc,
+  WsLazosBrainSeedRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

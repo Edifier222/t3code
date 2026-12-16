@@ -5,9 +5,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../config.ts";
+import * as BrainService from "./BrainService.ts";
 import * as RepliesService from "./RepliesService.ts";
 
 const layer = RepliesService.layer.pipe(
+  Layer.provideMerge(BrainService.layer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-replies-test-" })),
   Layer.provideMerge(NodeServices.layer),
 );

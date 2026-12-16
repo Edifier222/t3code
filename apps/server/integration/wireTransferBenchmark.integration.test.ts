@@ -186,6 +186,9 @@ import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.t
 import * as ReviewService from "../src/review/ReviewService.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as RepliesService from "../src/lazos/RepliesService.ts";
+import * as BrainService from "../src/lazos/BrainService.ts";
+import * as LazosAgentsService from "../src/lazos/LazosAgentsService.ts";
+import * as LazosControlService from "../src/lazos/LazosControlService.ts";
 import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
 import * as ServerLifecycleEvents from "../src/serverLifecycleEvents.ts";
@@ -1379,6 +1382,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
         Layer.mock(RepliesService.RepliesService)({ path: "" }),
+        Layer.mock(BrainService.BrainService)({ dir: "" }),
+        Layer.mock(LazosAgentsService.LazosAgentsService)({}),
+        Layer.mock(LazosControlService.LazosControlService)({}),
         Workflows.layerDisabled,
         Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),

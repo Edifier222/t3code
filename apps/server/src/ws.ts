@@ -1,6 +1,7 @@
 import {
   AgentToolsListError,
   GitCommandError,
+  LazosBrainError,
   LazosRepliesError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -11,6 +12,8 @@ import { REPLIES_FILE_NAME } from "@t3tools/shared/replies";
 import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
+import * as BrainService from "./lazos/BrainService.ts";
+import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
@@ -2077,6 +2080,20 @@ export const layerWsRpc = (
       const replies = yield* RepliesService.RepliesService;
       const lazosAgents = yield* LazosAgentsService.LazosAgentsService;
       const lazosControl = yield* LazosControlService.LazosControlService;
+      const brain = yield* BrainService.BrainService;
+      const toBrainError = (error: { readonly message: string }) =>
+        new LazosBrainError({ message: error.message });
+      // The Brain doesn't read replies (replies link to it), so the page's join happens here.
+      const brainEntityView = Effect.fn("LazosBrain.entityView")(function* (id: string) {
+        const entity = yield* brain.get(id);
+        const related = yield* brain.related(entity);
+        const file = yield* replies.read;
+        return {
+          entity,
+          related,
+          replies: repliesLinkedTo(entity, Object.values(file.replies)).slice(0, 50),
+        };
+      });
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3220,6 +3237,20 @@ export const layerWsRpc = (
           lazosControl
             .control(input)
             .pipe(Effect.mapError((error) => new LazosRepliesError({ message: error.message }))),
+        [WS_METHODS.lazosBrainSearch]: (input) =>
+          brain.search(input).pipe(
+            Effect.map((hits) => ({ hits })),
+            Effect.mapError(toBrainError),
+          ),
+        [WS_METHODS.lazosBrainGet]: ({ id }) =>
+          brainEntityView(id).pipe(Effect.mapError(toBrainError)),
+        [WS_METHODS.lazosBrainInbox]: () => brain.inbox.pipe(Effect.mapError(toBrainError)),
+        [WS_METHODS.lazosBrainReview]: (input) =>
+          brain.review(input).pipe(
+            Effect.map((changed) => ({ changed })),
+            Effect.mapError(toBrainError),
+          ),
+        [WS_METHODS.lazosBrainSeed]: () => brain.seed.pipe(Effect.mapError(toBrainError)),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
