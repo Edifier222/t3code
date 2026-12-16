@@ -1,7 +1,7 @@
 /**
- * LazOS's Gmail, in and out. In: a scheduled task reads new mail and fills Replies. Out: each
- * approved Gmail reply gets its own narrow send thread at once, so nothing is sent without the
- * person's approval and every send reports what Gmail actually sent.
+ * LazOS's Gmail and Slack, in and out. In: a scheduled task per source reads what's new and fills
+ * Replies. Out: each approved reply gets its own narrow send thread at once, so nothing is sent
+ * without the person's approval and every send reports what was actually sent.
  */
 import {
   CommandId,
@@ -20,8 +20,10 @@ import {
   LAZOS_CONFIG_FILE_NAME,
   type LazosConfig,
   type LazosGmailConfig,
+  type LazosSlackConfig,
   parseLazosConfig,
   type Reply,
+  type ReplySource,
   serializeLazosConfig,
 } from "@t3tools/shared/replies";
 import * as Config from "effect/Config";
@@ -44,6 +46,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { buildIngestPrompt, buildSendBrief, GMAIL_TASK_TITLE } from "./gmailPrompts.ts";
+import { buildSlackIngestPrompt, buildSlackSendBrief, SLACK_TASK_TITLE } from "./slackPrompts.ts";
 import {
   LAZOS_AGENT_ROLES,
   LAZOS_AGENTS_DIR,
@@ -54,7 +57,7 @@ import {
 } from "./agentWorkspaces.ts";
 import * as RepliesService from "./RepliesService.ts";
 
-export class GmailSetupError extends Schema.TaggedError<GmailSetupError>()("GmailSetupError", {
+export class LazosSetupError extends Schema.TaggedError<LazosSetupError>()("LazosSetupError", {
   detail: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {
@@ -63,7 +66,7 @@ export class GmailSetupError extends Schema.TaggedError<GmailSetupError>()("Gmai
   }
 }
 
-export interface GmailSetupInput {
+export interface LazosSetupInput {
   readonly instanceId: string;
   readonly draftModel?: string | undefined;
   readonly sendModel?: string | undefined;
@@ -71,25 +74,43 @@ export interface GmailSetupInput {
   readonly enabled?: boolean | undefined;
 }
 
-export class GmailService extends Context.Service<
-  GmailService,
+export interface SlackSetupInput extends LazosSetupInput {
+  readonly userId: string;
+}
+
+export class LazosAgentsService extends Context.Service<
+  LazosAgentsService,
   {
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
-    /** Saves the Gmail config and creates or updates the one inbox task. */
-    readonly setup: (input: GmailSetupInput) => Effect.Effect<LazosGmailConfig, GmailSetupError>;
+    /** Saves the Gmail config and creates or updates the one Gmail inbox task. */
+    readonly setupGmail: (
+      input: LazosSetupInput,
+    ) => Effect.Effect<LazosGmailConfig, LazosSetupError>;
+    /** Saves the Slack config and creates or updates the one Slack inbox task. */
+    readonly setupSlack: (
+      input: SlackSetupInput,
+    ) => Effect.Effect<LazosSlackConfig, LazosSetupError>;
   }
->()("t3/lazos/GmailService") {}
+>()("t3/lazos/LazosAgentsService") {}
 
 const TICK = Duration.seconds(5);
 const MAX_SENDS_IN_FLIGHT = 2;
 const DEFAULT_MODEL = "claude-sonnet-4-6";
 const DEFAULT_INTERVAL_MINUTES = 5;
-/** Both agents read untrusted mail: anything their folder's allowlist misses asks the person. */
+/** Every agent reads untrusted messages: anything its folder's allowlist misses asks the person. */
 const AGENT_RUNTIME_MODE = "approval-required";
 const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   inbox: "LazOS inbox",
   send: "LazOS send",
+  "slack-inbox": "LazOS Slack inbox",
+  "slack-send": "LazOS Slack send",
 };
+/** Each source's own inbox and send roles. */
+const SOURCE_ROLES = {
+  gmail: { inbox: "inbox", send: "send" },
+  slack: { inbox: "slack-inbox", send: "slack-send" },
+} as const satisfies Record<ReplySource, { inbox: LazosAgentRole; send: LazosAgentRole }>;
+const SLACK_USER_ID = /^[UW][A-Z0-9]+$/;
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -105,8 +126,8 @@ const make = Effect.gen(function* () {
   const configPath = path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME);
   const setupLock = yield* Semaphore.make(1);
   const roleDir = (role: LazosAgentRole) => path.join(config.lazosDir, LAZOS_AGENTS_DIR, role);
-  // Inside the inbox agent's own folder, so reading it never needs a permission prompt.
-  const aboutMePath = path.join(roleDir("inbox"), ABOUT_ME_FILE_NAME);
+  // Inside each inbox agent's own folder, so reading it never needs a permission prompt.
+  const aboutMePath = (role: LazosAgentRole) => path.join(roleDir(role), ABOUT_ME_FILE_NAME);
 
   /** Claude applies a folder's allow rules only once the folder is trusted in `.claude.json`. */
   const trustAgentWorkspaces = Effect.gen(function* () {
@@ -147,12 +168,12 @@ const make = Effect.gen(function* () {
     { discard: true },
   ).pipe(
     Effect.mapError(
-      (cause) => new GmailSetupError({ detail: "The LazOS agent folders can't be written", cause }),
+      (cause) => new LazosSetupError({ detail: "The LazOS agent folders can't be written", cause }),
     ),
     Effect.andThen(() => trustAgentWorkspaces),
   );
 
-  const roleProject = Effect.fn("GmailService.roleProject")(function* (role: LazosAgentRole) {
+  const roleProject = Effect.fn("LazosAgentsService.roleProject")(function* (role: LazosAgentRole) {
     const id = `lazos-${role}-${yield* randomUuidV4}`;
     const { project } = yield* projects
       .bootstrap({
@@ -164,7 +185,7 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.mapError(
           (cause) =>
-            new GmailSetupError({
+            new LazosSetupError({
               detail: `The ${ROLE_PROJECT_TITLE[role]} project can't be created: ${cause.message}`,
               cause,
             }),
@@ -178,23 +199,28 @@ const make = Effect.gen(function* () {
       PlatformError: (cause) =>
         cause.reason._tag === "NotFound"
           ? Effect.succeed("")
-          : Effect.fail(new GmailSetupError({ detail: `${configPath} can't be read`, cause })),
+          : Effect.fail(new LazosSetupError({ detail: `${configPath} can't be read`, cause })),
     }),
     Effect.map(parseLazosConfig),
   );
 
-  const launchSend = Effect.fn("GmailService.launchSend")(
-    function* (reply: Reply, gmail: LazosGmailConfig) {
+  const launchSend = Effect.fn("LazosAgentsService.launchSend")(
+    function* (reply: Reply, lazos: LazosConfig) {
       const threadId = reply.sendThreadId ?? "";
+      const source = reply.source === "slack" ? lazos.slack : lazos.gmail;
+      if (source === undefined) return;
       const modelSelection: ModelSelection = {
-        instanceId: ProviderInstanceId.make(gmail.instanceId),
-        model: gmail.sendModel,
+        instanceId: ProviderInstanceId.make(source.instanceId),
+        model: source.sendModel,
       };
       yield* launcher.launch({
         commandId: CommandId.make(`lazos:send:${threadId}`),
         threadId: ThreadId.make(threadId),
-        projectId: ProjectId.make(gmail.sendProjectId),
-        title: `Send reply: ${reply.from.address}`,
+        projectId: ProjectId.make(source.sendProjectId),
+        title:
+          reply.source === "slack"
+            ? `Send Slack reply: ${reply.from.name}`
+            : `Send reply: ${reply.from.address}`,
         titleRenamed: true,
         modelSelection,
         runtimeMode: AGENT_RUNTIME_MODE,
@@ -202,7 +228,10 @@ const make = Effect.gen(function* () {
         workspaceStrategy: { type: "root" },
         initialMessage: {
           messageId: MessageId.make(`message:lazos:${threadId}`),
-          text: buildSendBrief(reply),
+          text:
+            reply.source === "slack" && lazos.slack !== undefined
+              ? buildSlackSendBrief(reply)
+              : buildSendBrief(reply),
           attachments: [],
         },
         createdBy: "system",
@@ -229,26 +258,29 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  /** Unset or disabled config leaves approved replies waiting; the page says why. */
+  /** A source that is unset or disabled leaves its approved replies waiting; the page says why. */
   const tick = Effect.gen(function* () {
     const lazos = yield* readConfig;
-    const gmail = lazos?.gmail;
-    if (gmail === undefined || !sendingReady(lazos, "gmail")) return;
+    if (lazos === null) return;
+    const sources = (["gmail", "slack"] as const).filter((source) => sendingReady(lazos, source));
+    if (sources.length === 0) return;
     const claimed = yield* replies.claimSends({
+      sources,
       slots: MAX_SENDS_IN_FLIGHT,
       newThreadId: randomUuidV4.pipe(Effect.map((id) => `thread:lazos-send:${id}`)),
     });
-    yield* Effect.forEach(claimed, (reply) => launchSend(reply, gmail), {
+    yield* Effect.forEach(claimed, (reply) => launchSend(reply, lazos), {
       concurrency: "unbounded",
       discard: true,
     });
   });
 
-  const start: GmailService["Service"]["start"] = () =>
+  const start: LazosAgentsService["Service"]["start"] = () =>
     forkParked(
       Effect.gen(function* () {
         // Keeps an existing setup's permission rules current after an update.
-        if ((yield* readConfig)?.gmail !== undefined) yield* writeAgentWorkspaces;
+        const lazos = yield* readConfig;
+        if (lazos?.gmail !== undefined || lazos?.slack !== undefined) yield* writeAgentWorkspaces;
       }).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("LazOS could not refresh its agent folders", { cause }),
@@ -270,56 +302,61 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const setup: GmailService["Service"]["setup"] = Effect.fn("GmailService.setup")(function* (
-    input,
+  /**
+   * The setup both sources share: checks the input, (re)writes the agent folders, creates the
+   * source's two projects and saves its inbox task. Returns the source's config with the task id.
+   */
+  const setupSource = Effect.fn("LazosAgentsService.setupSource")(function* (
+    source: ReplySource,
+    input: LazosSetupInput,
+    task: { readonly title: string; readonly prompt: string },
   ) {
+    const connector = source === "slack" ? "Slack" : "Gmail";
     const intervalMinutes = input.intervalMinutes ?? DEFAULT_INTERVAL_MINUTES;
     if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1)
-      return yield* new GmailSetupError({
+      return yield* new LazosSetupError({
         detail: "`intervalMinutes` must be a whole number of at least 1.",
       });
     const known = (yield* providers.getProviders).some(
       (provider) => provider.instanceId === input.instanceId,
     );
     if (!known)
-      return yield* new GmailSetupError({
-        detail: `No provider instance ${input.instanceId}. Use a Claude Code instance with the Gmail connector.`,
+      return yield* new LazosSetupError({
+        detail: `No provider instance ${input.instanceId}. Use a Claude Code instance with the ${connector} connector.`,
       });
     const current = yield* readConfig;
     if (current === null)
-      return yield* new GmailSetupError({
+      return yield* new LazosSetupError({
         detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
       });
-    const previous = current.gmail;
+    const previous = current[source];
     yield* writeAgentWorkspaces;
-    const gmail: LazosGmailConfig = {
+    const roles = SOURCE_ROLES[source];
+    const config: LazosGmailConfig = {
       enabled: input.enabled ?? true,
-      inboxProjectId: yield* roleProject("inbox"),
-      sendProjectId: yield* roleProject("send"),
+      inboxProjectId: yield* roleProject(roles.inbox),
+      sendProjectId: yield* roleProject(roles.send),
       instanceId: input.instanceId,
       draftModel: input.draftModel ?? previous?.draftModel ?? DEFAULT_MODEL,
       sendModel: input.sendModel ?? previous?.sendModel ?? DEFAULT_MODEL,
       intervalMinutes,
-      ...(previous?.scheduledTaskId === undefined
-        ? {}
-        : { scheduledTaskId: previous.scheduledTaskId }),
     };
-    const { task } = yield* scheduledTasks
+    const saved = yield* scheduledTasks
       .upsert({
-        ...(gmail.scheduledTaskId === undefined
+        ...(previous?.scheduledTaskId === undefined
           ? {}
-          : { id: ScheduledTaskId.make(gmail.scheduledTaskId) }),
-        title: GMAIL_TASK_TITLE,
-        prompt: buildIngestPrompt({ aboutMePath }),
-        enabled: gmail.enabled,
+          : { id: ScheduledTaskId.make(previous.scheduledTaskId) }),
+        title: task.title,
+        prompt: task.prompt,
+        enabled: config.enabled,
         schedule: { type: "interval", everyMs: intervalMinutes * 60_000 },
-        projectId: ProjectId.make(gmail.inboxProjectId),
+        projectId: ProjectId.make(config.inboxProjectId),
         threadId: null,
         threadMode: "fresh_session",
         workspaceStrategy: { type: "root" },
         modelSelection: {
-          instanceId: ProviderInstanceId.make(gmail.instanceId),
-          model: gmail.draftModel,
+          instanceId: ProviderInstanceId.make(config.instanceId),
+          model: config.draftModel,
         },
         runtimeMode: AGENT_RUNTIME_MODE,
         interactionMode: "default",
@@ -329,27 +366,54 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.mapError(
           (cause) =>
-            new GmailSetupError({
-              detail: `The inbox task can't be saved: ${cause.message}`,
+            new LazosSetupError({
+              detail: `The ${connector} inbox task can't be saved: ${cause.message}`,
               cause,
             }),
         ),
       );
-    const saved: LazosGmailConfig = { ...gmail, scheduledTaskId: task.id };
-    const next: LazosConfig = { ...current, gmail: saved };
-    yield* writeFileStringAtomically({
+    return { current, config: { ...config, scheduledTaskId: saved.task.id } };
+  });
+
+  const saveConfig = (next: LazosConfig) =>
+    writeFileStringAtomically({
       filePath: configPath,
       contents: serializeLazosConfig(next),
     }).pipe(
       Effect.provide(context),
       Effect.mapError(
-        (cause) => new GmailSetupError({ detail: `${configPath} can't be written`, cause }),
+        (cause) => new LazosSetupError({ detail: `${configPath} can't be written`, cause }),
       ),
     );
-    return saved;
+
+  const setupGmail: LazosAgentsService["Service"]["setupGmail"] = Effect.fn(
+    "LazosAgentsService.setupGmail",
+  )(function* (input) {
+    const { current, config } = yield* setupSource("gmail", input, {
+      title: GMAIL_TASK_TITLE,
+      prompt: buildIngestPrompt({ aboutMePath: aboutMePath("inbox") }),
+    });
+    yield* saveConfig({ ...current, gmail: config });
+    return config;
   }, setupLock.withPermits(1));
 
-  return GmailService.of({ start, setup });
+  const setupSlack: LazosAgentsService["Service"]["setupSlack"] = Effect.fn(
+    "LazosAgentsService.setupSlack",
+  )(function* ({ userId, ...input }) {
+    if (!SLACK_USER_ID.test(userId))
+      return yield* new LazosSetupError({
+        detail: "`userId` must be the person's Slack user id, like U0123ABCD.",
+      });
+    const { current, config } = yield* setupSource("slack", input, {
+      title: SLACK_TASK_TITLE,
+      prompt: buildSlackIngestPrompt({ aboutMePath: aboutMePath("slack-inbox"), userId }),
+    });
+    const slack: LazosSlackConfig = { ...config, userId };
+    yield* saveConfig({ ...current, slack });
+    return slack;
+  }, setupLock.withPermits(1));
+
+  return LazosAgentsService.of({ start, setupGmail, setupSlack });
 });
 
-export const layer = Layer.effect(GmailService, make);
+export const layer = Layer.effect(LazosAgentsService, make);

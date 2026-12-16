@@ -1,6 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import {
   LazosGmailConfig,
+  LazosSlackConfig,
   Reply,
   ReplyInput,
   ReplySendReport,
@@ -9,7 +10,7 @@ import {
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
 
-import * as GmailService from "../../../lazos/GmailService.ts";
+import * as LazosAgentsService from "../../../lazos/LazosAgentsService.ts";
 import * as RepliesService from "../../../lazos/RepliesService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -17,7 +18,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 const dependencies = [
   McpInvocationContext.McpInvocationContext,
   RepliesService.RepliesService,
-  GmailService.GmailService,
+  LazosAgentsService.LazosAgentsService,
   ThreadManagementService.ThreadManagementService,
 ];
 
@@ -77,7 +78,7 @@ const ReplyResolveTool = Tool.make("lazos_reply_resolve", {
 
 const ReplySendReportTool = Tool.make("lazos_reply_send_report", {
   description:
-    "Report the result of a LazOS send thread: what Gmail sent (`sentMessageId`, `sentBody` as Gmail returns it) or `error`. Only for the reply this thread was started to send.",
+    "Report the result of a LazOS send thread, or `error`. Gmail: `sentMessageId` and `sentBody` as Gmail returns it. Slack: `sentMessageId` and `channelId` from the send's `message_context`, `threadTs` as passed, and `sentBody` as the text sent. Only for the reply this thread was started to send.",
   parameters: Schema.Struct({ id: Schema.String, ...ReplySendReport.fields }),
   success: Reply,
   failure: OrchestratorMcpFailure,
@@ -113,10 +114,34 @@ const GmailSetupTool = Tool.make("lazos_gmail_setup", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const SlackSetupTool = Tool.make("lazos_slack_setup", {
+  description:
+    "Set up LazOS Slack: a scheduled task drafts Replies from Slack messages to the person, and replies they approve are posted as them. `instanceId` is a Claude Code instance with the Slack connector; `userId` is the person's own Slack user id (from `slack_read_user_profile`). Re-run to change it; `enabled: false` pauses it.",
+  parameters: Schema.Struct({
+    instanceId: Schema.String,
+    userId: Schema.String,
+    draftModel: Schema.optional(Schema.String),
+    sendModel: Schema.optional(Schema.String),
+    intervalMinutes: Schema.optional(Schema.Int).annotate({ description: "Default 5." }),
+    enabled: Schema.optional(Schema.Boolean),
+  }),
+  success: LazosSlackConfig,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Set up LazOS Slack")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const LazosRepliesToolkit = Toolkit.make(
   RepliesListTool,
   ReplyUpsertTool,
   ReplyResolveTool,
   ReplySendReportTool,
   GmailSetupTool,
+  SlackSetupTool,
 );

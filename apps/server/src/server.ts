@@ -10,7 +10,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as BoardService from "./board/BoardService.ts";
-import * as GmailService from "./lazos/GmailService.ts";
+import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
@@ -817,9 +817,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(Layer.provideMerge(BoardService.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
-      yield* (yield* GmailService.GmailService).start();
+      yield* (yield* LazosAgentsService.LazosAgentsService).start();
     }),
-  ).pipe(Layer.provideMerge(GmailService.layer), Layer.provideMerge(RepliesService.layer)),
+  ).pipe(Layer.provideMerge(LazosAgentsService.layer), Layer.provideMerge(RepliesService.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* DelegatedTaskQuestionReactor.DelegatedTaskQuestionReactor;

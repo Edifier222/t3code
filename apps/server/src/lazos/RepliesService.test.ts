@@ -50,7 +50,7 @@ it.effect("resolves replies in the file and never overwrites one it cannot read"
 );
 
 it.effect(
-  "claims approved Gmail replies up to the limit and takes the report only from its thread",
+  "claims approved replies of set-up sources up to the limit and takes the report only from its thread",
   () =>
     Effect.gen(function* () {
       const replies = yield* RepliesService.RepliesService;
@@ -74,14 +74,29 @@ it.effect(
         });
         yield* replies.resolveAll([id], { action: "approve" });
       }
+      yield* replies.upsert({
+        id: "slack:C1:1.1",
+        source: "slack",
+        sourceRef: "C1",
+        messageId: "1.1",
+        from: { name: "Sam Ortiz", address: "U1" },
+        where: "DM",
+        receivedAt: "2026-12-16T08:00:00Z",
+        tab: "team",
+        kind: "reply",
+        wants: "Cover the 24th",
+        body: "Can you cover?",
+        draft: "Sure.",
+      });
+      yield* replies.resolveAll(["slack:C1:1.1"], { action: "approve" });
 
       let next = 0;
       const newThreadId = Effect.sync(() => `thread-${++next}`);
-      const claimed = yield* replies.claimSends({ slots: 1, newThreadId });
+      const claimed = yield* replies.claimSends({ sources: ["gmail"], slots: 1, newThreadId });
       expect(claimed.map((reply) => [reply.status, reply.sendThreadId])).toEqual([
         ["sending", "thread-1"],
       ]);
-      expect(yield* replies.claimSends({ slots: 1, newThreadId })).toEqual([]);
+      expect(yield* replies.claimSends({ sources: ["gmail"], slots: 1, newThreadId })).toEqual([]);
 
       const id = claimed[0]!.id;
       const stranger = yield* replies
@@ -94,6 +109,8 @@ it.effect(
         "thread-1",
       );
       expect(sent.status).toBe("sent");
-      expect((yield* replies.claimSends({ slots: 1, newThreadId })).length).toBe(1);
+      const [gmail] = yield* replies.claimSends({ sources: ["gmail"], slots: 1, newThreadId });
+      expect(gmail?.id).toBe("gmail:b");
+      expect((yield* replies.read).replies["slack:C1:1.1"]?.status).toBe("approved");
     }).pipe(Effect.provide(layer)),
 );

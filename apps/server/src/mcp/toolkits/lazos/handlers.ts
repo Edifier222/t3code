@@ -3,7 +3,7 @@ import { repliesWithStatus } from "@t3tools/shared/replies";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import * as GmailService from "../../../lazos/GmailService.ts";
+import * as LazosAgentsService from "../../../lazos/LazosAgentsService.ts";
 import * as RepliesService from "../../../lazos/RepliesService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -24,6 +24,9 @@ const toFailure = (error: RepliesService.RepliesFileError | RepliesService.Reply
   error._tag === "ReplyRequestError"
     ? new OrchestratorMcpFailure({ code: "invalid_request", message: error.detail })
     : unavailable();
+
+const toSetupFailure = (error: LazosAgentsService.LazosSetupError) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message: error.detail });
 
 const handlers = {
   lazos_replies_list: McpToolAccess.reads((input) =>
@@ -58,15 +61,15 @@ const handlers = {
   lazos_gmail_setup: McpToolAccess.writesOwnerWork("set up LazOS Gmail", (input) =>
     Effect.gen(function* () {
       yield* requireReplies;
-      const gmail = yield* GmailService.GmailService;
-      return yield* gmail
-        .setup(input)
-        .pipe(
-          Effect.mapError(
-            (error) =>
-              new OrchestratorMcpFailure({ code: "invalid_request", message: error.detail }),
-          ),
-        );
+      const agents = yield* LazosAgentsService.LazosAgentsService;
+      return yield* agents.setupGmail(input).pipe(Effect.mapError(toSetupFailure));
+    }),
+  ),
+  lazos_slack_setup: McpToolAccess.writesOwnerWork("set up LazOS Slack", (input) =>
+    Effect.gen(function* () {
+      yield* requireReplies;
+      const agents = yield* LazosAgentsService.LazosAgentsService;
+      return yield* agents.setupSlack(input).pipe(Effect.mapError(toSetupFailure));
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof LazosRepliesToolkit.tools>;

@@ -1,6 +1,6 @@
 /**
  * LazOS Replies on the server: agents and scheduled tasks fill the list, the Replies page resolves
- * it through RPC, and the Gmail sender claims approved replies. The list is one JSON file, so
+ * it through RPC, and the sender claims approved replies. The list is one JSON file, so
  * every write is a short read-check-write that keeps edits made elsewhere.
  */
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -15,6 +15,7 @@ import {
   type ReplyInput,
   type ReplyResolution,
   type ReplySendReport,
+  type ReplySource,
   recordSendReport,
   resolveReply,
   serializeRepliesFile,
@@ -85,10 +86,12 @@ export class RepliesService extends Context.Service<
       fromThreadId: string,
     ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError>;
     /**
-     * Fails sends that never reported back, then claims approved Gmail replies up to `slots` sends
+     * Fails sends that never reported back, then claims approved replies up to `slots` sends
      * in flight, one new thread id each. Returns the claimed replies.
      */
     readonly claimSends: (input: {
+      /** Only these sources' replies are claimed; the rest wait for their setup. */
+      readonly sources: ReadonlyArray<ReplySource>;
       readonly slots: number;
       readonly newThreadId: Effect.Effect<string>;
     }) => Effect.Effect<ReadonlyArray<Reply>, RepliesFileError>;
@@ -234,7 +237,7 @@ const make = Effect.gen(function* () {
 
   const claimSends: RepliesService["Service"]["claimSends"] = Effect.fn(
     "RepliesService.claimSends",
-  )(function* ({ slots, newThreadId }) {
+  )(function* ({ sources, slots, newThreadId }) {
     return yield* updateFile((file, now) =>
       Effect.gen(function* () {
         const replies = { ...file.replies };
@@ -248,7 +251,7 @@ const make = Effect.gen(function* () {
         }
         const inFlight = Object.values(replies).filter((reply) => reply.status === "sending");
         const waiting = Object.values(replies)
-          .filter((reply) => reply.status === "approved" && reply.source === "gmail")
+          .filter((reply) => reply.status === "approved" && sources.includes(reply.source))
           .sort((a, b) => (a.approvedAt ?? "").localeCompare(b.approvedAt ?? ""))
           .slice(0, Math.max(0, slots - inFlight.length));
         const claimed: Reply[] = [];
