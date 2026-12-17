@@ -1,11 +1,12 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type { EnvironmentThreadShell } from "./state/shell.ts";
+import { resolveThreadListStatus } from "./state/threadStatus.ts";
 import type { ScheduledTask } from "@t3tools/contracts";
 import {
   activeJudgeSince,
   awaitsVerdict,
   type BoardCard,
   type BoardFile,
+  type BoardThreadState,
   buildAttempts,
   cardActivity,
   latestRun,
@@ -45,7 +46,33 @@ import {
 } from "@t3tools/shared/lazosAsk";
 import { type RepliesFile, type Reply, repliesWithStatus } from "@t3tools/shared/replies";
 
-import { threadState } from "../board/boardModel";
+/** What the Board shows about a card's thread; Home reads the same fields. */
+export function threadState(
+  thread:
+    | Pick<
+        EnvironmentThreadShell,
+        | "runtime"
+        | "latestRun"
+        | "hasPendingApprovals"
+        | "hasPendingUserInput"
+        | "hasActionableProposedPlan"
+        | "worktreePath"
+        | "branch"
+        | "title"
+      >
+    | undefined,
+): BoardThreadState | undefined {
+  if (thread === undefined) return undefined;
+  return {
+    status: thread.runtime?.status ?? thread.latestRun?.status ?? "idle",
+    runId: thread.latestRun?.runId ?? null,
+    needsInput:
+      thread.hasPendingApprovals || thread.hasPendingUserInput || thread.hasActionableProposedPlan,
+    worktreePath: thread.worktreePath ?? null,
+    branch: thread.branch ?? null,
+    title: thread.title,
+  };
+}
 
 /** The thread fields Home reads; the full shell satisfies it. */
 export type HomeThread = Pick<

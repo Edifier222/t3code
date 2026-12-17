@@ -69,6 +69,18 @@
       "types": "./src/contractLabels.ts",
       "default": "./src/contractLabels.ts"
     },
+    "./lazos-home": {
+      "types": "./src/lazosHome.ts",
+      "default": "./src/lazosHome.ts"
+    },
+    "./lazos-send-request": {
+      "types": "./src/lazosSendRequest.ts",
+      "default": "./src/lazosSendRequest.ts"
+    },
+    "./lazos-alerts": {
+      "types": "./src/lazosAlerts.ts",
+      "default": "./src/lazosAlerts.ts"
+    },
     "./workflows": {
       "types": "./src/workflows.ts",
       "default": "./src/workflows.ts"

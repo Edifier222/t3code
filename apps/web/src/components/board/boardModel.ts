@@ -1,5 +1,3 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { BoardThreadState } from "@t3tools/shared/board";
 import { msg } from "gt-react";
 
 export * from "@t3tools/shared/board";
@@ -15,29 +13,4 @@ export const BOARD_COLUMNS = [
   { id: "closed", label: msg("Closed") },
 ] as const;
 
-export function threadState(
-  thread:
-    | Pick<
-        EnvironmentThreadShell,
-        | "runtime"
-        | "latestRun"
-        | "hasPendingApprovals"
-        | "hasPendingUserInput"
-        | "hasActionableProposedPlan"
-        | "worktreePath"
-        | "branch"
-        | "title"
-      >
-    | undefined,
-): BoardThreadState | undefined {
-  if (thread === undefined) return undefined;
-  return {
-    status: thread.runtime?.status ?? thread.latestRun?.status ?? "idle",
-    runId: thread.latestRun?.runId ?? null,
-    needsInput:
-      thread.hasPendingApprovals || thread.hasPendingUserInput || thread.hasActionableProposedPlan,
-    worktreePath: thread.worktreePath ?? null,
-    branch: thread.branch ?? null,
-    title: thread.title,
-  };
-}
+export { threadState } from "@t3tools/client-runtime/lazos-home";

@@ -8,7 +8,7 @@ import type { Reply } from "@t3tools/shared/replies";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { checkSendRequest, findApprovalToolCall } from "./sendRequest";
+import { checkSendRequest, findApprovalToolCall } from "./lazosSendRequest.ts";
 
 const now = DateTime.makeUnsafe("2026-12-16T00:00:00Z");
 const base = (id: string, nativeId: string) => ({

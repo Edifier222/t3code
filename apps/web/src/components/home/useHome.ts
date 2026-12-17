@@ -24,7 +24,7 @@ import { lazosProjects } from "~/state/lazosProjects";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { boardFilePath } from "../board/useBoard";
-import { type HomeSources, needsYouItems } from "./homeModel";
+import { type HomeSources, needsYouItems } from "@t3tools/client-runtime/lazos-home";
 import { usePolledFile } from "./polledFile";
 
 const DONE_KEY = "lazos:home:done";

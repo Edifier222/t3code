@@ -11,7 +11,7 @@ import {
   needsYouCount,
   needsYouItems,
   runningItems,
-} from "./homeModel";
+} from "./lazosHome.ts";
 
 const NOW = "2026-12-16T12:00:00.000Z";
 
@@ -260,7 +260,7 @@ describe("needsYouItems", () => {
         curator: { enabled: false },
         recall: [],
       },
-      metric: { sent: 0, sentEdited: 0, dismissed: 0, notSent: 0, uneditedShare: null },
+      metric: { sent: 0, sentEdited: 0, dismissed: 0, noReply: 0, notSent: 0, uneditedShare: null },
       recallDrop: {
         from: { day: "2026-12-15", recall: 1, cases: 20 },
         to: { day: "2026-12-16", recall: 0.9, cases: 20 },

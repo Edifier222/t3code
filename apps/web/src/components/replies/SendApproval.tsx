@@ -23,7 +23,11 @@ import {
 } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { ApprovalText } from "../chat/ApprovalText";
-import { checkSendRequest, findApprovalToolCall, type SendRequestCheck } from "./sendRequest";
+import {
+  checkSendRequest,
+  findApprovalToolCall,
+  type SendRequestCheck,
+} from "@t3tools/client-runtime/lazos-send-request";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 

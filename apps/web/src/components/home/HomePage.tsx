@@ -65,7 +65,7 @@ import {
   type NeedsYouItem,
   type RunningItem,
   runningItems,
-} from "./homeModel";
+} from "@t3tools/client-runtime/lazos-home";
 import { GatesPanel, gateKindLabel, gateLevelLabel } from "./GatesPanel";
 import { useHomeSources } from "./useHome";
 import { useLazosControl } from "./useLazosControl";

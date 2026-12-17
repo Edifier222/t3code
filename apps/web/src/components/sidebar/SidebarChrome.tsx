@@ -58,7 +58,7 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { needsYouCount } from "../home/homeModel";
+import { needsYouCount } from "@t3tools/client-runtime/lazos-home";
 import { useHomeSources } from "../home/useHome";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
