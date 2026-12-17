@@ -100,6 +100,16 @@ export const BrainProposal = Schema.Struct({
 });
 export type BrainProposal = typeof BrainProposal.Type;
 
+/** A change waiting in `_inbox/`, as agents may see it so they don't propose it twice. */
+export const PendingBrainChange = Schema.Struct({
+  type: Schema.Literals(["create", "fact", "add", "merge"]),
+  kind: Schema.optionalKey(BrainKind),
+  /** The new entity's title, or the entity id the change is for. */
+  title: Schema.String,
+  keys: Schema.Array(Schema.String),
+});
+export type PendingBrainChange = typeof PendingBrainChange.Type;
+
 export const BrainHit = Schema.Struct({
   id: Schema.String,
   kind: BrainKind,

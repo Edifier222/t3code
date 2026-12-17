@@ -487,6 +487,8 @@ export const BRAIN_LIMITS = {
   whyChars: 500,
   /** Pending `_inbox/` proposals one day may add. */
   proposalsPerDay: 50,
+  /** Pending proposals from one agent thread, such as one Brain review run. */
+  proposalsPerRun: 10,
 } as const;
 
 /** Why a change is too large to store or review, or `null`. */

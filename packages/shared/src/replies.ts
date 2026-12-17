@@ -333,8 +333,15 @@ export function applyPolishedDraft(
     return "Only the thread LazOS started to polish this reply can change its draft.";
   if (reply.status !== "open") return "The reply is no longer open, so its draft stays.";
   if (draft.trim() === "") return "The new draft is empty.";
-  const { polishing: _polishing, ...rest } = reply;
-  return { ...rest, draft, previousDraft: reply.draft, updatedAt: now };
+  const { polishing, ...rest } = reply;
+  // A plain polish is still the agent's writing; a Revise carries the person's words.
+  return {
+    ...rest,
+    draft,
+    previousDraft: reply.draft,
+    ...(polishing.mode === "polish" ? { agentDraft: draft } : {}),
+    updatedAt: now,
+  };
 }
 
 /** Clears a polish that could not start, so the page stops showing it. */

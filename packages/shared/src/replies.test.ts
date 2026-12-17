@@ -318,6 +318,13 @@ describe("polishing", () => {
     expect(polished.draft).toBe("Short.");
     expect(polished.previousDraft).toBe("Thursday works.");
     expect(polished.polishing).toBeUndefined();
+    // A Revise carries the person's words, so learning still compares against the agent's draft;
+    // a plain polish is the agent's own writing.
+    expect(polished.agentDraft).toBe(polishing.agentDraft);
+    const plain = { ...polishing, polishing: { ...polishing.polishing!, mode: "polish" as const } };
+    expect(
+      (applyPolishedDraft(plain, "Short.", "thread-polish-1", later) as Reply).agentDraft,
+    ).toBe("Short.");
     expect(draftEdit(polishing, polished, later, polishing.polishing)).toEqual({
       at: later,
       replyId: "r1",

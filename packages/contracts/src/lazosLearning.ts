@@ -43,6 +43,10 @@ export const DraftOutcome = Schema.Struct({
   words: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Approved rules that were in effect when the draft was written. */
   rules: Schema.Array(Schema.String),
+  /** The sender's first name, only so an opener rule can write it as `<name>`. */
+  to: Schema.optionalKey(Schema.String),
+  /** A dismissal of a message that needed no reply; it stays out of the unedited share. */
+  noReply: Schema.optionalKey(Schema.Boolean),
 });
 export type DraftOutcome = typeof DraftOutcome.Type;
 
@@ -57,7 +61,7 @@ export const LearningExample = Schema.Struct({
 });
 export type LearningExample = typeof LearningExample.Type;
 
-/** A style rule for drafts of one source, from one edit tag seen on 3 drafts on 3 days. */
+/** A style rule for drafts of one source, from one edit tag seen on 5 drafts on 3 days. */
 export const LearningRule = Schema.Struct({
   /** `<source>:<tag>`: one rule per pattern. */
   id: Schema.String,
@@ -71,6 +75,10 @@ export const LearningRule = Schema.Struct({
   examples: Schema.Array(LearningExample),
   /** The person's Revise instructions on those drafts, for context. */
   words: Schema.Array(Schema.String),
+  /** Proposed again after the person rejected or deleted it, on 3 times the evidence. */
+  again: Schema.optionalKey(Schema.Boolean),
+  /** Why the curator marked it stale: no draft used it, or the person kept overriding it. */
+  staleReason: Schema.optionalKey(Schema.Literals(["unused", "overridden"])),
 });
 export type LearningRule = typeof LearningRule.Type;
 
@@ -83,14 +91,14 @@ export type RecallScore = typeof RecallScore.Type;
 
 export const BrainTidyReport = Schema.Struct({
   day: Schema.String,
-  /** Entities merged because they share an exact hard key. */
-  merged: Schema.Number,
-  /** Look-alike entities proposed for a merge in `_inbox/`. */
+  /** Merges proposed in `_inbox/`: entities sharing a hard key, or look-alikes. */
   proposed: Schema.Number,
-  /** Duplicate or expired proposals set aside to `_rejected/`. */
+  /** Duplicate or long-waiting proposals moved to `_expired/`; they are not declines. */
   setAside: Schema.Number,
   /** Threads and tickets tagged `stale`. */
   staled: Schema.Number,
+  /** Stale threads and tickets active again, so the tag came off. */
+  revived: Schema.optionalKey(Schema.Number),
 });
 export type BrainTidyReport = typeof BrainTidyReport.Type;
 
@@ -116,7 +124,10 @@ export type LearningFile = typeof LearningFile.Type;
 export const LearningMetric = Schema.Struct({
   sent: Schema.Number,
   sentEdited: Schema.Number,
+  /** Dismissed drafts of messages that needed a reply. */
   dismissed: Schema.Number,
+  /** Dismissed because no reply was needed: not a judgment on the draft. */
+  noReply: Schema.Number,
   notSent: Schema.Number,
   /** Sent unedited over sent, sent edited and dismissed; `null` with none of those. */
   uneditedShare: Schema.NullOr(Schema.Number),
