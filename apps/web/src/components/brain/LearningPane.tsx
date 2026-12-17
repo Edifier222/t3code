@@ -88,13 +88,19 @@ export function LearningPane({ environmentId }: { environmentId: EnvironmentId }
             </T>
           )}
         </p>
-        <p className="text-xs text-muted-foreground">
-          {gt`Sent ${{ sent: metric.sent }} · sent edited ${{ edited: metric.sentEdited }} · dismissed ${{ dismissed: metric.dismissed }} · not sent ${{ notSent: metric.notSent }}`}
-        </p>
+        <dl className="grid grid-cols-5 gap-2 text-xs">
+          <Count label={<T>Sent unedited</T>} value={metric.sent} />
+          <Count label={<T>Sent edited</T>} value={metric.sentEdited} />
+          <Count label={<T>Dismissed</T>} value={metric.dismissed} />
+          <Count label={<T>No reply needed</T>} value={metric.noReply} />
+          <Count label={<T>Answered elsewhere</T>} value={metric.notSent} />
+        </dl>
         <p className="text-xs text-muted-foreground">
           <T>
-            An edit seen on 3 drafts on 3 different days becomes a proposed rule. Drafts you
-            answered elsewhere never count against them. Approved rules only shape how drafts read.
+            The share counts sent and dismissed drafts only: messages that needed no reply, and ones
+            you answered elsewhere, say nothing about the draft. An edit becomes a proposed rule
+            once it shows on 5 drafts over 3 different days and on at least a third of your edits.
+            Approved rules only shape how drafts read.
           </T>
         </p>
       </header>
@@ -138,10 +144,18 @@ export function LearningPane({ environmentId }: { environmentId: EnvironmentId }
       {stale.length > 0 ? (
         <Section title={<T>Stale rules</T>}>
           <Muted>
-            <T>No draft used these for 4 weeks, so they no longer shape drafts.</T>
+            <T>
+              These no longer shape drafts: no draft used them for 4 weeks, or you kept undoing
+              them.
+            </T>
           </Muted>
           {stale.map((rule) => (
             <RuleLine key={rule.id} rule={rule}>
+              {rule.staleReason === "overridden" ? (
+                <Badge size="sm" variant="warning">
+                  <T>You kept overriding this</T>
+                </Badge>
+              ) : null}
               <Button
                 size="xs"
                 variant="outline"
@@ -185,9 +199,10 @@ export function LearningPane({ environmentId }: { environmentId: EnvironmentId }
           label={<T>Nightly tidy</T>}
           description={
             <T>
-              Merges entries that share an email or other key, proposes look-alikes for review, sets
-              aside duplicate or month-old proposals and marks old threads stale. No AI. Then runs
-              the recall check.
+              Proposes merges of entries that share an email or other key, and of look-alikes, for
+              your review. Clears duplicate or month-old proposals, which can come back, and marks
+              threads untouched for 60 days stale until they change again. No AI. Then runs the
+              recall check.
             </T>
           }
           job={file.tidy}
@@ -197,13 +212,15 @@ export function LearningPane({ environmentId }: { environmentId: EnvironmentId }
         />
         {file.lastTidy !== undefined ? (
           <Muted>
-            {gt`Last tidy ${{ day: file.lastTidy.day }}: merged ${{ merged: file.lastTidy.merged }}, proposed ${{ proposed: file.lastTidy.proposed }}, set aside ${{ setAside: file.lastTidy.setAside }}, marked stale ${{ staled: file.lastTidy.staled }}.`}
+            {gt`Last tidy ${{ day: file.lastTidy.day }}: proposed ${{ proposed: file.lastTidy.proposed }}, cleared ${{ setAside: file.lastTidy.setAside }}, marked stale ${{ staled: file.lastTidy.staled }}, active again ${{ revived: file.lastTidy.revived ?? 0 }}.`}
           </Muted>
         ) : null}
         <RecallLine view={view.data} />
         <JobRow
           label={<T>Weekly curator</T>}
-          description={<T>Marks rules no draft used for 4 weeks as stale.</T>}
+          description={
+            <T>Marks a rule stale when no draft used it for 4 weeks or you kept overriding it.</T>
+          }
           job={file.curator}
           disabled={disabled}
           onToggle={(enabled) => void update({ action: "setJob", job: "curator", enabled })}
@@ -226,6 +243,15 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
       <h3 className="text-sm font-medium">{title}</h3>
       {children}
     </section>
+  );
+}
+
+function Count({ label, value }: { label: ReactNode; value: number }) {
+  return (
+    <div className="flex flex-col rounded-md border px-2 py-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -283,6 +309,11 @@ function ProposedRule({
     <div className="flex flex-col gap-2 rounded-md border p-3">
       <div className="flex items-center gap-2">
         <SourceBadge source={rule.source} />
+        {rule.again === true ? (
+          <Badge size="sm" variant="warning">
+            <T>Proposed again</T>
+          </Badge>
+        ) : null}
         <Input
           size="sm"
           value={text}
