@@ -182,6 +182,7 @@ import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
+import * as LearningService from "./lazos/LearningService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as AskService from "./lazos/AskService.ts";
@@ -1684,6 +1685,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Layer.mock(RepliesService.RepliesService)({ path: "" }),
   Layer.mock(BrainService.BrainService)({ dir: "" }),
+  Layer.mock(LearningService.LearningService)({}),
   Layer.mock(TodayService.TodayService)({}),
   Layer.mock(AskService.AskService)({}),
   Layer.mock(ProjectsService.ProjectsService)({}),

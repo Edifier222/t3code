@@ -147,6 +147,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.lazosBrainSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosBrainGet]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosBrainInbox]: AuthOrchestrationReadScope,
+  [WS_METHODS.lazosLearningGet]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosTodayGet]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosAskGet]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosProjectsGet]: AuthOrchestrationReadScope,

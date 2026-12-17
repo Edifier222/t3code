@@ -106,6 +106,11 @@ import {
   SPRINT_WATCH_TASK_TITLE,
 } from "./projectsPrompts.ts";
 import {
+  BRAIN_REVIEW_SCHEDULE,
+  BRAIN_REVIEW_TASK_TITLE,
+  buildBrainReviewPrompt,
+} from "./learningPrompts.ts";
+import {
   buildLookAroundPrompt,
   LOOK_AROUND_INTERVAL_MS,
   LOOK_AROUND_TASK_TITLE,
@@ -197,6 +202,7 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   "sprint-watch": "LazOS sprint watch",
   projects: "LazOS projects review",
   "board-judge": "LazOS board judge",
+  "brain-review": "LazOS Brain review",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -718,6 +724,24 @@ const make = Effect.gen(function* () {
     });
   });
 
+  /** The Brain review, made off once a source is set up. */
+  const ensureLearning = Effect.fn("LazosAgentsService.ensureLearning")(function* () {
+    const current = yield* readConfig;
+    const source = current?.gmail ?? current?.slack;
+    if (current === null || source === undefined || current.learning !== undefined) return;
+    yield* writeAgentWorkspaces;
+    const reviewProjectId = yield* projectAt("brain-review");
+    const reviewTaskId = yield* offTask(source, "brain-review", {
+      title: BRAIN_REVIEW_TASK_TITLE,
+      prompt: buildBrainReviewPrompt(),
+      schedule: BRAIN_REVIEW_SCHEDULE,
+      projectId: reviewProjectId,
+    });
+    // Re-read: the other jobs may have saved the config since.
+    const latest = (yield* readConfig) ?? current;
+    yield* saveConfig({ ...latest, learning: { reviewProjectId, reviewTaskId } });
+  });
+
   /** Jobs that start off, made once a source is set up. */
   const ensureOffJobs = Effect.all(
     [
@@ -734,6 +758,11 @@ const make = Effect.gen(function* () {
       ensureProjects().pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("LazOS could not add its Projects jobs", { cause }),
+        ),
+      ),
+      ensureLearning().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not add its Brain review job", { cause }),
         ),
       ),
     ],

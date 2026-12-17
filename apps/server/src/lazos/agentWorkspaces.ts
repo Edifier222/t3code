@@ -26,7 +26,8 @@ export type LazosAgentRole =
   | "ask"
   | "sprint-watch"
   | "projects"
-  | "board-judge";
+  | "board-judge"
+  | "brain-review";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -44,6 +45,7 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "sprint-watch",
   "projects",
   "board-judge",
+  "brain-review",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -654,6 +656,22 @@ const ROLE_TOOLS: Record<
     connector: null,
     allowed: [],
     t3: ["t3_submit_output"],
+    closed: true,
+  },
+  // Reads recent LazOS activity and only proposes Brain notes for the person's review; it reads no
+  // connector and can change nothing.
+  "brain-review": {
+    connector: null,
+    allowed: [],
+    t3: [
+      "lazos_replies_list",
+      "lazos_today_list",
+      "lazos_projects_list",
+      "lazos_record_list",
+      "lazos_brain_search",
+      "lazos_brain_get",
+      "lazos_brain_propose",
+    ],
     closed: true,
   },
 };

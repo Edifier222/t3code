@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { OUTCOMES_FILE_NAME, parseOutcomes } from "@t3tools/shared/lazosLearning";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -114,8 +115,18 @@ it.effect(
         "thread-1",
       );
       expect(sent.status).toBe("sent");
+      // Learning sees what became of each draft; the person answering elsewhere is "not sent".
+      yield* replies.resolveAll(["slack:C1:1.1"], { action: "reopen" });
+      yield* replies.resolveAll(["slack:C1:1.1"], { action: "dismiss", dismissReason: "Not mine" });
+      const outcomes = parseOutcomes(
+        yield* fs.readFileString(`${config.lazosDir}/${OUTCOMES_FILE_NAME}`),
+      );
+      expect(outcomes.map((entry) => [entry.replyId, entry.outcome, entry.reason])).toEqual([
+        [id, "sent", undefined],
+        ["slack:C1:1.1", "dismissed", "Not mine"],
+      ]);
       const [gmail] = yield* replies.claimSends({ sources: ["gmail"], slots: 1, newThreadId });
       expect(gmail?.id).toBe("gmail:b");
-      expect((yield* replies.read).replies["slack:C1:1.1"]?.status).toBe("approved");
+      expect((yield* replies.read).replies["slack:C1:1.1"]?.status).toBe("dismissed");
     }).pipe(Effect.provide(layer)),
 );

@@ -77,6 +77,7 @@ export const JOB_ROLE: Record<LazosJob, LazosAgentRole> = {
   "pm-weekly": "templates",
   "sprint-watch": "sprint-watch",
   "projects-review": "projects",
+  "brain-review": "brain-review",
 };
 const JOB_PRECHECK: Partial<Record<LazosJob, string>> = { "github-prs": GITHUB_PRS_PRECHECK };
 
@@ -92,6 +93,7 @@ export function jobsByTask(config: LazosConfig | null): Map<string, LazosJob> {
     [config?.today?.lookAroundTaskId, "look-around"],
     [config?.projects?.watchTaskId, "sprint-watch"],
     [config?.projects?.reviewTaskId, "projects-review"],
+    [config?.learning?.reviewTaskId, "brain-review"],
     ...Object.entries(config?.today?.templateTaskIds ?? {}).flatMap(([job, id]) => {
       const known = decodeJob(job);
       return Option.isSome(known) ? [[id, known.value] as [string, LazosJob]] : [];

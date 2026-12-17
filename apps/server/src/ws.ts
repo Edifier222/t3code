@@ -2,6 +2,7 @@ import {
   AgentToolsListError,
   GitCommandError,
   LazosBrainError,
+  LazosLearningError,
   LazosRepliesError,
   LazosTodayError,
   LazosProjectsError,
@@ -17,6 +18,7 @@ import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as LazosControlService from "./lazos/LazosControlService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
+import * as LearningService from "./lazos/LearningService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as ProjectsService from "./lazos/ProjectsService.ts";
 import * as RecordService from "./lazos/RecordService.ts";
@@ -2089,6 +2091,9 @@ export const layerWsRpc = (
       const lazosAgents = yield* LazosAgentsService.LazosAgentsService;
       const lazosControl = yield* LazosControlService.LazosControlService;
       const brain = yield* BrainService.BrainService;
+      const learning = yield* LearningService.LearningService;
+      const toLearningError = (error: { readonly message: string }) =>
+        new LazosLearningError({ message: error.message });
       const today = yield* TodayService.TodayService;
       const projectsService = yield* ProjectsService.ProjectsService;
       const toProjectsError = (error: { readonly message: string }) =>
@@ -3271,6 +3276,9 @@ export const layerWsRpc = (
             Effect.mapError(toBrainError),
           ),
         [WS_METHODS.lazosBrainSeed]: () => brain.seed.pipe(Effect.mapError(toBrainError)),
+        [WS_METHODS.lazosLearningGet]: () => learning.view.pipe(Effect.mapError(toLearningError)),
+        [WS_METHODS.lazosLearningUpdate]: (input) =>
+          learning.update(input).pipe(Effect.mapError(toLearningError)),
         [WS_METHODS.lazosTodayGet]: () => today.read.pipe(Effect.mapError(toTodayError)),
         [WS_METHODS.lazosTodayResolve]: (resolution) =>
           today.resolve(resolution).pipe(Effect.mapError(toTodayError)),

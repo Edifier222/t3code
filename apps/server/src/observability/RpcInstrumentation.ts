@@ -137,6 +137,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.lazosBrainInbox]: "lazos",
   [WS_METHODS.lazosBrainReview]: "lazos",
   [WS_METHODS.lazosBrainSeed]: "lazos",
+  [WS_METHODS.lazosLearningGet]: "lazos",
+  [WS_METHODS.lazosLearningUpdate]: "lazos",
   [WS_METHODS.lazosTodayGet]: "lazos",
   [WS_METHODS.lazosTodayResolve]: "lazos",
   [WS_METHODS.lazosAskGet]: "lazos",

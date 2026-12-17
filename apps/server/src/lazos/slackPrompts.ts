@@ -5,7 +5,12 @@
  */
 import type { Reply } from "@t3tools/shared/replies";
 
-import { BRAIN_PROPOSE_LINE, brainTabLines, SORT_FIELD_LINES } from "./replyPrompts.ts";
+import {
+  BRAIN_PROPOSE_LINE,
+  brainTabLines,
+  SORT_FIELD_LINES,
+  STYLE_RULES_LINE,
+} from "./replyPrompts.ts";
 
 export const SLACK_TASK_TITLE = "LazOS: Slack";
 
@@ -87,6 +92,7 @@ export function buildSlackIngestPrompt(input: {
     `The person's Slack user id is ${input.userId}; a message from that user is theirs. Below, <since> is the date two days before today, as YYYY-MM-DD.`,
     "",
     `1. If ${input.aboutMePath} exists, read it first: it says who the person is, their team, their vendors and their tone.`,
+    `   ${STYLE_RULES_LINE}`,
     "2. Call `lazos_replies_list` with status open, then approved, sending, sent and failed, to see what Replies already holds.",
     `3. Find candidates with Slack \`slack_search_public_and_private\` (sort "timestamp", limit 20, include_context true; follow the cursor up to 5 pages per query):`,
     `   - DMs and group DMs: "to:me after:<since>";`,

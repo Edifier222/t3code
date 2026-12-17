@@ -14,6 +14,7 @@ import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
 import * as BoardLinkService from "./lazos/BoardLinkService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
+import * as LearningService from "./lazos/LearningService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as AskService from "./lazos/AskService.ts";
 import * as ProjectsService from "./lazos/ProjectsService.ts";
@@ -825,9 +826,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Effect.gen(function* () {
       yield* (yield* LazosAgentsService.LazosAgentsService).start();
       yield* (yield* BoardLinkService.BoardLinkService).start();
+      yield* (yield* LearningService.LearningService).start();
     }),
   ).pipe(
     Layer.provideMerge(BoardLinkService.layer),
+    Layer.provideMerge(LearningService.layer),
     Layer.provideMerge(RecordService.layer),
     Layer.provideMerge(BoardService.layer),
     Layer.provideMerge(LazosAgentsService.layer),

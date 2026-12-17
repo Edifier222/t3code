@@ -9,6 +9,8 @@ import type {
   BrainHit,
   BrainKind,
   BrainProposal,
+  BrainTidyReport,
+  RecallScore,
   Signal,
 } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -29,11 +31,14 @@ import {
   oneLine,
   parseEntity,
   parseProposal,
+  type RecallCase,
+  recallAtK,
   seedFromAboutMe,
   serializeEntity,
   serializeProposal,
   sizeRefusal,
 } from "@t3tools/shared/lazosBrain";
+import { parseRecallSuite, RECALL_EVAL_FILE_NAME, tidyPlan } from "@t3tools/shared/lazosLearning";
 import { ABOUT_ME_FILE_NAME } from "@t3tools/shared/replies";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -121,6 +126,14 @@ export class BrainService extends Context.Service<
       { readonly created: number; readonly updated: number },
       BrainFileError | BrainRequestError
     >;
+    /**
+     * The nightly tidy, with no model: merges entities that share an exact hard key, proposes
+     * merges of look-alikes, sets aside duplicate and long-waiting proposals, tags old threads
+     * and tickets `stale`, and rebuilds the index.
+     */
+    readonly tidy: Effect.Effect<BrainTidyReport, BrainFileError>;
+    /** recall@k on the person's `recall.eval.json`; `null` when there is none. */
+    readonly recall: Effect.Effect<Omit<RecallScore, "day"> | null, BrainFileError>;
   }
 >()("t3/lazos/BrainService") {}
 
@@ -294,14 +307,14 @@ const make = Effect.gen(function* () {
 
   const proposalPath = (id: string) => path.join(inboxDir, `${id}.md`);
 
-  const inbox: BrainService["Service"]["inbox"] = Effect.gen(function* () {
-    const names = yield* fs.readDirectory(inboxDir).pipe(
+  const proposalsIn = Effect.fn("BrainService.proposalsIn")(function* (folder: string) {
+    const names = yield* fs.readDirectory(folder).pipe(
       Effect.map((entries) => entries.filter((name) => name.endsWith(".md")).sort()),
       Effect.catchTags({
         PlatformError: (cause) =>
           cause.reason._tag === "NotFound"
             ? Effect.succeed([] as string[])
-            : Effect.fail(fileError(inboxDir, "can't be listed")(cause)),
+            : Effect.fail(fileError(folder, "can't be listed")(cause)),
       }),
     );
     const proposals: BrainProposal[] = [];
@@ -309,13 +322,46 @@ const make = Effect.gen(function* () {
     for (const name of names) {
       const id = name.slice(0, -3);
       const text = yield* fs
-        .readFileString(path.join(inboxDir, name))
+        .readFileString(path.join(folder, name))
         .pipe(Effect.orElseSucceed(() => ""));
       const proposal = parseProposal(text, id);
       if (proposal === null) unreadable.push(name);
       else proposals.push(proposal);
     }
     return { proposals, unreadable };
+  });
+
+  const inbox: BrainService["Service"]["inbox"] = proposalsIn(inboxDir);
+
+  const writeProposal = Effect.fn("BrainService.writeProposal")(function* (
+    change: BrainChange,
+    proposedBy: string,
+    why: string,
+  ) {
+    const day = yield* today;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const suffix = (yield* Random.nextIntBetween(0, 36 ** 6)).toString(36).padStart(6, "0");
+    const proposal: BrainProposal = {
+      id: `${day}-${suffix}`,
+      proposedAt: now,
+      proposedBy,
+      why: oneLine(why),
+      change,
+    };
+    const filePath = proposalPath(proposal.id);
+    yield* writeFileStringAtomically({ filePath, contents: serializeProposal(proposal) }).pipe(
+      Effect.provide(context),
+      Effect.mapError(fileError(filePath, "can't be written")),
+    );
+    return proposal;
+  });
+
+  const setAside = Effect.fn("BrainService.setAside")(function* (id: string) {
+    const target = path.join(dir, BRAIN_REJECTED_DIR, `${id}.md`);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.ignore);
+    yield* fs
+      .rename(proposalPath(id), target)
+      .pipe(Effect.mapError(fileError(proposalPath(id), "can't be moved")));
   });
 
   const propose: BrainService["Service"]["propose"] = Effect.fn("BrainService.propose")(function* ({
@@ -333,21 +379,7 @@ const make = Effect.gen(function* () {
       return yield* new BrainRequestError({
         detail: `The Brain review queue already holds ${BRAIN_LIMITS.proposalsPerDay} proposals from today; wait for the person to review them.`,
       });
-    const now = DateTime.formatIso(yield* DateTime.now);
-    const suffix = (yield* Random.nextIntBetween(0, 36 ** 6)).toString(36).padStart(6, "0");
-    const proposal: BrainProposal = {
-      id: `${day}-${suffix}`,
-      proposedAt: now,
-      proposedBy,
-      why: oneLine(why),
-      change,
-    };
-    const filePath = proposalPath(proposal.id);
-    yield* writeFileStringAtomically({ filePath, contents: serializeProposal(proposal) }).pipe(
-      Effect.provide(context),
-      Effect.mapError(fileError(filePath, "can't be written")),
-    );
-    return proposal;
+    return yield* writeProposal(change, proposedBy, why);
   }, lock.withPermits(1));
 
   const review: BrainService["Service"]["review"] = Effect.fn("BrainService.review")(function* ({
@@ -363,11 +395,7 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => new BrainRequestError({ detail: `No proposal with id ${id}.` })),
     );
     if (action === "reject") {
-      const target = path.join(dir, BRAIN_REJECTED_DIR, `${id}.md`);
-      yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.ignore);
-      yield* fs
-        .rename(filePath, target)
-        .pipe(Effect.mapError(fileError(filePath, "can't be moved")));
+      yield* setAside(id);
       return [];
     }
     const proposal = parseProposal(text, id);
@@ -411,6 +439,80 @@ const make = Effect.gen(function* () {
     return { created: result.created, updated: result.updated };
   }).pipe(lock.withPermits(1));
 
+  const tidy: BrainService["Service"]["tidy"] = Effect.gen(function* () {
+    const day = yield* today;
+    const entities = new Map(yield* entitiesNow);
+    const pending = (yield* inbox).proposals;
+    const rejected = (yield* proposalsIn(path.join(dir, BRAIN_REJECTED_DIR))).proposals;
+    const plan = tidyPlan(
+      entities,
+      pending,
+      rejected.map((proposal) => proposal.change),
+      day,
+    );
+    let merged = 0;
+    for (const change of plan.merges) {
+      const result = applyChange(entities, change, day, { fromPerson: true });
+      if (typeof result === "string") continue;
+      yield* write(result);
+      for (const entity of result.upserts) entities.set(entity.id, entity);
+      for (const id of result.removes) entities.delete(id);
+      merged++;
+    }
+    const stale = plan.stale.filter((entity) => entities.has(entity.id));
+    yield* write({ upserts: stale, removes: [] });
+    for (const id of plan.setAside)
+      yield* setAside(id).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS Brain tidy could not set aside a proposal", { id, cause }),
+        ),
+      );
+    let proposed = 0;
+    for (const change of plan.proposals) {
+      if (!entities.has(change.fromId) || !entities.has(change.intoId)) continue;
+      yield* writeProposal(
+        change,
+        "tidy",
+        `The nightly tidy found two ${entities.get(change.intoId)!.kind} entries with the same title; approve if they are one.`,
+      );
+      proposed++;
+    }
+    return { day, merged, proposed, setAside: plan.setAside.length, staled: stale.length };
+  }).pipe(lock.withPermits(1));
+
+  const recallEvalPath = path.join(dir, RECALL_EVAL_FILE_NAME);
+  const recall: BrainService["Service"]["recall"] = Effect.gen(function* () {
+    const text = yield* fs.readFileString(recallEvalPath).pipe(
+      Effect.map((contents): string | null => contents),
+      Effect.catchTags({
+        PlatformError: (cause) =>
+          cause.reason._tag === "NotFound"
+            ? Effect.succeed(null)
+            : Effect.fail(fileError(recallEvalPath, "can't be read")(cause)),
+      }),
+    );
+    if (text === null) return null;
+    const suite = parseRecallSuite(text);
+    if (suite === null) return yield* fileError(recallEvalPath, "isn't a valid recall file")(null);
+    const cases: ReadonlyArray<RecallCase> = suite.cases;
+    const k = suite.k ?? 5;
+    const report = yield* withBrain(({ index }) =>
+      recallAtK(
+        cases,
+        (entry) =>
+          index
+            .search({
+              query: entry.question,
+              limit: k,
+              ...(entry.kinds === undefined ? {} : { kinds: entry.kinds }),
+            })
+            .map((hit) => hit.id),
+        k,
+      ),
+    );
+    return { recall: report.recall, cases: cases.length };
+  });
+
   // Built once at start so the first search is fast and a broken file is logged early.
   yield* entitiesNow.pipe(
     Effect.catchCause((cause) => Effect.logWarning("LazOS Brain could not load", { cause })),
@@ -428,6 +530,8 @@ const make = Effect.gen(function* () {
     review,
     apply,
     seed,
+    tidy,
+    recall,
   });
 });
 

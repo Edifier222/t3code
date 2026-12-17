@@ -248,3 +248,27 @@ it.effect("seeds people from about-me.md and picks up a file edited by hand", ()
     );
   }).pipe(Effect.provide(layer)),
 );
+
+it.effect("tidies look-alikes into proposals and scores recall on the person's eval file", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-16T12:00:00Z"));
+    const brain = yield* BrainService.BrainService;
+    const fs = yield* FileSystem.FileSystem;
+    expect(yield* brain.recall).toBeNull();
+    yield* fs.copy(EVAL, `${brain.dir}/recall.eval.json`);
+    expect((yield* brain.recall)?.recall).toBe(1);
+
+    yield* brain.apply({ type: "create", kind: "person", title: "Zed Lee" });
+    yield* brain.apply({ type: "create", kind: "person", title: "zed lee" });
+    const report = yield* brain.tidy;
+    expect(report).toMatchObject({ merged: 0, proposed: 1, setAside: 0 });
+    const [proposal] = (yield* brain.inbox).proposals;
+    expect(proposal?.change).toEqual({
+      type: "merge",
+      fromId: "person:zed-lee-2",
+      intoId: "person:zed-lee",
+    });
+    // A second tidy doesn't propose what already waits for the person.
+    expect((yield* brain.tidy).proposed).toBe(0);
+  }).pipe(Effect.provide(layer)),
+);

@@ -28,7 +28,17 @@ import {
   serializeRepliesFile,
   upsertReply,
 } from "@t3tools/shared/replies";
-import { signalFromReply } from "@t3tools/shared/lazosBrain";
+import { BRAIN_DIR_NAME, signalFromReply } from "@t3tools/shared/lazosBrain";
+import {
+  draftOutcome,
+  LEARNING_FILE_NAME,
+  type OutcomeEvent,
+  OUTCOMES_FILE_NAME,
+  parseLearningFile,
+  reviseWordsOf,
+  rulesInEffect,
+  serializeOutcome,
+} from "@t3tools/shared/lazosLearning";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -145,6 +155,8 @@ const make = Effect.gen(function* () {
 
   const filePath = path.join(config.lazosDir, REPLIES_FILE_NAME);
   const editsPath = path.join(config.lazosDir, DRAFT_EDITS_FILE_NAME);
+  const outcomesPath = path.join(config.lazosDir, OUTCOMES_FILE_NAME);
+  const learningPath = path.join(config.lazosDir, BRAIN_DIR_NAME, LEARNING_FILE_NAME);
   const lock = yield* Semaphore.make(1);
   const approved = yield* Queue.sliding<void>(1);
 
@@ -217,6 +229,29 @@ const make = Effect.gen(function* () {
             ),
           );
 
+  /**
+   * What became of a draft, with the rules in effect when it was written, for learning. Like the
+   * edit log, a lost line never blocks the person's decision.
+   */
+  const logOutcome = Effect.fn("RepliesService.logOutcome")(
+    function* (reply: Reply, event: OutcomeEvent, now: string) {
+      const learning = yield* fs.readFileString(learningPath).pipe(
+        Effect.map(parseLearningFile),
+        Effect.orElseSucceed(() => null),
+      );
+      const edits = yield* fs.readFileString(editsPath).pipe(Effect.orElseSucceed(() => ""));
+      const outcome = draftOutcome(reply, event, now, {
+        words: reviseWordsOf(edits, reply.id),
+        rules: rulesInEffect(learning, reply.source, reply.receivedAt),
+      });
+      if (outcome === null) return;
+      yield* fs.writeFileString(outcomesPath, serializeOutcome(outcome), { flag: "a" });
+    },
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LazOS could not log a draft outcome", { cause }),
+    ),
+  );
+
   /** One reply's change, refused with the pure rule's reason; returns the reply before and after. */
   const changeOne = (id: string, change: (reply: Reply, now: string) => Reply | string) =>
     updateFile((file, now) =>
@@ -273,6 +308,11 @@ const make = Effect.gen(function* () {
       resolveReply(current, resolution, now),
     );
     yield* logDraftEdit(draftEdit(before, after, now));
+    if (after.status !== before.status) {
+      if (after.status === "dismissed") yield* logOutcome(after, "dismissed", now);
+      // The person answered outside LazOS: the draft was not sent, which never counts against it.
+      if (resolution.action === "answered") yield* logOutcome(after, "not-sent", now);
+    }
     if (after.status === "approved") yield* Queue.offer(approved, undefined);
     return after;
   });
@@ -325,19 +365,13 @@ const make = Effect.gen(function* () {
   const recordReport: RepliesService["Service"]["recordSendReport"] = Effect.fn(
     "RepliesService.recordSendReport",
   )(function* (id, report, fromThreadId) {
-    return yield* updateOne((file, now) =>
-      existing(file, id).pipe(
-        Effect.flatMap((current) =>
-          current.sendThreadId === fromThreadId
-            ? Effect.succeed(recordSendReport(current, report, now))
-            : Effect.fail(
-                new ReplyRequestError({
-                  detail: "Only the thread LazOS started to send this reply can report on it.",
-                }),
-              ),
-        ),
-      ),
+    const { before, after, now } = yield* changeOne(id, (current, now) =>
+      current.sendThreadId === fromThreadId
+        ? recordSendReport(current, report, now)
+        : "Only the thread LazOS started to send this reply can report on it.",
     );
+    if (after.status === "sent" && before.status !== "sent") yield* logOutcome(after, "sent", now);
+    return after;
   });
 
   const claimSends: RepliesService["Service"]["claimSends"] = Effect.fn(

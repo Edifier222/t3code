@@ -186,6 +186,7 @@ import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.t
 import * as ReviewService from "../src/review/ReviewService.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as RepliesService from "../src/lazos/RepliesService.ts";
+import * as LearningService from "../src/lazos/LearningService.ts";
 import * as BrainService from "../src/lazos/BrainService.ts";
 import * as TodayService from "../src/lazos/TodayService.ts";
 import * as AskService from "../src/lazos/AskService.ts";
@@ -1387,6 +1388,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
         Layer.mock(RepliesService.RepliesService)({ path: "" }),
         Layer.mock(BrainService.BrainService)({ dir: "" }),
+        Layer.mock(LearningService.LearningService)({}),
         Layer.mock(TodayService.TodayService)({}),
         Layer.mock(AskService.AskService)({}),
         Layer.mock(ProjectsService.ProjectsService)({}),
