@@ -31,12 +31,17 @@ import {
   LAZOS_CONFIG_FILE_NAME,
   type LazosConfig,
   type LazosGmailConfig,
+  type LazosSetupCheck,
+  type LazosSetupRun,
   type LazosSlackConfig,
+  missingSources,
   parseLazosConfig,
   type Reply,
   type ReplyPolishRequest,
   type ReplySource,
   serializeLazosConfig,
+  SETUP_WAIT_MS,
+  setupRunning,
 } from "@t3tools/shared/replies";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -77,6 +82,7 @@ import {
 } from "./askPrompts.ts";
 import * as AskService from "./AskService.ts";
 import { buildPolishBrief } from "./replyPrompts.ts";
+import { buildSetupBrief, SETUP_THREAD_TITLE } from "./setupPrompts.ts";
 import {
   buildSlackDraftBrief,
   buildSlackIngestPrompt,
@@ -163,6 +169,13 @@ export interface SlackSetupInput extends LazosSetupInput {
   readonly userId: string;
 }
 
+/** What the Home setup agent found; only the thread `startSetup` launched may report it. */
+export interface SetupReport {
+  readonly gmail?: LazosSetupCheck | undefined;
+  readonly slack?: LazosSetupCheck | undefined;
+  readonly slackUserId?: string | undefined;
+}
+
 export class LazosAgentsService extends Context.Service<
   LazosAgentsService,
   {
@@ -175,6 +188,16 @@ export class LazosAgentsService extends Context.Service<
     readonly setupSlack: (
       input: SlackSetupInput,
     ) => Effect.Effect<LazosSlackConfig, LazosSetupError>;
+    /**
+     * Home's one-click setup: starts a short agent that proves each missing source's connector
+     * works and finds the person's Slack user id. A setup still running is returned as it is.
+     */
+    readonly startSetup: () => Effect.Effect<LazosSetupRun, LazosSetupError>;
+    /** The setup agent's report: sets up each source that passed, which turns on the jobs. */
+    readonly reportSetup: (
+      threadId: string,
+      report: SetupReport,
+    ) => Effect.Effect<LazosSetupRun, LazosSetupError>;
     /**
      * Starts a short agent turn that rewrites one open reply's draft (Polish, or Revise with the
      * person's instruction). It can change only that draft; the page shows it when it lands.
@@ -241,6 +264,7 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   "brain-review": "LazOS Brain review",
   chief: "LazOS chief of staff",
   "chief-chat": "LazOS chief of staff chat",
+  setup: "LazOS setup",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -1398,6 +1422,179 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const SOURCE_NAME = { gmail: "Gmail", slack: "Slack" } as const satisfies Record<
+    ReplySource,
+    string
+  >;
+  /** Setup threads whose report is being applied, so a second report or the watcher waits out. */
+  const reporting = new Set<string>();
+
+  /** Saves the end of the setup run `threadId`, unless another run replaced it or it ended. */
+  const finishSetupRun = Effect.fn("LazosAgentsService.finishSetupRun")(function* (
+    threadId: string,
+    checks: Partial<Record<ReplySource, LazosSetupCheck>>,
+  ) {
+    const latest = yield* readConfig;
+    const run = latest?.setupRun;
+    if (latest === null || run?.threadId !== threadId || run.finishedAt !== undefined) return run;
+    const finished: LazosSetupRun = {
+      ...run,
+      ...checks,
+      finishedAt: DateTime.formatIso(yield* DateTime.now),
+    };
+    yield* saveConfig({ ...latest, setupRun: finished });
+    return finished;
+  }, setupLock.withPermits(1));
+
+  /** Ends a setup run whose agent stopped, or ran out of time, without reporting. */
+  const watchSetupRun = Effect.fn("LazosAgentsService.watchSetupRun")(
+    function* (run: LazosSetupRun) {
+      const { timedOut, run: agentRun } = yield* threads.waitForThread({
+        projectId: ProjectId.make(run.projectId),
+        threadId: ThreadId.make(run.threadId),
+        timeoutMs: SETUP_WAIT_MS,
+      });
+      // No run to wait on: Home treats the setup as over once its wait is up.
+      if (agentRun === null || reporting.has(run.threadId)) return;
+      const detail = timedOut
+        ? "The setup agent didn't report back in time. Open its thread to see why, then try again."
+        : "The setup agent stopped without reporting. Open its thread to see why, then try again.";
+      yield* finishSetupRun(
+        run.threadId,
+        Object.fromEntries(run.sources.map((source) => [source, { ok: false, detail }])),
+      );
+    },
+    (effect, run) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not watch its setup thread", {
+            threadId: run.threadId,
+            cause,
+          }),
+        ),
+        Effect.forkDetach,
+      ),
+  );
+
+  const startSetup: LazosAgentsService["Service"]["startSetup"] = Effect.fn(
+    "LazosAgentsService.startSetup",
+  )(function* () {
+    const current = yield* readConfig;
+    if (current === null) return yield* invalidConfig();
+    if (
+      current.setupRun !== undefined &&
+      setupRunning(current.setupRun, yield* Clock.currentTimeMillis)
+    )
+      return current.setupRun;
+    const sources = missingSources(current);
+    if (sources.length === 0)
+      return yield* new LazosSetupError({ detail: "Gmail and Slack are already set up." });
+    if (yield* control.paused)
+      return yield* new LazosSetupError({
+        detail: "LazOS agents are paused. Unpause them on Home to set up Gmail and Slack.",
+      });
+    const { instanceId, model } = yield* personModel(current, DEFAULT_MODEL);
+    yield* writeAgentWorkspaces;
+    const projectId = yield* projectAt("setup");
+    const threadId = `thread:lazos-setup:${yield* randomUuidV4}`;
+    const run: LazosSetupRun = {
+      threadId,
+      projectId,
+      startedAt: DateTime.formatIso(yield* DateTime.now),
+      instanceId,
+      model,
+      sources,
+    };
+    // Saved first, so a report that comes back at once finds its run.
+    const latest = (yield* readConfig) ?? current;
+    yield* saveConfig({ ...latest, setupRun: run });
+    yield* launcher
+      .launch({
+        commandId: CommandId.make(`lazos:setup:${threadId}`),
+        threadId: ThreadId.make(threadId),
+        projectId: ProjectId.make(projectId),
+        title: SETUP_THREAD_TITLE,
+        titleRenamed: true,
+        modelSelection: { instanceId: ProviderInstanceId.make(instanceId), model },
+        runtimeMode: AGENT_RUNTIME_MODE,
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        initialMessage: {
+          messageId: MessageId.make(`message:lazos:${threadId}`),
+          text: buildSetupBrief(sources),
+          attachments: [],
+        },
+        createdBy: "system",
+        creationSource: "server",
+      })
+      .pipe(
+        Effect.catchCause((cause) =>
+          saveConfig({ ...latest, setupRun: { ...run, finishedAt: run.startedAt } }).pipe(
+            Effect.ignore,
+            Effect.andThen(
+              Effect.fail(
+                new LazosSetupError({ detail: "The setup agent could not start.", cause }),
+              ),
+            ),
+          ),
+        ),
+      );
+    yield* watchSetupRun(run);
+    return run;
+  }, setupLock.withPermits(1));
+
+  /** Sets up one source the agent proved works; a failure here becomes that source's result. */
+  const setupChecked = Effect.fn("LazosAgentsService.setupChecked")(function* (
+    source: ReplySource,
+    run: LazosSetupRun,
+    report: SetupReport,
+  ) {
+    const check = report[source];
+    if (check?.ok !== true)
+      return {
+        ok: false,
+        detail: check?.detail ?? `The setup agent couldn't reach ${SOURCE_NAME[source]}.`,
+      } satisfies LazosSetupCheck;
+    if ((yield* readConfig)?.[source] !== undefined) return { ok: true } satisfies LazosSetupCheck;
+    const input = { instanceId: run.instanceId, draftModel: run.model, sendModel: run.model };
+    const userId = report.slackUserId;
+    const done =
+      source === "gmail"
+        ? setupGmail(input)
+        : userId === undefined
+          ? Effect.fail(new LazosSetupError({ detail: "The setup agent found no Slack user id." }))
+          : setupSlack({ ...input, userId });
+    return yield* done.pipe(
+      Effect.as({ ok: true } satisfies LazosSetupCheck),
+      Effect.catch((error) =>
+        Effect.succeed({ ok: false, detail: error.detail } satisfies LazosSetupCheck),
+      ),
+    );
+  });
+
+  const reportSetup: LazosAgentsService["Service"]["reportSetup"] = Effect.fn(
+    "LazosAgentsService.reportSetup",
+  )(function* (threadId, report) {
+    const run = yield* Effect.gen(function* () {
+      const found = (yield* readConfig)?.setupRun;
+      if (found === undefined || found.threadId !== threadId || threadId === "")
+        return yield* new LazosSetupError({
+          detail: "This thread wasn't started to report LazOS setup.",
+        });
+      if (found.finishedAt !== undefined || reporting.has(threadId))
+        return yield* new LazosSetupError({
+          detail: "This setup already ended. Start a new one from Home.",
+        });
+      reporting.add(threadId);
+      return found;
+    }).pipe(setupLock.withPermits(1));
+    const checks = yield* Effect.forEach(run.sources, (source) =>
+      setupChecked(source, run, report).pipe(Effect.map((check) => [source, check] as const)),
+    );
+    const finished = yield* finishSetupRun(threadId, Object.fromEntries(checks));
+    return finished ?? run;
+  });
+
   const chiefProjectIds: LazosAgentsService["Service"]["chiefProjectIds"] = readConfig.pipe(
     Effect.map((current) =>
       [current?.chief?.projectId, current?.chiefChat?.projectId].filter(
@@ -1411,6 +1608,8 @@ const make = Effect.gen(function* () {
     start,
     setupGmail,
     setupSlack,
+    startSetup,
+    reportSetup,
     scheduleMeetingPrep,
     polish,
     openAsk,

@@ -31,7 +31,8 @@ export type LazosAgentRole =
   | "board-judge"
   | "brain-review"
   | "chief"
-  | "chief-chat";
+  | "chief-chat"
+  | "setup";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -52,6 +53,7 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "brain-review",
   "chief",
   "chief-chat",
+  "setup",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -257,6 +259,7 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_reply_draft_update",
   "lazos_gmail_setup",
   "lazos_slack_setup",
+  "lazos_setup_report",
   "lazos_meeting_prep_schedule",
   "lazos_brain_search",
   "lazos_brain_get",
@@ -732,6 +735,16 @@ const ROLE_TOOLS: Record<LazosAgentRole, RoleTools> = {
   chief: CHIEF_TOOLS,
   // The person's chat with the chief: the same hands and the same limits as its scheduled runs.
   "chief-chat": CHIEF_TOOLS,
+  // Home's one-click setup: one Gmail search and the person's own Slack profile prove both
+  // connectors work, and it reports what it found. It reads no message and can change nothing.
+  setup: {
+    connector: null,
+    allowed: [],
+    t3: ["lazos_setup_report"],
+    others: [gmail("search_threads"), slack("slack_read_user_profile")],
+    closed: true,
+    offline: true,
+  },
 };
 
 const BUILTIN_DENIED = ["Bash", "Write", "Edit", "NotebookEdit", "Task", "Agent"];

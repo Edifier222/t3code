@@ -6,6 +6,7 @@
 import { Option, Schema } from "effect";
 import {
   LazosConfig,
+  type LazosSetupRun,
   RepliesFile,
   Reply,
   ReplyInput,
@@ -36,6 +37,8 @@ export {
   LazosGmailConfig,
   LazosSlackConfig,
   LazosConfig,
+  LazosSetupCheck,
+  LazosSetupRun,
 } from "@t3tools/contracts";
 
 /** What a send (or a resolution) replaces; a reply's own content stays. */
@@ -570,6 +573,24 @@ export function parseLazosConfig(contents: string): LazosConfig | null {
 export function serializeLazosConfig(config: LazosConfig): string {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
+
+/** How long a Home setup agent has to report before LazOS stops waiting for it. */
+export const SETUP_WAIT_MS = 10 * 60_000;
+
+const REPLY_SOURCES = ["gmail", "slack"] as const satisfies ReadonlyArray<ReplySource>;
+
+/** The sources a one-click setup still has to do. One set up but switched off counts as done. */
+export const missingSources = (config: LazosConfig | null): ReadonlyArray<ReplySource> =>
+  REPLY_SOURCES.filter((source) => config !== null && config[source] === undefined);
+
+/**
+ * Whether a Home setup is still under way. A server restart can leave one unfinished for good, so
+ * it counts as over once its wait is up.
+ */
+export const setupRunning = (run: LazosSetupRun | undefined, nowMs: number) =>
+  run !== undefined &&
+  run.finishedAt === undefined &&
+  Date.parse(run.startedAt) + SETUP_WAIT_MS > nowMs;
 
 /** A source's replies are sent only while its setup is enabled. */
 export const sendingReady = (config: LazosConfig | null, source: ReplySource) =>

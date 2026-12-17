@@ -519,6 +519,7 @@ import {
   LazosRepliesResolveInput,
   LazosRepliesResolveResult,
   LazosReplyPolishInput,
+  LazosSetupRun,
   LazosControlInput,
   LazosControlResult,
   Reply,
@@ -742,6 +743,7 @@ export const WS_METHODS = {
 
   lazosRepliesResolve: "lazos.replies.resolve",
   lazosRepliesPolish: "lazos.replies.polish",
+  lazosSetupStart: "lazos.setup.start",
   lazosControl: "lazos.control",
   lazosBrainSearch: "lazos.brain.search",
   lazosBrainGet: "lazos.brain.get",
@@ -2690,6 +2692,16 @@ const WsLazosRepliesPolishRpc = Rpc.make(WS_METHODS.lazosRepliesPolish, {
   error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
 });
 
+/**
+ * One-click Gmail and Slack setup from Home: starts a short agent that proves each missing source
+ * works and finds the person's Slack user id. Progress lands in the LazOS config's `setupRun`.
+ */
+const WsLazosSetupStartRpc = Rpc.make(WS_METHODS.lazosSetupStart, {
+  payload: Schema.Struct({}),
+  success: LazosSetupRun,
+  error: Schema.Union([LazosRepliesError, EnvironmentAuthorizationError]),
+});
+
 /** LazOS Gates, Pause all agents and backups. The server owns gates.json and the agents' rules. */
 const WsLazosControlRpc = Rpc.make(WS_METHODS.lazosControl, {
   payload: LazosControlInput,
@@ -3057,6 +3069,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksUpsertRpc,
   WsLazosRepliesResolveRpc,
   WsLazosRepliesPolishRpc,
+  WsLazosSetupStartRpc,
   WsLazosControlRpc,
   WsLazosBrainSearchRpc,
   WsLazosBrainGetRpc,

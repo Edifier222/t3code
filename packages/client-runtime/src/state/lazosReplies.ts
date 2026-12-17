@@ -17,6 +17,11 @@ export function createLazosRepliesAtoms<R, E>(
       label: "environment-data:lazos:replies-polish",
       tag: WS_METHODS.lazosRepliesPolish,
     }),
+    /** One-click Gmail and Slack setup from Home. */
+    setup: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:lazos:setup-start",
+      tag: WS_METHODS.lazosSetupStart,
+    }),
     /** Gates, Pause all agents and backups. */
     control: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:lazos:control",

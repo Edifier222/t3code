@@ -42,6 +42,7 @@ interface Launched {
   readonly instanceId: string;
   readonly model: string;
   readonly runtimeMode: string;
+  readonly text?: string | undefined;
 }
 
 const launched: Array<Launched> = [];
@@ -96,6 +97,7 @@ const launcher = Layer.succeed(ThreadLaunchService.ThreadLaunchService, {
         instanceId: input.modelSelection.instanceId,
         model: input.modelSelection.model,
         runtimeMode: input.runtimeMode,
+        text: input.initialMessage?.text,
       });
       shells.set(threadId, { projectId: input.projectId, archivedAt: null, deletedAt: null });
       return {} as never;
@@ -103,6 +105,8 @@ const launcher = Layer.succeed(ThreadLaunchService.ThreadLaunchService, {
 } as unknown as ThreadLaunchService.ThreadLaunchService["Service"]);
 
 const threads = Layer.succeed(ThreadManagementService.ThreadManagementService, {
+  // The setup watcher waits on its agent; here it never ends, so only reports finish a setup.
+  waitForThread: () => Effect.never,
   getThreadShell: (id: string) =>
     shells.has(id) ? Effect.succeed(shells.get(id) as never) : Effect.fail({} as never),
   listActiveShellIndex: () => Effect.succeed([]),
@@ -113,8 +117,15 @@ const threads = Layer.succeed(ThreadManagementService.ThreadManagementService, {
     }),
 } as unknown as ThreadManagementService.ThreadManagementService["Service"]);
 
+const savedTasks: Array<string> = [];
 const scheduledTasks = Layer.succeed(ScheduledTaskService.ScheduledTaskService, {
   find: () => Effect.succeed(null),
+  list: () => Effect.succeed({ tasks: [] }),
+  upsert: (input: { readonly title: string }) =>
+    Effect.sync(() => {
+      savedTasks.push(input.title);
+      return { task: { id: `task-${savedTasks.length}` } } as never;
+    }),
 } as unknown as ScheduledTaskService.ScheduledTaskService["Service"]);
 
 const chief = Layer.succeed(
@@ -242,6 +253,85 @@ it.layer(layer)("LazosAgentsService", (it) => {
         expect(refused).toMatchObject({ code: "capability_denied" });
         const unknown = yield* Effect.flip(requireChiefThread.pipe(callerIn("thread:other")));
         expect(unknown).toMatchObject({ code: "capability_denied" });
+      }),
+  );
+  it.effect(
+    "one-click setup: only its own thread may report, and only the sources that passed are set up",
+    () =>
+      Effect.gen(function* () {
+        const agents = yield* LazosAgentsService.LazosAgentsService;
+        const config = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const readConfig = fs
+          .readFileString(path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME))
+          .pipe(Effect.map(parseLazosConfig));
+
+        const run = yield* agents.startSetup();
+        expect(run.sources).toEqual(["gmail", "slack"]);
+        expect(launched.at(-1)).toMatchObject({
+          threadId: run.threadId,
+          instanceId: "claudeAgent",
+          runtimeMode: "approval-required",
+        });
+        expect(launched.at(-1)?.text).toContain("lazos_setup_report");
+        expect((yield* readConfig)?.setupRun).toEqual(run);
+        // Pressed again while it runs: the same setup, no second agent.
+        const launches = launched.length;
+        expect(yield* agents.startSetup()).toEqual(run);
+        expect(launched.length).toBe(launches);
+
+        // The setup folder can make one Gmail search, read the person's Slack profile and report.
+        const settings = JSON.parse(
+          yield* fs.readFileString(
+            path.join(config.lazosDir, "agents", "setup", ".claude", "settings.json"),
+          ),
+        );
+        expect(settings.permissions.allow).toEqual([
+          "mcp__claude_ai_Gmail__search_threads",
+          "mcp__claude_ai_Slack__slack_read_user_profile",
+          "mcp__t3-code__lazos_setup_report",
+        ]);
+        expect(settings.permissions.deny).toContain("mcp__claude_ai_Gmail__send_message");
+        expect(settings.permissions.deny).toContain("mcp__t3-code__lazos_slack_setup");
+
+        const report = {
+          gmail: { ok: true },
+          slack: { ok: false, detail: "The Slack connector isn't connected." },
+        };
+        const stranger = yield* Effect.flip(agents.reportSetup("thread:other", report));
+        expect(stranger.detail).toContain("wasn't started to report");
+        expect((yield* readConfig)?.gmail).toBeUndefined();
+
+        const finished = yield* agents.reportSetup(run.threadId, report);
+        expect(finished.finishedAt).toBeDefined();
+        expect(finished.gmail).toEqual({ ok: true });
+        expect(finished.slack).toEqual(report.slack);
+        const after = yield* readConfig;
+        expect(after?.gmail).toMatchObject({ instanceId: "claudeAgent", enabled: true });
+        expect(after?.slack).toBeUndefined();
+        expect(after?.setupRun).toEqual(finished);
+        expect(savedTasks).toContain("LazOS: Gmail inbox");
+        // Setting up a source also makes the background jobs.
+        expect(savedTasks).toContain("LazOS: chief of staff");
+
+        const again = yield* Effect.flip(agents.reportSetup(run.threadId, report));
+        expect(again.detail).toContain("already ended");
+
+        // Next time only Slack is missing, and the user id the agent found is used.
+        const retry = yield* agents.startSetup();
+        expect(retry.sources).toEqual(["slack"]);
+        const bad = yield* agents.reportSetup(retry.threadId, { slack: { ok: true } });
+        expect(bad.slack).toEqual({ ok: false, detail: "The setup agent found no Slack user id." });
+        const last = yield* agents.startSetup();
+        const done = yield* agents.reportSetup(last.threadId, {
+          slack: { ok: true },
+          slackUserId: "U0123ABCD",
+        });
+        expect(done.slack).toEqual({ ok: true });
+        expect((yield* readConfig)?.slack?.userId).toBe("U0123ABCD");
+        const none = yield* Effect.flip(agents.startSetup());
+        expect(none.detail).toBe("Gmail and Slack are already set up.");
       }),
   );
 });
