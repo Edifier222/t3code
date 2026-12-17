@@ -2,6 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ScheduledTask } from "@t3tools/contracts";
 import {
+  awaitsVerdict,
   type BoardCard,
   type BoardFile,
   buildAttempts,
@@ -81,7 +82,7 @@ export const threadKey = (environmentId: string, threadId: string) =>
 /** What a thread waits on: an approval, an answer, a plan to review, or a guest's message. */
 export type ThreadAsk = "approval" | "input" | "plan" | "guest";
 
-export type CardReason = "blocked" | "your-turn" | "build-limit" | "needs-you";
+export type CardReason = "blocked" | "your-turn" | "build-limit" | "needs-you" | "judge";
 
 export type NeedsYouItem =
   | {
@@ -373,7 +374,7 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
     // A step thread already listed for its own question says it better.
     if (runKey !== null && askingThreads.has(runKey)) continue;
     const thread = runKey === null ? null : (threadsByKey.get(runKey) ?? null);
-    const reason = cardReason(card, thread);
+    const reason = cardReason(card, thread, board?.judgeSince);
     if (reason === null) continue;
     items.push({
       kind: "card",
@@ -508,9 +509,16 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
   return sortNeedsYou(items.filter((item) => needsAnswer(item) || !done.has(item.key)));
 }
 
-function cardReason(card: BoardCard, thread: HomeThread | null): CardReason | null {
-  const activity = cardActivity(card, thread === null ? undefined : threadState(thread));
+function cardReason(
+  card: BoardCard,
+  thread: HomeThread | null,
+  judgeSince: string | undefined,
+): CardReason | null {
+  const state = thread === null ? undefined : threadState(thread);
+  const activity = cardActivity(card, state);
   if (card.column === "blocked") return "blocked";
+  // The goal judge read the step's last reply as a question or a decision for the person.
+  if (card.judge?.verdict === "needs_you" && awaitsVerdict(card, state, judgeSince)) return "judge";
   if (
     card.column === "in_progress" &&
     activity.kind !== "working" &&

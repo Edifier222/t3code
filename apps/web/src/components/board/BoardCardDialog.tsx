@@ -21,6 +21,7 @@ import {
   type BoardCard,
   type BoardColumnId,
   type BoardRunRole,
+  JUDGE_TURN_BUDGET,
   MAX_BUILD_ATTEMPTS,
 } from "./boardModel";
 import { ROLE_LABEL } from "./BoardPipeline";
@@ -42,8 +43,26 @@ export interface BoardRunEntry {
 
 export type CardDraft = Omit<
   BoardCard,
-  "id" | "runs" | "autoKey" | "createdAt" | "updatedAt" | "deletedAt" | "blockedReason" | "rerunAt"
+  | "id"
+  | "runs"
+  | "autoKey"
+  | "createdAt"
+  | "updatedAt"
+  | "deletedAt"
+  | "blockedReason"
+  | "rerunAt"
+  | "todoClosedAt"
+  | "doneErrandId"
+  | "doneNote"
+  | "judge"
 >;
+
+/** The LazOS To-do a card delivers, as the dialog shows it. */
+export interface LinkedTodo {
+  readonly id: string;
+  readonly title: string;
+  readonly done: boolean;
+}
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const RUNTIME_MODES = ["approval-required", "auto-accept-edits", "auto", "full-access"] as const;
@@ -89,10 +108,15 @@ export function BoardCardDialog(props: {
   projects: ReadonlyArray<EnvironmentProject>;
   providersByEnvironment: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>;
   history: ReadonlyArray<BoardRunEntry>;
+  /** The To-do a new card starts from ("Send to Board" in Today). */
+  fromTodo?: LinkedTodo | undefined;
+  /** Looks up the linked To-do; `undefined` while Today loads or when it is gone. */
+  todoOf: (id: string) => LinkedTodo | undefined;
   onClose: () => void;
   onSave: (draft: CardDraft, start: boolean) => Promise<void>;
   onOpenRun: (index: number) => void;
   onDelete: () => void;
+  onResetJudge: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -117,6 +141,10 @@ export function BoardCardDialog(props: {
         deletedAt: _d,
         blockedReason: _b,
         rerunAt: _r,
+        todoClosedAt: _t,
+        doneErrandId: _e,
+        doneNote: _n,
+        judge: _j,
         ...rest
       } = card;
       return rest;
@@ -126,8 +154,9 @@ export function BoardCardDialog(props: {
     );
     const agent = options.find((option) => option.isDefault) ?? options[0];
     return {
-      title: "",
+      title: props.fromTodo?.title ?? "",
       details: "",
+      ...(props.fromTodo === undefined ? {} : { todoId: props.fromTodo.id }),
       column: props.column,
       kind: "eng",
       priority: "normal",
@@ -144,6 +173,23 @@ export function BoardCardDialog(props: {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (patch: Partial<CardDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  const unlink = () =>
+    setDraft((current) => {
+      const { todoId: _todo, ...rest } = current;
+      return rest;
+    });
+  const todo = draft.todoId === undefined ? undefined : props.todoOf(draft.todoId);
+  const judge = card?.judge;
+  const verdictLabel = (verdict: NonNullable<typeof judge>["verdict"]) =>
+    verdict === "done"
+      ? gt`done`
+      : verdict === "continue"
+        ? gt`continue`
+        : verdict === "needs_you"
+          ? gt`needs you`
+          : verdict === "blocked"
+            ? gt`blocked`
+            : gt`checking`;
 
   const projectValue = `${draft.environmentId}${SEP}${draft.projectId}`;
   const agents = agentOptions(
@@ -196,6 +242,26 @@ export function BoardCardDialog(props: {
                   onChange={(event) => set({ title: event.target.value })}
                 />
               </Field>
+              {draft.todoId !== undefined ? (
+                <div className="flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    <T>To-do</T>
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {todo === undefined ? gt`To-do not found` : todo.title}
+                    {todo?.done ? ` · ${gt`done`}` : ""}
+                  </span>
+                  <Button type="button" size="xs" variant="ghost" onClick={unlink}>
+                    <T>Unlink</T>
+                  </Button>
+                </div>
+              ) : null}
+              {draft.todoId !== undefined && card?.todoId === draft.todoId ? (
+                <p className="text-xs text-muted-foreground">
+                  {card.doneNote ??
+                    gt`When this card reaches Done, LazOS closes the To-do (Undo in Today) and drafts a "done" message for you to approve in Replies.`}
+                </p>
+              ) : null}
               <Field label={<T>Goal and details. The agent gets this as its brief.</T>}>
                 <Textarea
                   className="min-h-32"
@@ -439,6 +505,29 @@ export function BoardCardDialog(props: {
                   })}
                 </div>
               </div>
+              {judge !== undefined ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+                  <span className="min-w-0 flex-1">
+                    {judge.tripped !== undefined
+                      ? gt`Circuit breaker tripped: ${{ reason: judge.tripped }}`
+                      : gt`Goal check: ${{ verdict: verdictLabel(judge.verdict) }}`}
+                    {judge.tripped === undefined && judge.reason !== undefined ? (
+                      <span className="text-muted-foreground"> · {judge.reason}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {gt`${{ turns: judge.turns }} of ${{ budget: JUDGE_TURN_BUDGET }} turns`}
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={judge.tripped !== undefined ? "outline" : "ghost"}
+                    onClick={props.onResetJudge}
+                  >
+                    <T>Reset</T>
+                  </Button>
+                </div>
+              ) : null}
               {props.history.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">

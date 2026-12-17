@@ -519,9 +519,11 @@ function NeedsYouRow({
             ? gt`Build limit reached: your call`
             : item.reason === "your-turn"
               ? gt`Investigation finished: your turn`
-              : run !== undefined
-                ? gt`${{ step: m(ROLE_LABEL[run.role]) }} agent waits on you`
-                : gt`Waits on you`;
+              : item.reason === "judge"
+                ? gt`Goal check: ${{ reason: card.judge?.reason ?? gt`needs you` }}`
+                : run !== undefined
+                  ? gt`${{ step: m(ROLE_LABEL[run.role]) }} agent waits on you`
+                  : gt`Waits on you`;
       return (
         <Row
           source={gt`Board`}
@@ -1213,6 +1215,9 @@ function LaunchReason({ launch, nowMs }: { launch: LaunchEntry | null; nowMs: nu
       break;
     case "retry":
       reason = gt`Retry after the usage limit reset`;
+      break;
+    case "board-judge":
+      reason = gt`Checks whether a Board step reached its goal`;
       break;
   }
   const gate =

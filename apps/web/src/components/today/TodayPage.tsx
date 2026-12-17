@@ -12,6 +12,7 @@ import {
   type TodayResolution,
   todayStatus,
 } from "@t3tools/shared/lazosToday";
+import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
 import { CalendarCheckIcon } from "lucide-react";
@@ -27,6 +28,8 @@ import { lazosToday } from "~/state/lazosToday";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatRelativeTimeLabel, formatShortTimestamp } from "~/timestampFormat";
+import { BOARD_COLUMNS, type BoardCard, liveCards } from "../board/boardModel";
+import { useBoard } from "../board/useBoard";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -71,6 +74,8 @@ export function TodayPage() {
     connectedId === null ? null : lazosToday.get({ environmentId: connectedId, input: {} }),
   );
   const resolveCommand = useAtomCommand(lazosToday.resolve, { reportFailure: false });
+  const { load } = useBoard();
+  const cards = load.state === "ready" ? liveCards(load.board) : [];
   const canResolve = useAtomValue(
     environmentId === null ? NOT_PERMITTED : lazosToday.resolve.permissionAtom(environmentId),
   );
@@ -133,6 +138,7 @@ export function TodayPage() {
               {file === null ? null : (
                 <TodayContent
                   file={file}
+                  cardOf={(id) => cards.find((card) => card.todoId === id)}
                   now={now}
                   nowMs={nowMs}
                   disabled={!canResolve || busy}
@@ -149,12 +155,15 @@ export function TodayPage() {
 
 function TodayContent({
   file,
+  cardOf,
   now,
   nowMs,
   disabled,
   onResolve,
 }: {
   file: TodayFile;
+  /** The live Board card that delivers this To-do. */
+  cardOf: (todoId: string) => BoardCard | undefined;
   now: string;
   nowMs: number;
   disabled: boolean;
@@ -162,6 +171,7 @@ function TodayContent({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const navigate = useNavigate();
   const day = localDay(new Date(nowMs));
   const proposals = pendingProposals(file);
   const groups = groupByHat(file, now, day);
@@ -178,7 +188,23 @@ function TodayContent({
   const readAt = file.meetings?.readAt;
   const stale = readAt !== undefined && nowMs - Date.parse(readAt) > STALE_MS;
   const row = (item: TodayItem, actions: ReactNode) => (
-    <ItemRow key={item.id} item={item} hat={hatLabel(item.hat)} actions={actions} />
+    <ItemRow
+      key={item.id}
+      item={item}
+      hat={hatLabel(item.hat)}
+      card={cardOf(item.id)}
+      actions={actions}
+    />
+  );
+  // A To-do sent to the Board becomes a card there; its Done closes the To-do.
+  const boardButton = (item: TodayItem) => (
+    <Button
+      size="xs"
+      variant="ghost"
+      onClick={() => void navigate({ to: "/board", search: { todo: item.id } })}
+    >
+      {cardOf(item.id) === undefined ? <T>Send to Board</T> : <T>Open on Board</T>}
+    </Button>
   );
 
   return (
@@ -269,6 +295,7 @@ function TodayContent({
                 >
                   <T>Dismiss</T>
                 </Button>
+                {item.kind === "todo" ? boardButton(item) : null}
               </>,
             ),
           )}
@@ -342,13 +369,17 @@ function Section({
 function ItemRow({
   item,
   hat,
+  card,
   actions,
 }: {
   item: TodayItem;
   hat: string | undefined;
+  card: BoardCard | undefined;
   actions: ReactNode;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const column = BOARD_COLUMNS.find((entry) => entry.id === card?.column);
   const kind = item.kind === "todo" ? gt`To-do` : gt`Follow-up`;
   const person =
     item.person === undefined
@@ -381,6 +412,11 @@ function ItemRow({
         {hat !== undefined ? <span>{hat}</span> : null}
         {person !== null ? <span>{person}</span> : null}
         {item.minutes !== undefined ? <span>{gt`${{ minutes: item.minutes }} min`}</span> : null}
+        {column !== undefined ? (
+          <span className="text-info-foreground">
+            {gt`On the Board: ${{ column: m(column.label) }}`}
+          </span>
+        ) : null}
         {item.inferred ? (
           <span>
             {item.source === undefined

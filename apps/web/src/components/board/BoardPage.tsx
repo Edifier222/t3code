@@ -1,7 +1,9 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { itemOf } from "@t3tools/shared/lazosToday";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { KanbanSquareIcon, PlusIcon } from "lucide-react";
 import { useState, type DragEvent } from "react";
@@ -9,7 +11,9 @@ import { useState, type DragEvent } from "react";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useProjects } from "~/state/entities";
-import { useEnvironmentProviders } from "~/state/environments";
+import { useEnvironment, useEnvironmentProviders } from "~/state/environments";
+import { lazosToday } from "~/state/lazosToday";
+import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -17,12 +21,18 @@ import { Input } from "../ui/input";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { BoardCardDialog, type BoardRunEntry, type CardDraft } from "./BoardCardDialog";
+import {
+  BoardCardDialog,
+  type BoardRunEntry,
+  type CardDraft,
+  type LinkedTodo,
+} from "./BoardCardDialog";
 import {
   BOARD_COLUMNS,
   type BoardCard,
   type BoardColumnId,
   autoStart,
+  awaitsVerdict,
   type BoardRun,
   type BoardThreadState,
   buildAttempts,
@@ -34,6 +44,7 @@ import {
   liveCards,
   moveCard as movedCard,
   newCardId,
+  resetJudge,
   sortCards,
 } from "./boardModel";
 import { ROLE_LABEL, useBoardPipeline } from "./BoardPipeline";
@@ -62,9 +73,43 @@ export function BoardPage() {
     null,
   );
   const [dropColumn, setDropColumn] = useState<BoardColumnId | null>(null);
+  const search = useSearch({ from: "/_chat/board" });
+  const environment = useEnvironment(primaryEnvironmentId);
+  const todayEnvironmentId =
+    primaryEnvironmentId !== null &&
+    availableScratchWorkspaceRoot(environment?.connection.phase, environment?.serverConfig) !== null
+      ? primaryEnvironmentId
+      : null;
+  const today = useEnvironmentQuery(
+    todayEnvironmentId === null
+      ? null
+      : lazosToday.get({ environmentId: todayEnvironmentId, input: {} }),
+  ).data;
 
   const board = load.state === "ready" ? load.board : null;
   const cards = board ? liveCards(board) : [];
+
+  const todoOf = (id: string): LinkedTodo | undefined => {
+    const item = today === null ? undefined : itemOf(today, id);
+    return item === undefined
+      ? undefined
+      : { id: item.id, title: item.title, done: item.status === "done" };
+  };
+  // "Send to Board" in Today opens the To-do's card, or a new one from it once both files read.
+  const fromTodo = search.todo === undefined || board === null ? undefined : todoOf(search.todo);
+  const linkedCard =
+    fromTodo === undefined ? undefined : cards.find((card) => card.todoId === fromTodo.id);
+  const dialog =
+    editing ??
+    (fromTodo === undefined
+      ? null
+      : linkedCard !== undefined
+        ? { card: linkedCard, column: linkedCard.column }
+        : { card: null, column: "backlog" as const });
+  const closeDialog = () => {
+    setEditing(null);
+    if (search.todo !== undefined) void navigate({ to: "/board", search: {}, replace: true });
+  };
 
   const needle = query.trim().toLowerCase();
   const visible = cards.filter(
@@ -133,6 +178,10 @@ export function BoardPage() {
           ),
         );
         saved = { ...latest, ...edited, updatedAt: saved.updatedAt };
+        if (draft.todoId === undefined && saved.todoId !== undefined) {
+          const { todoId: _unlinked, ...rest } = saved;
+          saved = rest;
+        }
       }
       return { ...current, cards: { ...current.cards, [saved.id]: saved } };
     });
@@ -282,6 +331,7 @@ export function BoardPage() {
                           .findLast((entry) => entry !== undefined)}
                         projectTitle={projectTitle(card)}
                         pipelineSince={pipelineSince}
+                        judgeSince={board?.judgeSince}
                         onOpen={() => setEditing({ card, column: card.column })}
                       />
                     ))}
@@ -306,18 +356,21 @@ export function BoardPage() {
         )}
       </div>
 
-      {editing !== null ? (
+      {dialog !== null ? (
         <BoardCardDialog
-          card={editing.card}
-          column={editing.column}
+          card={dialog.card}
+          column={dialog.column}
           primaryEnvironmentId={primaryEnvironmentId}
           projects={projects}
           providersByEnvironment={providersByEnvironment}
-          history={historyFor(editing.card)}
-          onClose={() => setEditing(null)}
+          history={historyFor(dialog.card)}
+          fromTodo={dialog.card === null ? fromTodo : undefined}
+          todoOf={todoOf}
+          onClose={closeDialog}
           onSave={async (draft, start) => {
-            const saved = await saveCard(draft, editing.card);
-            setEditing(null);
+            const existing = dialog.card;
+            closeDialog();
+            const saved = await saveCard(draft, existing);
             if (!start) return;
             // "Run this step": the card's column picks the step; Backlog and Blocked re-run
             // the last step, or start the pipeline from investigation.
@@ -326,13 +379,26 @@ export function BoardPage() {
             await runStep(saved, role);
           }}
           onOpenRun={(index) => {
-            const run = editing.card?.runs[index];
+            const run = dialog.card?.runs[index];
             if (run) openRun(run);
             setEditing(null);
           }}
+          onResetJudge={() => {
+            const card = dialog.card;
+            if (card === null) return;
+            const now = new Date().toISOString();
+            void update((current) => ({
+              ...current,
+              cards: {
+                ...current.cards,
+                [card.id]: resetJudge(current.cards[card.id] ?? card, now),
+              },
+            }));
+            closeDialog();
+          }}
           onDelete={() => {
-            if (editing.card) deleteCard(editing.card);
-            setEditing(null);
+            if (dialog.card) deleteCard(dialog.card);
+            closeDialog();
           }}
         />
       ) : null}
@@ -346,6 +412,7 @@ function BoardCardView({
   pr,
   projectTitle,
   pipelineSince,
+  judgeSince,
   onOpen,
 }: {
   card: BoardCard;
@@ -353,6 +420,7 @@ function BoardCardView({
   pr: EnvironmentThreadShell["pullRequests"][number] | undefined;
   projectTitle: string | null;
   pipelineSince: string;
+  judgeSince: string | undefined;
   onOpen: () => void;
 }) {
   const gt = useGT();
@@ -366,31 +434,40 @@ function BoardCardView({
   const status =
     card.column === "blocked" && card.blockedReason
       ? { text: card.blockedReason, tone: "error" }
-      : due !== null && activity.kind !== "working"
-        ? { text: gt`${{ step: m(ROLE_LABEL[due]) }}: waiting for a free agent`, tone: "muted" }
-        : atBuildLimit
-          ? { text: gt`Build limit reached: your call`, tone: "warning" }
-          : activity.kind === "working"
-            ? { text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent working`, tone: "info" }
-            : activity.kind === "needs-you"
-              ? { text: gt`Needs you`, tone: "warning" }
-              : activity.kind === "finished" && activity.role === "investigate"
-                ? { text: gt`Waiting on you`, tone: "warning" }
-                : activity.kind === "finished"
-                  ? {
-                      text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent finished`,
-                      tone: "success",
-                    }
-                  : activity.kind === "stopped"
-                    ? { text: gt`Stopped: continue in the chat`, tone: "warning" }
-                    : activity.kind === "failed"
+      : card.judge?.tripped !== undefined
+        ? { text: gt`Circuit breaker tripped: open the card to reset`, tone: "error" }
+        : awaitsVerdict(card, thread, judgeSince)
+          ? card.judge?.verdict === "needs_you"
+            ? { text: gt`Needs you: ${{ reason: card.judge.reason ?? "" }}`, tone: "warning" }
+            : { text: gt`Checking the step's goal`, tone: "muted" }
+          : due !== null && activity.kind !== "working"
+            ? { text: gt`${{ step: m(ROLE_LABEL[due]) }}: waiting for a free agent`, tone: "muted" }
+            : atBuildLimit
+              ? { text: gt`Build limit reached: your call`, tone: "warning" }
+              : activity.kind === "working"
+                ? {
+                    text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent working`,
+                    tone: "info",
+                  }
+                : activity.kind === "needs-you"
+                  ? { text: gt`Needs you`, tone: "warning" }
+                  : activity.kind === "finished" && activity.role === "investigate"
+                    ? { text: gt`Waiting on you`, tone: "warning" }
+                    : activity.kind === "finished"
                       ? {
-                          text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent failed: move the card back to retry`,
-                          tone: "error",
+                          text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent finished`,
+                          tone: "success",
                         }
-                      : activity.kind === "missing"
-                        ? { text: gt`Thread not loaded`, tone: "muted" }
-                        : null;
+                      : activity.kind === "stopped"
+                        ? { text: gt`Stopped: continue in the chat`, tone: "warning" }
+                        : activity.kind === "failed"
+                          ? {
+                              text: gt`${{ step: m(ROLE_LABEL[activity.role]) }} agent failed: move the card back to retry`,
+                              tone: "error",
+                            }
+                          : activity.kind === "missing"
+                            ? { text: gt`Thread not loaded`, tone: "muted" }
+                            : null;
   const toneClass = {
     info: "text-info-foreground",
     warning: "text-warning-foreground",
@@ -432,6 +509,11 @@ function BoardCardView({
         {pr ? (
           <Badge size="sm" variant="info">
             <T>PR</T>
+          </Badge>
+        ) : null}
+        {card.todoId !== undefined ? (
+          <Badge size="sm" variant="outline">
+            <T>To-do</T>
           </Badge>
         ) : null}
       </span>
