@@ -45,7 +45,8 @@ const requireErrandThread = Effect.gen(function* () {
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const agents = yield* LazosAgentsService.LazosAgentsService;
   const threadId = scope.thread?.threadId;
-  const chiefProjects = yield* agents.chiefProjectIds;
+  const { task, chat } = yield* agents.chiefProjects;
+  const chiefProjects = [task, chat].filter((id) => id !== null);
   if (threadId !== undefined && chiefProjects.length > 0) {
     const shell = yield* (yield* ThreadManagementService.ThreadManagementService)
       .getThreadShell(ThreadId.make(threadId))

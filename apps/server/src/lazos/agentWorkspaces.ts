@@ -565,6 +565,17 @@ const CHIEF_TOOLS: RoleTools = {
   closed: true,
 };
 
+// The person's chat with the chief: the chief's reads, but work goes out as feed entries, Board
+// cards in Backlog, proposed To-dos and errands. It doesn't act alone (no `lazos_chief_act`).
+const CHIEF_CHAT_TOOLS: RoleTools = {
+  ...CHIEF_TOOLS,
+  t3: [
+    ...CHIEF_TOOLS.t3.filter((tool) => tool !== "lazos_chief_act"),
+    "t3_board_create",
+    "lazos_today_propose",
+  ],
+};
+
 /**
  * A role allows tools from one connector only; the other connector is denied as a whole. A role
  * with no connector has both denied.
@@ -730,8 +741,7 @@ const ROLE_TOOLS: Record<LazosAgentRole, RoleTools> = {
     closed: true,
   },
   chief: CHIEF_TOOLS,
-  // The person's chat with the chief: the same hands and the same limits as its scheduled runs.
-  "chief-chat": CHIEF_TOOLS,
+  "chief-chat": CHIEF_CHAT_TOOLS,
 };
 
 const BUILTIN_DENIED = ["Bash", "Write", "Edit", "NotebookEdit", "Task", "Agent"];

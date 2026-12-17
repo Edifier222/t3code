@@ -19,5 +19,10 @@ export function createLazosChiefAtoms<R, E>(runtime: Atom.AtomRuntime<Environmen
       label: "environment-data:lazos:chief-resolve",
       tag: WS_METHODS.lazosChiefResolve,
     }),
+    /** The pinned chief of staff chat, made the first time. */
+    openChat: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:lazos:chief-chat",
+      tag: WS_METHODS.lazosChiefChat,
+    }),
   };
 }

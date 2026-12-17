@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { OUTCOMES_FILE_NAME, parseOutcomes } from "@t3tools/shared/lazosLearning";
+import { LAZOS_CONFIG_FILE_NAME, serializeLazosConfig } from "@t3tools/shared/replies";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -9,8 +10,32 @@ import * as ServerConfig from "../config.ts";
 import * as BrainService from "./BrainService.ts";
 import * as RepliesService from "./RepliesService.ts";
 
+const source = {
+  enabled: true,
+  inboxProjectId: "p-inbox",
+  sendProjectId: "p-send",
+  instanceId: "claudeAgent",
+  draftModel: "claude-sonnet-5-5",
+  sendModel: "claude-sonnet-5-5",
+  intervalMinutes: 5,
+};
+
+/** Gmail and Slack set up: with no source to send through, Send only keeps the draft. */
+const sourcesSetUp = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const config = yield* ServerConfig.ServerConfig;
+    yield* fs.makeDirectory(config.lazosDir, { recursive: true });
+    yield* fs.writeFileString(
+      `${config.lazosDir}/${LAZOS_CONFIG_FILE_NAME}`,
+      serializeLazosConfig({ version: 1, gmail: source, slack: { ...source, userId: "U1" } }),
+    );
+  }),
+);
+
 const layer = RepliesService.layer.pipe(
   Layer.provideMerge(BrainService.layer),
+  Layer.provideMerge(sourcesSetUp),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-replies-test-" })),
   Layer.provideMerge(NodeServices.layer),
 );

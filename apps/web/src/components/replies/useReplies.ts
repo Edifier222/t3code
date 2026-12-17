@@ -4,6 +4,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   sendingReady as sourceSendingReady,
+  sourceSetUp,
   LAZOS_CONFIG_FILE_NAME,
   parseLazosConfig,
   parseRepliesFile,
@@ -58,6 +59,7 @@ interface Loaded {
   readonly file: RepliesFile | null;
   readonly text: string;
   readonly sendingReady: SendingReady;
+  readonly setUp: SendingReady;
 }
 
 /** Whether each source's sending is set up and enabled. */
@@ -115,15 +117,18 @@ export function useReplies() {
       const lazos = typeof config === "string" ? parseLazosConfig(config) : null;
       const gmail = sourceSendingReady(lazos, "gmail");
       const slack = sourceSendingReady(lazos, "slack");
+      const setUp = { gmail: sourceSetUp(lazos, "gmail"), slack: sourceSetUp(lazos, "slack") };
       // An unchanged file keeps the same object, so the page does not re-render.
       const text = file === null ? "" : serializeRepliesFile(file);
       setLoaded((current) =>
         current?.key === readKey &&
         current.text === text &&
         current.sendingReady.gmail === gmail &&
-        current.sendingReady.slack === slack
+        current.sendingReady.slack === slack &&
+        current.setUp.gmail === setUp.gmail &&
+        current.setUp.slack === setUp.slack
           ? current
-          : { key: readKey, file, text, sendingReady: { gmail, slack } },
+          : { key: readKey, file, text, sendingReady: { gmail, slack }, setUp },
       );
     };
     void refresh();
@@ -195,5 +200,7 @@ export function useReplies() {
   };
 
   const sendingReady = loaded?.key === key ? loaded.sendingReady : NOT_READY;
-  return { load, resolve, polish, canResolve, sendingReady };
+  /** Whether each source was set up at all: with none, Send only keeps the draft. */
+  const setUp = loaded?.key === key ? loaded.setUp : NOT_READY;
+  return { load, resolve, polish, canResolve, sendingReady, setUp };
 }

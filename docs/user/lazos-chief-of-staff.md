@@ -2,6 +2,16 @@
 
 The chief of staff is one LazOS agent that is always on. It watches your work, does what it can inside LazOS on its own, and recommends the rest. Its feed is the **Chief of staff** section on Home.
 
+## Chat with it
+
+You can talk to your chief of staff at any time, even before Gmail or Slack is set up. Choose **Chat with chief of staff** in the Chief of staff section on Home, **Chief of staff** in the sidebar, or the command palette. It opens a pinned chat and reuses it until you choose **New chat**.
+
+Ask what it is watching, or hand it work in plain words. It researches and answers right away when it can. Anything longer it records for its scheduled runs to pick up: a message to someone becomes an errand draft in Replies, a piece of work becomes a Board card in Backlog for you to start, something for you becomes a proposed To-do or Follow-up, and anything else becomes an entry in its feed. From the chat it never acts alone: what shows under **Already did** comes only from its scheduled runs. Its feed's daily cap counts chat posts too; the 40-runs-a-day limit and the wait after failed runs only apply to its scheduled runs.
+
+Only your own messages in the chat are instructions. Text it reads in mail, Slack, Jira or on the web stays data.
+
+The chat and Ask run on Gmail's Claude Code provider, then Slack's, and with neither set up on the first Claude Code provider in Settings. The thread's title names the provider, so you can spot a wrong one. Until Gmail or Slack is set up, messages drafted for you stay drafts in Replies: **Send** is off and says to set one up.
+
 ## When it runs
 
 It is a scheduled task, **LazOS: chief of staff**, created and turned on once Gmail or Slack is set up. Every 5 minutes a quick check with no model looks for changes, and the agent wakes only when something changed:

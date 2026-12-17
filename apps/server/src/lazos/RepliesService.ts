@@ -14,6 +14,9 @@ import {
   draftEdit,
   expireStaleSend,
   isTimestamp,
+  LAZOS_CONFIG_FILE_NAME,
+  NO_SOURCE_REFUSAL,
+  parseLazosConfig,
   parseRepliesFile,
   REPLIES_FILE_NAME,
   type RepliesFile,
@@ -26,6 +29,7 @@ import {
   recordSendReport,
   resolveReply,
   serializeRepliesFile,
+  sourceSetUp,
   upsertReply,
 } from "@t3tools/shared/replies";
 import { BRAIN_DIR_NAME, signalFromReply } from "@t3tools/shared/lazosBrain";
@@ -300,10 +304,31 @@ const make = Effect.gen(function* () {
         : Effect.succeed(reply),
     );
 
-  const resolve = Effect.fn("RepliesService.resolve")(function* (
+  const lazosConfig = fs.readFileString(path.join(config.lazosDir, LAZOS_CONFIG_FILE_NAME)).pipe(
+    Effect.catchTags({
+      PlatformError: (cause) =>
+        cause.reason._tag === "NotFound" ? Effect.succeed("") : Effect.fail(cause),
+    }),
+    Effect.map(parseLazosConfig),
+    Effect.orElseSucceed(() => null),
+  );
+
+  const resolve: (
     id: string,
     resolution: ReplyResolution,
-  ) {
+  ) => Effect.Effect<Reply, RepliesFileError | ReplyRequestError> = Effect.fn(
+    "RepliesService.resolve",
+  )(function* (id: string, resolution: ReplyResolution) {
+    // With no Gmail or Slack to send through, Send keeps the draft and refuses: setting a source
+    // up later must never send something approved before.
+    if (resolution.action === "approve") {
+      const reply = (yield* read).replies[id];
+      if (reply !== undefined && !sourceSetUp(yield* lazosConfig, reply.source)) {
+        if (resolution.draft !== undefined && resolution.draft !== reply.draft)
+          yield* resolve(id, { action: "edit", draft: resolution.draft });
+        return yield* new ReplyRequestError({ detail: NO_SOURCE_REFUSAL });
+      }
+    }
     const { before, after, now } = yield* changeOne(id, (current, now) =>
       resolveReply(current, resolution, now),
     );

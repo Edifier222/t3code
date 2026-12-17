@@ -101,6 +101,7 @@ import {
 } from "lucide-react";
 import { useLazosControl } from "./home/useLazosControl";
 import { useOpenAsk } from "./ask/useOpenAsk";
+import { useOpenChiefChat } from "./home/useOpenChiefChat";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -483,6 +484,7 @@ function OpenCommandPaletteDialog(props: {
   const gt = useGT();
   const lazosControl = useLazosControl();
   const openAsk = useOpenAsk();
+  const chiefChat = useOpenChiefChat();
   const messages = useMessages();
   const router = useRouter();
   const navigate = useNavigate();
@@ -2088,6 +2090,18 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageCircleQuestionIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await openAsk.open();
+      },
+    });
+
+  if (chiefChat.available)
+    actionItems.push({
+      kind: "action",
+      value: "action:chief-chat",
+      searchTerms: ["chief", "staff", "chat", "delegate", "work", "lazos"],
+      title: gt`Chat with chief of staff`,
+      icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await chiefChat.open();
       },
     });
 

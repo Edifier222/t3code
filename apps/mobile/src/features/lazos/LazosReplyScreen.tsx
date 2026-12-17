@@ -248,10 +248,15 @@ function ReplyBody(props: {
         </View>
       </View>
 
+      {replies.canSend(reply) ? null : (
+        <Text className="text-sm text-warning-foreground">
+          <T>Set up Gmail or Slack to send this. Your draft stays here.</T>
+        </Text>
+      )}
       <View className="flex-row flex-wrap gap-2">
         <Button
           label={gt`Send`}
-          disabled={disabled || polishing || draft.trim() === ""}
+          disabled={disabled || polishing || draft.trim() === "" || !replies.canSend(reply)}
           loading={busy}
           onPress={() => void send(false)}
         />
@@ -259,7 +264,7 @@ function ReplyBody(props: {
           <Button
             tone="secondary"
             label={gt`Save as Slack draft`}
-            disabled={disabled || polishing}
+            disabled={disabled || polishing || !replies.canSend(reply)}
             onPress={() => void send(true)}
           />
         ) : null}

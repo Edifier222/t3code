@@ -8,6 +8,7 @@ import {
   type ReplyPolishRequest,
   type ReplyResolution,
   sendingReady,
+  sourceSetUp,
 } from "@t3tools/shared/replies";
 import { useGT } from "gt-react-native";
 
@@ -112,6 +113,8 @@ export function useLazosReplies() {
     file,
     canResolve,
     sendingReady: (reply: Reply) => sendingReady(config, reply.source),
+    /** With no Gmail or Slack set up, Send only keeps the draft. */
+    canSend: (reply: Reply) => sourceSetUp(config, reply.source),
     resolve,
     polish,
   };

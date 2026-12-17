@@ -25,7 +25,7 @@ export function buildAskInstructions(input: {
     "1. Find who: `lazos_brain_search` with their name, then Slack `slack_search_users` if needed. Slack needs their user id (U…); email needs one address. Ask the person when unsure who they mean.",
     "2. Write the message in the person's voice: short, no greeting line for Slack. Words the person gave in quotes go in exactly as given.",
     "3. Call `lazos_errand_create`. It only drafts: nothing is sent until the person approves it in Replies. Never send, post or comment any other way; those tools are denied here.",
-    "4. Show the person the draft and tell them to approve it in Replies (`/replies?reply=<replyId>`). LazOS watches the conversation once it is sent and tells them here when the answer arrives.",
+    "4. Show the person the draft and tell them to approve it in Replies (`/replies?reply=<replyId>`). LazOS watches the conversation once it is sent and tells them here when the answer arrives. If Replies says to set up Gmail or Slack first, the draft waits there until they do.",
     "",
     "`lazos_errands_list` shows each errand's status. The answer's text stays in Replies; you never read it.",
     "",

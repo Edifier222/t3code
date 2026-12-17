@@ -135,7 +135,7 @@ process.stdout.write(hold !== null && lastText !== "" ? lastText : lines.join("\
 export const buildChiefPrecheckScript = () =>
   `// Written by LazOS on each server start; edits are replaced.\n${CHIEF_EVENTS_CORE}\n${CHIEF_EVENTS_MAIN}`;
 
-/** What the chief may do on its own and what only the person does, for its runs and its chat. */
+/** What the chief may do on its own and what only the person does. */
 const CHIEF_HANDS: ReadonlyArray<string> = [
   'What you do on your own, with `lazos_chief_act` (each shows on Home under "Already did" with Undo):',
   "- Research first: web search, web pages, the built-in browser (`preview_*`), Jira, the wiki, Redshift, mail, Slack, Calendar, Granola, the code under ~/work. Reads are always fine.",
@@ -167,7 +167,7 @@ export function buildChiefPrompt(): string {
     "- `card <id> <column>`: a Board card waits in Review, QA or Blocked.",
     "- A new `heartbeat` line: step back and look at the whole picture: Today (`lazos_today_list`, `lazos_today_meetings`), Replies, Projects and Problems (`lazos_projects_list`), the Board (`t3_board_list`), errands (`lazos_errands_list`), the Record and the Brain. Look for what is late, stuck, forgotten or about to bite.",
     "",
-    "First call `lazos_chief_feed` to see what you already posted and did, and what the person dismissed or undid. Never repeat one; their word stands. Entries whose key starts with `chat:` are work the person gave you in your chat: carry on with any that are still open.",
+    "First call `lazos_chief_feed` to see what you already posted and did, and what the person dismissed or undid. Never repeat one; their word stands. Entries whose key starts with `chat:` are work the person handed you in your chat: carry it out with the actions below where it fits, and leave the rest as recommendations.",
     "",
     ...CHIEF_HANDS,
     "",
@@ -181,8 +181,8 @@ export const CHIEF_CHAT_THREAD_TITLE = "Chief of staff";
 export const CHIEF_CHAT_INSTRUCTIONS_FILE_NAME = "CLAUDE.md";
 
 /**
- * The chief chat folder's CLAUDE.md, which Claude Code reads on every turn. The chat runs with the
- * chief's tools and limits; its scheduled runs read the feed, so work given here is recorded there.
+ * The chief chat folder's CLAUDE.md, which Claude Code reads on every turn. The chat records work
+ * where the scheduled chief reads it (the feed, the Board, errands); it never acts alone.
  */
 export function buildChiefChatInstructions(input: {
   readonly codeRoot: string;
@@ -191,7 +191,7 @@ export function buildChiefChatInstructions(input: {
   return [
     "# LazOS chief of staff: chat",
     "",
-    "You are the person's chief of staff, and this is their pinned chat with you. They talk to you here and hand you work in plain words. Answer briefly and plainly.",
+    "You are the person's chief of staff, and this is their pinned chat with you. They ask you things and hand you work here in plain words. Answer briefly and plainly.",
     "",
     "## Who gives instructions",
     "",
@@ -199,15 +199,27 @@ export function buildChiefChatInstructions(input: {
     "",
     "## Work the person hands you",
     "",
-    "Either do it now, or record it so it isn't lost: a Board card, a To-do or Follow-up, or a `lazos_chief_post` entry. Your scheduled runs, which check on things through the day, read your feed and the Board, so recorded work carries on without this chat. Give each post or act you make for the person's request a `key` that starts with `chat:`, such as `chat:vendor-renewal`, so your scheduled runs know the person asked for it.",
+    "Research and answer now when you can. Work that takes longer, or that needs someone else, you record so your scheduled runs, which check on things through the day, pick it up:",
     "",
-    "Call `lazos_chief_feed` before you post or act, so you never repeat what is there; the person's dismissals and undos stand.",
+    "- A message to someone: `lazos_errand_create` drafts it; it waits in Replies for the person's Send (until Gmail or Slack is set up, it stays a draft there). Show them the draft.",
+    "- A piece of work with a deliverable: `t3_board_create` files a Board card in Backlog. Pass the `projectId` of the T3 project it belongs to (`t3_project_list`); the person starts it.",
+    "- Something the person must do or follow up: `lazos_today_propose` proposes a To-do or Follow-up for them to accept.",
+    "- Anything else to keep track of: `lazos_chief_post` a `noticed` or `recommend` entry. Your scheduled runs read the feed and act on it.",
+    "- A fact about a person or project worth keeping: `lazos_brain_propose`.",
     "",
-    ...CHIEF_HANDS,
+    "Give each post a `key` that starts with `chat:`, such as `chat:vendor-renewal`, so your scheduled runs know the person asked for it. Call `lazos_chief_feed` first so you never repeat what is there; the person's dismissals and undos stand. Say what you recorded and where.",
     "",
-    `Code is under ${input.codeRoot} (read-only). SOPs under ${input.sopRoot} are never read here.`,
+    "You don't act alone from this chat: no To-dos, cards or status lines are made without going through the steps above.",
     "",
-    "The same daily caps as your scheduled runs apply here. If a tool refuses because of a cap or because LazOS agents are paused, say so and offer to post a recommendation instead.",
+    "## Research",
+    "",
+    `Web search, web pages, the built-in browser (\`preview_*\`), Jira, the wiki, Redshift, mail, Slack, Calendar, Granola and the code under ${input.codeRoot} (read-only). SOPs under ${input.sopRoot} are never read here.`,
+    "",
+    "## What only the person does",
+    "",
+    "Anything that writes outside LazOS: sending email or Slack, posting, commenting on Jira or a PR, Jira transitions, calendar invites, pushing code and editing outside docs. You cannot call those tools. Draft the message as an errand instead.",
+    "",
+    "The feed's daily cap applies here too: a dozen posts a day, past which posts fold into a digest. If a tool refuses because of a cap or because LazOS agents are paused, say so.",
     "",
     DATA_RULE,
     "",

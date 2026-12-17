@@ -571,6 +571,12 @@ export function serializeLazosConfig(config: LazosConfig): string {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
+/** Nothing is sent through a source that was never set up: its drafts stay drafts. */
+export const sourceSetUp = (config: LazosConfig | null, source: ReplySource) =>
+  config?.[source] !== undefined;
+
+export const NO_SOURCE_REFUSAL = "Set up Gmail or Slack to send this.";
+
 /** A source's replies are sent only while its setup is enabled. */
 export const sendingReady = (config: LazosConfig | null, source: ReplySource) =>
   config?.[source]?.enabled === true;

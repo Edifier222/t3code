@@ -9,9 +9,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListSection } from "../../components/ui/ListSection";
+import { NavigationRow } from "../../components/ui/NavigationRow";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { lazosChief, NOT_PERMITTED } from "./lazosState";
+import { useOpenLazosChiefChat } from "./useOpenLazosChiefChat";
 
 export type ChiefPage =
   | "LazosReplies"
@@ -55,6 +57,7 @@ export function LazosChiefSection(props: {
   const canResolve = useAtomValue(
     environmentId === null ? NOT_PERMITTED : lazosChief.resolve.permissionAtom(environmentId),
   );
+  const chat = useOpenLazosChiefChat();
   const [busy, setBusy] = useState<string | null>(null);
 
   const resolve = async (resolution: ChiefResolution) => {
@@ -76,6 +79,12 @@ export function LazosChiefSection(props: {
 
   return (
     <ListSection title={gt`Chief of staff`}>
+      <NavigationRow
+        title={gt`Chat with chief of staff`}
+        subtitle={chat.opening ? gt`Opening…` : gt`Hand it work or ask what it's doing`}
+        disabled={!chat.available || chat.opening}
+        onPress={() => void chat.open()}
+      />
       {entries.length === 0 ? (
         <Text className="px-4 py-3 text-sm text-foreground-muted">
           {query.error !== null && query.data === null ? (

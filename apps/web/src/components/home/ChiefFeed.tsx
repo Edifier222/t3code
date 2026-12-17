@@ -4,6 +4,7 @@ import type { ChiefEntry, ChiefResolution, EnvironmentId } from "@t3tools/contra
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { part, plural, T, useGT, useMessages } from "gt-react";
+import { MessageSquareIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { lazosChief } from "~/state/lazosChief";
@@ -13,6 +14,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { useOpenChiefChat } from "./useOpenChiefChat";
 
 const NOT_PERMITTED = Atom.make(false).pipe(Atom.withLabel("web-chief-resolve:none"));
 const ROUTES = ["/today", "/board", "/work", "/replies", "/record", "/ask", "/brain"] as const;
@@ -52,6 +54,10 @@ export function ChiefFeed({
   const canResolve = useAtomValue(
     environmentId === null ? NOT_PERMITTED : lazosChief.resolve.permissionAtom(environmentId),
   );
+  const canChat = useAtomValue(
+    environmentId === null ? NOT_PERMITTED : lazosChief.openChat.permissionAtom(environmentId),
+  );
+  const chat = useOpenChiefChat();
   const [busy, setBusy] = useState<string | null>(null);
 
   const resolve = async (resolution: ChiefResolution) => {
@@ -87,6 +93,28 @@ export function ChiefFeed({
           <T>Chief of staff</T>
         </h2>
         <span className="text-xs text-muted-foreground tabular-nums">{open}</span>
+        {chat.available && canChat ? (
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={chat.opening}
+              onClick={() => void chat.open(true)}
+            >
+              <PlusIcon />
+              <T>New chat</T>
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={chat.opening}
+              onClick={() => void chat.open()}
+            >
+              <MessageSquareIcon />
+              <T>Chat with chief of staff</T>
+            </Button>
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-col gap-1.5">
         {query.error !== null && query.data === null ? (

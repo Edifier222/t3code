@@ -5,11 +5,9 @@
  */
 import {
   CommandId,
-  defaultInstanceIdForDriver,
   type ModelSelection,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskId,
   type ScheduledTaskSchedule,
@@ -209,15 +207,18 @@ export class LazosAgentsService extends Context.Service<
     }) => Effect.Effect<{ readonly projectId: string; readonly threadId: string }, LazosSetupError>;
     /** The locked-down project the Board's goal judge runs in, made on first use. */
     readonly boardJudgeProject: Effect.Effect<string, LazosSetupError>;
-    /** The projects the chief of staff runs in: its scheduled task's and its chat's, once made. */
-    readonly chiefProjectIds: Effect.Effect<ReadonlyArray<string>>;
+    /** The chief of staff's projects, each null until made: its scheduled task's and its chat's. */
+    readonly chiefProjects: Effect.Effect<{
+      readonly task: string | null;
+      readonly chat: string | null;
+    }>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
 const TICK = Duration.seconds(5);
 const MAX_SENDS_IN_FLIGHT = 2;
-const DEFAULT_MODEL = "claude-sonnet-4-6";
-/** The chief chat's model when its scheduled task doesn't exist yet to say which one. */
+const DEFAULT_MODEL = "claude-sonnet-5-5";
+const ASK_MODEL = "claude-sonnet-5-5";
 const CHIEF_CHAT_MODEL = "claude-opus-5-5";
 const DEFAULT_INTERVAL_MINUTES = 5;
 /** Every agent reads untrusted messages: anything its folder's allowlist misses asks the person. */
@@ -1055,34 +1056,33 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * The Claude instance and model an agent the person opens runs on: the one a source was set up
-   * with, else the default Claude Code instance, so Ask and the chief chat need no Gmail or Slack.
+   * The Claude instance an agent the person opens runs on: Gmail's, then Slack's, then the first
+   * Claude Code instance found, so Ask and the chief chat need no Gmail or Slack. Its name goes in
+   * the thread's title, so a wrong pick is easy to spot.
    */
-  const personModel = Effect.fn("LazosAgentsService.personModel")(function* (
+  const personInstance = Effect.fn("LazosAgentsService.personInstance")(function* (
     current: LazosConfig,
-    preferred: string,
   ) {
-    const source = current.gmail ?? current.slack;
-    if (source !== undefined) return { instanceId: source.instanceId, model: source.draftModel };
-    const claude = (yield* providers.getProviders).filter(
-      (provider) => provider.driver === "claudeAgent" && provider.enabled && provider.installed,
-    );
+    const all = yield* providers.getProviders;
+    const sourceId = current.gmail?.instanceId ?? current.slack?.instanceId;
     const instance =
-      claude.find(
-        (provider) =>
-          provider.instanceId ===
-          defaultInstanceIdForDriver(ProviderDriverKind.make("claudeAgent")),
-      ) ?? claude[0];
+      sourceId === undefined
+        ? all.find(
+            (provider) =>
+              provider.driver === "claudeAgent" && provider.enabled && provider.installed,
+          )
+        : (all.find((provider) => provider.instanceId === sourceId) ?? {
+            instanceId: sourceId,
+            displayName: undefined,
+          });
     if (instance === undefined)
       return yield* new LazosSetupError({
         detail: "LazOS needs a Claude Code provider. Turn one on in Settings, then try again.",
       });
-    const offered = (slug: string) =>
-      instance.models.some((model) => model.slug === slug || model.aliases?.includes(slug));
-    const fallback =
-      instance.models.find((entry) => entry.isDefault === true) ?? instance.models[0];
-    const model = fallback === undefined || offered(preferred) ? preferred : fallback.slug;
-    return { instanceId: instance.instanceId as string, model };
+    return {
+      instanceId: instance.instanceId as string,
+      name: instance.displayName ?? (instance.instanceId as string),
+    };
   });
 
   /**
@@ -1104,21 +1104,11 @@ const make = Effect.gen(function* () {
     }
     const role = kind === "ask" ? "ask" : "chief-chat";
     const label = kind === "ask" ? "Ask" : "chief of staff";
-    // The chief chat follows the chief's own model, which the person can change on its task.
-    const chiefTask =
-      kind === "chiefChat" && current.chief !== undefined
-        ? yield* scheduledTasks
-            .find(ScheduledTaskId.make(current.chief.taskId))
-            .pipe(Effect.orElseSucceed(() => null))
-        : null;
-    const modelSelection: ModelSelection =
-      chiefTask?.modelSelection ??
-      (yield* personModel(current, kind === "ask" ? DEFAULT_MODEL : CHIEF_CHAT_MODEL).pipe(
-        Effect.map(({ instanceId, model }) => ({
-          instanceId: ProviderInstanceId.make(instanceId),
-          model,
-        })),
-      ));
+    const instance = yield* personInstance(current);
+    const modelSelection: ModelSelection = {
+      instanceId: ProviderInstanceId.make(instance.instanceId),
+      model: kind === "ask" ? ASK_MODEL : CHIEF_CHAT_MODEL,
+    };
     yield* writeAgentWorkspaces;
     const projectId = yield* projectAt(role);
     const threadId = `thread:lazos-${role}:${yield* randomUuidV4}`;
@@ -1127,7 +1117,7 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`lazos:${role}:${threadId}`),
         threadId: ThreadId.make(threadId),
         projectId: ProjectId.make(projectId),
-        title: kind === "ask" ? ASK_THREAD_TITLE : CHIEF_CHAT_THREAD_TITLE,
+        title: `${kind === "ask" ? ASK_THREAD_TITLE : CHIEF_CHAT_THREAD_TITLE} (${instance.name})`,
         titleRenamed: true,
         modelSelection,
         runtimeMode: AGENT_RUNTIME_MODE,
@@ -1398,13 +1388,12 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const chiefProjectIds: LazosAgentsService["Service"]["chiefProjectIds"] = readConfig.pipe(
-    Effect.map((current) =>
-      [current?.chief?.projectId, current?.chiefChat?.projectId].filter(
-        (id): id is string => id !== undefined,
-      ),
-    ),
-    Effect.orElseSucceed(() => []),
+  const chiefProjects: LazosAgentsService["Service"]["chiefProjects"] = readConfig.pipe(
+    Effect.map((current) => ({
+      task: current?.chief?.projectId ?? null,
+      chat: current?.chiefChat?.projectId ?? null,
+    })),
+    Effect.orElseSucceed(() => ({ task: null, chat: null })),
   );
 
   return LazosAgentsService.of({
@@ -1417,7 +1406,7 @@ const make = Effect.gen(function* () {
     askThreadId,
     openChiefChat,
     boardJudgeProject: ensureRoleProject("board-judge"),
-    chiefProjectIds,
+    chiefProjects,
   });
 });
 

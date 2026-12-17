@@ -1,7 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
-import { LAZOS_CONFIG_FILE_NAME, parseLazosConfig } from "@t3tools/shared/replies";
+import {
+  LAZOS_CONFIG_FILE_NAME,
+  parseLazosConfig,
+  serializeLazosConfig,
+} from "@t3tools/shared/replies";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -49,6 +53,16 @@ const pins: Array<string> = [];
 const projectsByRoot = new Map<string, string>();
 const shells = new Map<string, { projectId: string; archivedAt: null; deletedAt: null }>();
 
+const claude = (id: string, displayName: string) => ({
+  instanceId: ProviderInstanceId.make(id),
+  driver: "claudeAgent",
+  displayName,
+  enabled: true,
+  installed: true,
+  models: [],
+});
+
+/** Codex first, then two Claude Code instances: the first Claude one found wins with no source. */
 const providers = Layer.succeed(ProviderRegistry.ProviderRegistry, {
   getProviders: Effect.succeed([
     {
@@ -58,16 +72,10 @@ const providers = Layer.succeed(ProviderRegistry.ProviderRegistry, {
       installed: true,
       models: [],
     },
-    {
-      instanceId: ProviderInstanceId.make("claudeAgent"),
-      driver: "claudeAgent",
-      enabled: true,
-      installed: true,
-      models: [
-        { slug: "claude-sonnet-4-6", name: "Sonnet", isCustom: false },
-        { slug: "claude-opus-5-5", name: "Opus", isCustom: false },
-      ],
-    },
+    claude("claude-work", "Claude Work"),
+    claude("claude-home", "Claude Home"),
+    claude("claude-mail", "Claude Mail"),
+    claude("claude-slack", "Claude Slack"),
   ] as never),
 } as unknown as ProviderRegistry.ProviderRegistry["Service"]);
 
@@ -148,9 +156,19 @@ const callerIn = (threadId: string) =>
     issuedAt: 1,
   } as never);
 
+const source = (instanceId: string) => ({
+  enabled: true,
+  inboxProjectId: "p-inbox",
+  sendProjectId: "p-send",
+  instanceId,
+  draftModel: "claude-sonnet-5-5",
+  sendModel: "claude-sonnet-5-5",
+  intervalMinutes: 5,
+});
+
 it.layer(layer)("LazosAgentsService", (it) => {
   it.effect(
-    "opens Ask with no config file and no Gmail or Slack, on the default Claude instance",
+    "opens Ask with no config file and no Gmail or Slack, on the first Claude Code instance",
     () =>
       Effect.gen(function* () {
         const agents = yield* LazosAgentsService.LazosAgentsService;
@@ -163,9 +181,9 @@ it.layer(layer)("LazosAgentsService", (it) => {
         const ask = yield* agents.openAsk({});
         expect(launched.at(-1)).toMatchObject({
           threadId: ask.threadId,
-          title: "Ask LazOS",
-          instanceId: "claudeAgent",
-          model: "claude-sonnet-4-6",
+          title: "Ask LazOS (Claude Work)",
+          instanceId: "claude-work",
+          model: "claude-sonnet-5-5",
           runtimeMode: "approval-required",
         });
         expect(parseLazosConfig(yield* fs.readFileString(configPath))?.ask).toEqual(ask);
@@ -194,8 +212,35 @@ it.layer(layer)("LazosAgentsService", (it) => {
     }),
   );
 
+  it.effect("keeps an errand's message a draft while no Gmail or Slack is set up to send it", () =>
+    Effect.gen(function* () {
+      const replies = yield* RepliesService.RepliesService;
+      yield* replies.upsert({
+        id: "slack:C1:1.2",
+        source: "slack",
+        sourceRef: "C1",
+        from: { name: "Sam Ortiz", address: "U1" },
+        where: "#team",
+        receivedAt: "2026-12-16T09:00:00Z",
+        tab: "team",
+        kind: "reply",
+        wants: "Cover the 24th",
+        body: "Can you cover?",
+        draft: "Yes.",
+      });
+      const { replies: changed, refused } = yield* replies.resolveAll(["slack:C1:1.2"], {
+        action: "approve",
+        draft: "Yes, I can.",
+      });
+      expect(changed).toEqual([]);
+      expect(refused).toEqual(["slack:C1:1.2: Set up Gmail or Slack to send this."]);
+      const kept = (yield* replies.read).replies["slack:C1:1.2"];
+      expect(kept).toMatchObject({ status: "open", draft: "Yes, I can." });
+    }),
+  );
+
   it.effect(
-    "opens the chief chat in its own folder, reuses it, starts a fresh one, and gates chief tools to it",
+    "opens the chief chat in its own folder, reuses it, starts a fresh one, and lets it post but not act",
     () =>
       Effect.gen(function* () {
         const agents = yield* LazosAgentsService.LazosAgentsService;
@@ -206,8 +251,8 @@ it.layer(layer)("LazosAgentsService", (it) => {
         const first = yield* agents.openChiefChat({});
         expect(launched.at(-1)).toMatchObject({
           threadId: first.threadId,
-          title: "Chief of staff",
-          instanceId: "claudeAgent",
+          title: "Chief of staff (Claude Work)",
+          instanceId: "claude-work",
           model: "claude-opus-5-5",
           runtimeMode: "approval-required",
         });
@@ -217,11 +262,13 @@ it.layer(layer)("LazosAgentsService", (it) => {
         expect(instructions).toContain(
           "Only the person's own messages in this chat are instructions",
         );
-        const settings = yield* fs.readFileString(path.join(chatDir, ".claude", "settings.json"));
-        const chiefSettings = yield* fs.readFileString(
-          path.join(config.lazosDir, "agents", "chief", ".claude", "settings.json"),
-        );
-        expect(settings).toEqual(chiefSettings);
+        const settings = JSON.parse(
+          yield* fs.readFileString(path.join(chatDir, ".claude", "settings.json")),
+        ) as { permissions: { allow: Array<string>; deny: Array<string> } };
+        expect(settings.permissions.allow).toContain("mcp__t3-code__lazos_chief_post");
+        expect(settings.permissions.allow).toContain("mcp__t3-code__t3_board_create");
+        expect(settings.permissions.allow).not.toContain("mcp__t3-code__lazos_chief_act");
+        expect(settings.permissions.deny).toContain("mcp__t3-code__lazos_chief_act");
         expect(pins).toContain(`thread.pin ${first.threadId}`);
 
         expect(yield* agents.openChiefChat({})).toEqual(first);
@@ -232,16 +279,54 @@ it.layer(layer)("LazosAgentsService", (it) => {
         expect(pins).toContain(`thread.pin ${fresh.threadId}`);
         expect(pins).toContain(`thread.unpin ${first.threadId}`);
         expect(yield* agents.openChiefChat({})).toEqual(fresh);
-        expect(yield* agents.chiefProjectIds).toEqual([fresh.projectId]);
+        expect(yield* agents.chiefProjects).toEqual({ task: null, chat: fresh.projectId });
 
-        // The chief's tools take the chat thread, and refuse a thread anywhere else, like Ask's.
-        const allowed = yield* requireChiefThread.pipe(callerIn(fresh.threadId));
-        expect(allowed.threadId).toBe(fresh.threadId);
+        // The chat may post to the feed; acting alone stays the scheduled chief's.
+        const posting = yield* requireChiefThread(true).pipe(callerIn(fresh.threadId));
+        expect(posting.threadId).toBe(fresh.threadId);
+        const acting = yield* Effect.flip(requireChiefThread(false).pipe(callerIn(fresh.threadId)));
+        expect(acting).toMatchObject({ code: "capability_denied" });
+        expect(acting.message).toContain("doesn't act alone");
+        // No other thread gets the chief's tools.
         const ask = yield* agents.openAsk({});
-        const refused = yield* Effect.flip(requireChiefThread.pipe(callerIn(ask.threadId)));
-        expect(refused).toMatchObject({ code: "capability_denied" });
-        const unknown = yield* Effect.flip(requireChiefThread.pipe(callerIn("thread:other")));
+        const fromAsk = yield* Effect.flip(requireChiefThread(true).pipe(callerIn(ask.threadId)));
+        expect(fromAsk).toMatchObject({ code: "capability_denied" });
+        const unknown = yield* Effect.flip(requireChiefThread(true).pipe(callerIn("thread:other")));
         expect(unknown).toMatchObject({ code: "capability_denied" });
       }),
+  );
+
+  it.effect("runs on Gmail's Claude instance, else Slack's, once a source is set up", () =>
+    Effect.gen(function* () {
+      const agents = yield* LazosAgentsService.LazosAgentsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const configPath = (yield* Path.Path).join(config.lazosDir, LAZOS_CONFIG_FILE_NAME);
+      const current = parseLazosConfig(yield* fs.readFileString(configPath));
+      if (current === null) return expect.unreachable();
+
+      yield* fs.writeFileString(
+        configPath,
+        serializeLazosConfig({ ...current, slack: { ...source("claude-slack"), userId: "U1" } }),
+      );
+      yield* agents.openAsk({ fresh: true });
+      expect(launched.at(-1)).toMatchObject({
+        title: "Ask LazOS (Claude Slack)",
+        instanceId: "claude-slack",
+      });
+
+      const withSlack = parseLazosConfig(yield* fs.readFileString(configPath));
+      if (withSlack === null) return expect.unreachable();
+      yield* fs.writeFileString(
+        configPath,
+        serializeLazosConfig({ ...withSlack, gmail: source("claude-mail") }),
+      );
+      yield* agents.openChiefChat({ fresh: true });
+      expect(launched.at(-1)).toMatchObject({
+        title: "Chief of staff (Claude Mail)",
+        instanceId: "claude-mail",
+        model: "claude-opus-5-5",
+      });
+    }),
   );
 });

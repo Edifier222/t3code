@@ -61,6 +61,12 @@ const handlers = {
       const projectId = input.projectId ?? caller?.projectId;
       if (projectId === undefined)
         return yield* invalid("Pass `projectId`: there is no calling thread.");
+      // A LazOS agent reads outside text, so its cards wait in Backlog for the person to start.
+      const fromAgent = caller !== null && (yield* board.inAgentFolder(caller.projectId));
+      if (fromAgent && (yield* board.inAgentFolder(projectId)))
+        return yield* invalid(
+          "Cards can't run in a LazOS agent folder. Pass the `projectId` of the project the work belongs to (`t3_project_list`).",
+        );
       const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
       const now = yield* DateTime.now;
       const stamp = DateTime.formatIso(now);
@@ -68,7 +74,7 @@ const handlers = {
         id: newCardId(stamp, yield* randomUuidV4),
         title: input.title,
         details: input.details,
-        column: input.column ?? "backlog",
+        column: fromAgent ? "backlog" : (input.column ?? "backlog"),
         kind: input.kind ?? "eng",
         priority: input.priority ?? "normal",
         environmentId,
@@ -80,7 +86,7 @@ const handlers = {
         effort: "medium",
         plan: false,
         baseBranch: input.baseBranch ?? "",
-        runtimeMode: "auto",
+        runtimeMode: fromAgent ? "approval-required" : "auto",
         runs: [],
         autoKey: "",
         createdAt: stamp,
