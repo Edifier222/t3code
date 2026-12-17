@@ -688,6 +688,10 @@
       "types": "./src/lazosProjects.ts",
       "import": "./src/lazosProjects.ts"
     },
+    "./lazosRecord": {
+      "types": "./src/lazosRecord.ts",
+      "import": "./src/lazosRecord.ts"
+    },
     "./lazosAsk": {
       "types": "./src/lazosAsk.ts",
       "import": "./src/lazosAsk.ts"

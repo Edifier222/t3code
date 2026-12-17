@@ -87,3 +87,4 @@ export * from "./lazosBrain.ts";
 export * from "./lazosToday.ts";
 export * from "./lazosAsk.ts";
 export * from "./lazosProjects.ts";
+export * from "./lazosRecord.ts";

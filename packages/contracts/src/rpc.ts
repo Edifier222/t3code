@@ -547,6 +547,13 @@ import {
   ProjectsView,
   ProjectTrail,
 } from "./lazosProjects.ts";
+import {
+  LazosRecordError,
+  RecordResolution,
+  RecordView,
+  ReportQuery,
+  ReportResult,
+} from "./lazosRecord.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -741,6 +748,9 @@ export const WS_METHODS = {
   lazosProjectsGet: "lazos.projects.get",
   lazosProjectsResolve: "lazos.projects.resolve",
   lazosProjectsTrail: "lazos.projects.trail",
+  lazosRecordGet: "lazos.record.get",
+  lazosRecordResolve: "lazos.record.resolve",
+  lazosRecordReport: "lazos.record.report",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2762,6 +2772,29 @@ const WsLazosProjectsTrailRpc = Rpc.make(WS_METHODS.lazosProjectsTrail, {
   error: LazosProjectsRpcError,
 });
 
+const LazosRecordRpcError = Schema.Union([LazosRecordError, EnvironmentAuthorizationError]);
+
+/** Everything finished, newest first, with impact lines and saved reports. */
+const WsLazosRecordGetRpc = Rpc.make(WS_METHODS.lazosRecordGet, {
+  payload: Schema.Struct({}),
+  success: RecordView,
+  error: LazosRecordRpcError,
+});
+
+/** Only the person writes an impact line, accepts a proposed one, or saves or deletes a report. */
+const WsLazosRecordResolveRpc = Rpc.make(WS_METHODS.lazosRecordResolve, {
+  payload: RecordResolution,
+  success: RecordView,
+  error: LazosRecordRpcError,
+});
+
+/** A Markdown report built from the Record, or a saved one; nothing is stored or sent. */
+const WsLazosRecordReportRpc = Rpc.make(WS_METHODS.lazosRecordReport, {
+  payload: ReportQuery,
+  success: ReportResult,
+  error: LazosRecordRpcError,
+});
+
 const WsLazosAskOpenRpc = Rpc.make(WS_METHODS.lazosAskOpen, {
   payload: LazosAskOpenInput,
   success: LazosAskOpenResult,
@@ -2977,6 +3010,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosProjectsGetRpc,
   WsLazosProjectsResolveRpc,
   WsLazosProjectsTrailRpc,
+  WsLazosRecordGetRpc,
+  WsLazosRecordResolveRpc,
+  WsLazosRecordReportRpc,
   WsLazosAskOpenRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

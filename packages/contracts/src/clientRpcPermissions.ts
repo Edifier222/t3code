@@ -101,6 +101,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lazosAskOpen]: AuthOrchestrationOperateScope,
   // Accepts status lines, closes Problems and changes Watches: the person's decisions only.
   [WS_METHODS.lazosProjectsResolve]: AuthOrchestrationOperateScope,
+  // Writes impact lines and saves or deletes reports: the person's decisions only.
+  [WS_METHODS.lazosRecordResolve]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

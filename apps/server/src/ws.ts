@@ -5,6 +5,7 @@ import {
   LazosRepliesError,
   LazosTodayError,
   LazosProjectsError,
+  LazosRecordError,
   LazosAskError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -18,6 +19,7 @@ import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as ProjectsService from "./lazos/ProjectsService.ts";
+import * as RecordService from "./lazos/RecordService.ts";
 import * as AskService from "./lazos/AskService.ts";
 import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -2091,6 +2093,9 @@ export const layerWsRpc = (
       const projectsService = yield* ProjectsService.ProjectsService;
       const toProjectsError = (error: { readonly message: string }) =>
         new LazosProjectsError({ message: error.message });
+      const recordService = yield* RecordService.RecordService;
+      const toRecordError = (error: { readonly message: string }) =>
+        new LazosRecordError({ message: error.message });
       const askService = yield* AskService.AskService;
       const toAskError = (error: { readonly message: string }) =>
         new LazosAskError({ message: error.message });
@@ -3278,6 +3283,11 @@ export const layerWsRpc = (
             Effect.map((entries) => ({ entries })),
             Effect.mapError(toProjectsError),
           ),
+        [WS_METHODS.lazosRecordGet]: () => recordService.view.pipe(Effect.mapError(toRecordError)),
+        [WS_METHODS.lazosRecordResolve]: (resolution) =>
+          recordService.resolve(resolution).pipe(Effect.mapError(toRecordError)),
+        [WS_METHODS.lazosRecordReport]: (query) =>
+          recordService.report(query).pipe(Effect.mapError(toRecordError)),
         [WS_METHODS.lazosAskGet]: () => askService.read.pipe(Effect.mapError(toAskError)),
         [WS_METHODS.lazosAskResolve]: (resolution) =>
           askService.resolve(resolution).pipe(Effect.mapError(toAskError)),
