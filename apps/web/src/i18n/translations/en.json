@@ -13194,6 +13194,27 @@
   "c82c2e3732669c2f": "Attached files can total up to 10 MB per message.",
   "b8fa79bd3694a4d5": "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
   "4ac4425e9c5460e8": "Could not load this item.",
+  "22a0262f9088a43f": "Couldn't do that.",
+  "389ba326c8d3acf2": "Chief of staff",
+  "b491adb9bde5c0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 more today",
+        "other": [["count"], " more today"]
+      }
+    ]
+  ],
+  "8f186e43aef1e174": "Noticed",
+  "758b74564af430fb": "Recommend",
+  "36e423b3f85c4a90": "Already did",
+  "9cf8879a6df816df": "Digest",
+  "b7f4152165705d19": "Chief of staff",
+  "7d7db8b1078b8da8": "Nothing from your chief of staff this week.",
+  "0a202a5dc7716b6b": "Do it",
+  "f510356291976f4f": "Undo",
+  "eb2762ced90b31fa": "Undone",
   "c2897c92bbc12fbe": "Couldn't change that gate.",
   "ecc98c56ed4937cc": "Backed up LazOS",
   "4aa55ad28722a9a1": "The backup failed.",
@@ -13224,6 +13245,10 @@
   "f4d311a717cbdd1a": "Run",
   "87a70c0f4b3fa9b7": "Approve",
   "c01ab1d4ea65a399": "Draft only",
+  "53b4eb0ad90c99d2": "Autonomy: acts inside LazOS, asks before anything outside",
+  "5a42061e28d937d6": "On their own, agents read and research (web, browser, mail, Slack, Jira, code), save prep notes, add To-dos, Follow-ups and Board cards, start investigations and update Project status lines. Each shows on Home with Undo.",
+  "c7023af38d2d0d4e": "Waiting for you: email and Slack sends, posts, Jira and PR comments, Jira transitions, calendar invites, pushes and edits to outside docs, as set below.",
+  "a5295e330430fb29": "The chief of staff, Ask and meeting prep can browse. A check refuses any request that carries an email address, a long code or a passage copied from what they read.",
   "89f59ecc9026ac66": "Run: no prompt. Approve: you approve each one. Draft only: agents may only prepare it. LazOS writes these into each agent folder's Claude rules, so Claude enforces them.",
   "19fa453d5608e2e2": "gates.json can't be read, so the defaults apply until it is fixed.",
   "a80266311af3aabe": "Reaches a person: always needs your approval.",
@@ -23057,7 +23082,6 @@
   "dc8bad24e6a57322": "Nothing on your list today.",
   "a7f3cc8d11ca9f12": "Snooze to tomorrow",
   "4cb426422d244062": "Unsnooze",
-  "f510356291976f4f": "Undo",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [["label"], " saturation and brightness"],
   "7370efcc114209eb": [["label"], " saturation"],

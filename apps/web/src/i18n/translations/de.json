@@ -13519,6 +13519,27 @@
   "c82c2e3732669c2f": "Angehängte Dateien dürfen insgesamt bis zu 10 MB pro Nachricht groß sein.",
   "b8fa79bd3694a4d5": "Diese Datei kann nicht angehängt werden. Bilder müssen PNG, JPEG, GIF oder WebP sein.",
   "4ac4425e9c5460e8": "Dieses Element konnte nicht geladen werden.",
+  "22a0262f9088a43f": "Das hat nicht geklappt.",
+  "389ba326c8d3acf2": "Stabschef",
+  "b491adb9bde5c0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 weitere heute",
+        "other": [["count"], " weitere heute"]
+      }
+    ]
+  ],
+  "8f186e43aef1e174": "Bemerkt",
+  "758b74564af430fb": "Empfehlung",
+  "36e423b3f85c4a90": "Bereits erledigt",
+  "9cf8879a6df816df": "Zusammenfassung",
+  "b7f4152165705d19": "Stabschef",
+  "7d7db8b1078b8da8": "Diese Woche nichts von deinem Stabschef.",
+  "0a202a5dc7716b6b": "Ausführen",
+  "f510356291976f4f": "Rückgängig",
+  "eb2762ced90b31fa": "Rückgängig gemacht",
   "c2897c92bbc12fbe": "Diese Freigaberegel konnte nicht geändert werden.",
   "ecc98c56ed4937cc": "LazOS gesichert",
   "4aa55ad28722a9a1": "Die Sicherung ist fehlgeschlagen.",
@@ -13549,6 +13570,10 @@
   "f4d311a717cbdd1a": "Ausführen",
   "87a70c0f4b3fa9b7": "Freigeben",
   "c01ab1d4ea65a399": "Nur Entwurf",
+  "53b4eb0ad90c99d2": "Autonomie: handelt innerhalb von LazOS, fragt vor allem außerhalb",
+  "5a42061e28d937d6": "Selbstständig lesen und recherchieren Agenten (Web, Browser, Mail, Slack, Jira, Code), speichern Vorbereitungsnotizen, fügen To-dos, Follow-ups und Board-Karten hinzu, starten Untersuchungen und aktualisieren Projekt-Statuszeilen. Alles erscheint auf der Startseite mit Rückgängig.",
+  "c7023af38d2d0d4e": "Wartet auf dich: E-Mail- und Slack-Nachrichten, Beiträge, Jira- und PR-Kommentare, Jira-Übergänge, Kalendereinladungen, Pushes und Änderungen an externen Dokumenten, wie unten eingestellt.",
+  "a5295e330430fb29": "Stabschef, Fragen und Meeting-Vorbereitung können im Web surfen. Eine Prüfung lehnt jede Anfrage ab, die eine E-Mail-Adresse, einen langen Code oder eine aus dem Gelesenen kopierte Passage enthält.",
   "89f59ecc9026ac66": "Ausführen: ohne Nachfrage. Freigeben: du gibst jede einzeln frei. Nur Entwurf: Agenten dürfen sie nur vorbereiten. LazOS schreibt das in die Claude-Regeln jedes Agentenordners, damit Claude es durchsetzt.",
   "19fa453d5608e2e2": "gates.json kann nicht gelesen werden; bis zur Korrektur gelten die Standardwerte.",
   "a80266311af3aabe": "Erreicht eine Person: braucht immer deine Freigabe.",
@@ -23423,7 +23448,6 @@
   "dc8bad24e6a57322": "Heute steht nichts auf deiner Liste.",
   "a7f3cc8d11ca9f12": "Auf morgen zurückstellen",
   "4cb426422d244062": "Nicht mehr zurückstellen",
-  "f510356291976f4f": "Rückgängig",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
   "7370efcc114209eb": ["Sättigung von ", ["label"]],

@@ -19,6 +19,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
+import { LazosChiefSection } from "./LazosChiefSection";
 import { useLazosHome } from "./lazosState";
 import { needsYouText } from "./needsYouText";
 import { useOpenLazosAsk } from "./useOpenLazosAsk";
@@ -158,6 +159,11 @@ export function LazosHomeScreen() {
           })
         )}
       </ListSection>
+
+      <LazosChiefSection
+        environmentId={server.connected ? server.environmentId : null}
+        openPage={open}
+      />
 
       <ListSection title={gt`LazOS`}>
         <NavigationRow title={gt`Replies`} onPress={() => open("LazosReplies")} />

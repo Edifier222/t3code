@@ -4,6 +4,7 @@ import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operation
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import { createLazosAskAtoms } from "@t3tools/client-runtime/state/lazosAsk";
 import { createLazosBrainAtoms } from "@t3tools/client-runtime/state/lazosBrain";
+import { createLazosChiefAtoms } from "@t3tools/client-runtime/state/lazosChief";
 import { createLazosProjectsAtoms } from "@t3tools/client-runtime/state/lazosProjects";
 import { createLazosRecordAtoms } from "@t3tools/client-runtime/state/lazosRecord";
 import { createLazosRepliesAtoms } from "@t3tools/client-runtime/state/lazosReplies";
@@ -40,6 +41,7 @@ export const lazosBrain = createLazosBrainAtoms(connectionAtomRuntime);
 export const lazosAsk = createLazosAskAtoms(connectionAtomRuntime);
 export const lazosProjects = createLazosProjectsAtoms(connectionAtomRuntime);
 export const lazosRecord = createLazosRecordAtoms(connectionAtomRuntime);
+export const lazosChief = createLazosChiefAtoms(connectionAtomRuntime);
 
 export const NOT_PERMITTED = Atom.make(false).pipe(Atom.withLabel("mobile-lazos:not-permitted"));
 

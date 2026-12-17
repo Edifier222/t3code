@@ -13407,6 +13407,27 @@
   "c82c2e3732669c2f": "Los archivos adjuntos pueden sumar hasta 10 MB por mensaje.",
   "b8fa79bd3694a4d5": "Este archivo no se puede adjuntar. Las imágenes deben ser PNG, JPEG, GIF o WebP.",
   "4ac4425e9c5460e8": "No se pudo cargar este elemento.",
+  "22a0262f9088a43f": "No se pudo hacer.",
+  "389ba326c8d3acf2": "Jefe de gabinete",
+  "b491adb9bde5c0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 más hoy",
+        "other": [["count"], " más hoy"]
+      }
+    ]
+  ],
+  "8f186e43aef1e174": "Detectado",
+  "758b74564af430fb": "Recomendación",
+  "36e423b3f85c4a90": "Ya hecho",
+  "9cf8879a6df816df": "Resumen",
+  "b7f4152165705d19": "Jefe de gabinete",
+  "7d7db8b1078b8da8": "Nada de tu jefe de gabinete esta semana.",
+  "0a202a5dc7716b6b": "Hacerlo",
+  "f510356291976f4f": "Deshacer",
+  "eb2762ced90b31fa": "Deshecho",
   "c2897c92bbc12fbe": "No se pudo cambiar esa regla.",
   "ecc98c56ed4937cc": "Copia de LazOS creada",
   "4aa55ad28722a9a1": "La copia de seguridad falló.",
@@ -13437,6 +13458,10 @@
   "f4d311a717cbdd1a": "Ejecutar",
   "87a70c0f4b3fa9b7": "Aprobar",
   "c01ab1d4ea65a399": "Solo borrador",
+  "53b4eb0ad90c99d2": "Autonomía: actúa dentro de LazOS y pregunta antes de cualquier cosa fuera",
+  "5a42061e28d937d6": "Por su cuenta, los agentes leen e investigan (web, navegador, correo, Slack, Jira, código), guardan notas de preparación, añaden tareas, seguimientos y tarjetas del tablero, inician investigaciones y actualizan las líneas de estado de los proyectos. Todo aparece en Inicio con Deshacer.",
+  "c7023af38d2d0d4e": "Esperan por ti: envíos de correo y Slack, publicaciones, comentarios en Jira y PR, transiciones de Jira, invitaciones de calendario, pushes y ediciones de documentos externos, según lo configurado abajo.",
+  "a5295e330430fb29": "El jefe de gabinete, Preguntar y la preparación de reuniones pueden navegar. Una comprobación rechaza cualquier solicitud que lleve una dirección de correo, un código largo o un pasaje copiado de lo que leyeron.",
   "89f59ecc9026ac66": "Ejecutar: sin preguntar. Aprobar: apruebas cada una. Solo borrador: los agentes solo pueden prepararla. LazOS lo escribe en las reglas de Claude de cada carpeta de agente, así que Claude lo hace cumplir.",
   "19fa453d5608e2e2": "No se puede leer gates.json; se aplican los valores predeterminados hasta que se corrija.",
   "a80266311af3aabe": "Llega a una persona: siempre necesita tu aprobación.",
@@ -23349,7 +23374,6 @@
   "dc8bad24e6a57322": "No hay nada en tu lista hoy.",
   "a7f3cc8d11ca9f12": "Posponer hasta mañana",
   "4cb426422d244062": "Dejar de posponer",
-  "f510356291976f4f": "Deshacer",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
   "7370efcc114209eb": ["Saturación de ", ["label"]],

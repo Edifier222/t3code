@@ -13477,6 +13477,27 @@
   "c82c2e3732669c2f": "Les fichiers joints peuvent totaliser jusqu’à 10 Mo par message.",
   "b8fa79bd3694a4d5": "Ce fichier ne peut pas être joint. Les images doivent être au format PNG, JPEG, GIF ou WebP.",
   "4ac4425e9c5460e8": "Impossible de charger cet élément.",
+  "22a0262f9088a43f": "Impossible de le faire.",
+  "389ba326c8d3acf2": "Chef de cabinet",
+  "b491adb9bde5c0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 de plus aujourd'hui",
+        "other": [["count"], " de plus aujourd'hui"]
+      }
+    ]
+  ],
+  "8f186e43aef1e174": "Remarqué",
+  "758b74564af430fb": "Recommandation",
+  "36e423b3f85c4a90": "Déjà fait",
+  "9cf8879a6df816df": "Résumé",
+  "b7f4152165705d19": "Chef de cabinet",
+  "7d7db8b1078b8da8": "Rien de votre chef de cabinet cette semaine.",
+  "0a202a5dc7716b6b": "Le faire",
+  "f510356291976f4f": "Annuler",
+  "eb2762ced90b31fa": "Annulé",
   "c2897c92bbc12fbe": "Impossible de modifier cette règle.",
   "ecc98c56ed4937cc": "LazOS sauvegardé",
   "4aa55ad28722a9a1": "La sauvegarde a échoué.",
@@ -13507,6 +13528,10 @@
   "f4d311a717cbdd1a": "Exécuter",
   "87a70c0f4b3fa9b7": "Approuver",
   "c01ab1d4ea65a399": "Brouillon seulement",
+  "53b4eb0ad90c99d2": "Autonomie : agit dans LazOS, demande avant toute action à l'extérieur",
+  "5a42061e28d937d6": "Seuls, les agents lisent et recherchent (web, navigateur, mail, Slack, Jira, code), enregistrent des notes de préparation, ajoutent des tâches, des relances et des cartes au tableau, lancent des investigations et mettent à jour les lignes d'état des projets. Chaque action apparaît sur l'accueil avec Annuler.",
+  "c7023af38d2d0d4e": "En attente de vous : envois d'e-mails et de messages Slack, publications, commentaires Jira et PR, transitions Jira, invitations d'agenda, pushs et modifications de documents externes, selon les réglages ci-dessous.",
+  "a5295e330430fb29": "Le chef de cabinet, Demander et la préparation des réunions peuvent naviguer. Un contrôle refuse toute requête contenant une adresse e-mail, un long code ou un passage copié de ce qu'ils ont lu.",
   "89f59ecc9026ac66": "Exécuter : sans demande. Approuver : vous approuvez chaque action. Brouillon seulement : les agents peuvent seulement la préparer. LazOS l'écrit dans les règles Claude de chaque dossier d'agent, et Claude les applique.",
   "19fa453d5608e2e2": "gates.json est illisible ; les valeurs par défaut s'appliquent jusqu'à sa correction.",
   "a80266311af3aabe": "Atteint une personne : nécessite toujours votre approbation.",
@@ -23466,7 +23491,6 @@
   "dc8bad24e6a57322": "Rien sur votre liste aujourd’hui.",
   "a7f3cc8d11ca9f12": "Reporter à demain",
   "4cb426422d244062": "Ne plus reporter",
-  "f510356291976f4f": "Annuler",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
   "7370efcc114209eb": ["Saturation de ", ["label"]],

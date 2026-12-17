@@ -13353,6 +13353,27 @@
   "c82c2e3732669c2f": "Bifogade filer får vara högst 10 MB totalt per meddelande.",
   "b8fa79bd3694a4d5": "Den här filen kan inte bifogas. Bilder måste vara PNG, JPEG, GIF eller WebP.",
   "4ac4425e9c5460e8": "Kunde inte läsa in det här objektet.",
+  "22a0262f9088a43f": "Det gick inte.",
+  "389ba326c8d3acf2": "Stabschef",
+  "b491adb9bde5c0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 till i dag",
+        "other": [["count"], " till i dag"]
+      }
+    ]
+  ],
+  "8f186e43aef1e174": "Upptäckt",
+  "758b74564af430fb": "Rekommendation",
+  "36e423b3f85c4a90": "Redan gjort",
+  "9cf8879a6df816df": "Sammanfattning",
+  "b7f4152165705d19": "Stabschef",
+  "7d7db8b1078b8da8": "Inget från din stabschef den här veckan.",
+  "0a202a5dc7716b6b": "Gör det",
+  "f510356291976f4f": "Ångra",
+  "eb2762ced90b31fa": "Ångrat",
   "c2897c92bbc12fbe": "Det gick inte att ändra den regeln.",
   "ecc98c56ed4937cc": "LazOS säkerhetskopierat",
   "4aa55ad28722a9a1": "Säkerhetskopieringen misslyckades.",
@@ -13383,6 +13404,10 @@
   "f4d311a717cbdd1a": "Kör",
   "87a70c0f4b3fa9b7": "Godkänn",
   "c01ab1d4ea65a399": "Endast utkast",
+  "53b4eb0ad90c99d2": "Autonomi: agerar inom LazOS, frågar före allt utanför",
+  "5a42061e28d937d6": "På egen hand läser och researchar agenter (webb, webbläsare, mejl, Slack, Jira, kod), sparar förberedande anteckningar, lägger till att göra, uppföljningar och tavelkort, startar utredningar och uppdaterar projektens statusrader. Allt visas på Hem med Ångra.",
+  "c7023af38d2d0d4e": "Väntar på dig: mejl- och Slack-utskick, inlägg, Jira- och PR-kommentarer, Jira-övergångar, kalenderinbjudningar, pushar och ändringar i externa dokument, enligt inställningarna nedan.",
+  "a5295e330430fb29": "Stabschefen, Ask och mötesförberedelser kan surfa. En kontroll avvisar varje förfrågan som innehåller en e-postadress, en lång kod eller ett stycke kopierat från det de läst.",
   "89f59ecc9026ac66": "Kör: ingen fråga. Godkänn: du godkänner varje gång. Endast utkast: agenter får bara förbereda. LazOS skriver in detta i varje agentmapps Claude-regler, så Claude upprätthåller dem.",
   "19fa453d5608e2e2": "gates.json kan inte läsas, så standardvärdena gäller tills den är rättad.",
   "a80266311af3aabe": "Når en person: kräver alltid ditt godkännande.",
@@ -23223,7 +23248,6 @@
   "dc8bad24e6a57322": "Inget på din lista idag.",
   "a7f3cc8d11ca9f12": "Snooza till i morgon",
   "4cb426422d244062": "Sluta snooza",
-  "f510356291976f4f": "Ångra",
   "aed147971ae54e39": "Kunde inte kopiera",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
   "7370efcc114209eb": ["Mättnad för ", ["label"]],
