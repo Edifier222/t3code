@@ -45,7 +45,8 @@ export const DEFAULT_GATES: GateRules = {
   "pr-reviewer-request": "approve",
   "calendar-invite": "approve",
   "pr-push": "approve",
-  "jira-status": "run",
+  // Moving a ticket changes what others see, so it waits for the person like a comment.
+  "jira-status": "approve",
   "board-move": "run",
   "mark-read": "run",
   "mail-delete": "forbidden",

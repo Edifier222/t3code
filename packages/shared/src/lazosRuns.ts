@@ -25,6 +25,7 @@ export const LazosJob = Schema.Literals([
   "sprint-watch",
   "projects-review",
   "brain-review",
+  "chief",
 ]);
 export type LazosJob = typeof LazosJob.Type;
 

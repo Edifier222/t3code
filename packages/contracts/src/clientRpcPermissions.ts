@@ -105,6 +105,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lazosProjectsResolve]: AuthOrchestrationOperateScope,
   // Writes impact lines and saves or deletes reports: the person's decisions only.
   [WS_METHODS.lazosRecordResolve]: AuthOrchestrationOperateScope,
+  // Runs a recommended action or takes back one the chief of staff did.
+  [WS_METHODS.lazosChiefResolve]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

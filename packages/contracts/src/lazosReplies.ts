@@ -286,6 +286,13 @@ export const LazosConfig = Schema.Struct({
   boardJudgeProjectId: Schema.optionalKey(Schema.String),
   /** The pinned Ask thread; `lazos.ask.open` makes it, or a new one. */
   ask: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, threadId: Schema.String })),
+  /** The chief of staff's project and its one scheduled task, made on once a source is set up. */
+  chief: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, taskId: Schema.String })),
+  /**
+   * When LazOS turned its proactive jobs on for a setup made while they started off. Jobs the
+   * person had changed by then kept their setting.
+   */
+  proactiveSince: Schema.optionalKey(Schema.String),
 });
 export type LazosConfig = typeof LazosConfig.Type;
 

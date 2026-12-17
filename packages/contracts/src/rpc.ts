@@ -555,6 +555,7 @@ import {
   ReportQuery,
   ReportResult,
 } from "./lazosRecord.ts";
+import { ChiefFeed, ChiefResolution, LazosChiefError } from "./lazosChief.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -754,6 +755,8 @@ export const WS_METHODS = {
   lazosRecordGet: "lazos.record.get",
   lazosRecordResolve: "lazos.record.resolve",
   lazosRecordReport: "lazos.record.report",
+  lazosChiefGet: "lazos.chief.get",
+  lazosChiefResolve: "lazos.chief.resolve",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2814,6 +2817,22 @@ const WsLazosRecordReportRpc = Rpc.make(WS_METHODS.lazosRecordReport, {
   error: LazosRecordRpcError,
 });
 
+const LazosChiefRpcError = Schema.Union([LazosChiefError, EnvironmentAuthorizationError]);
+
+/** The chief of staff's feed: what it noticed, recommends and already did. */
+const WsLazosChiefGetRpc = Rpc.make(WS_METHODS.lazosChiefGet, {
+  payload: Schema.Struct({}),
+  success: ChiefFeed,
+  error: LazosChiefRpcError,
+});
+
+/** Do it, Dismiss, Restore and Undo: the person's decisions on the feed. */
+const WsLazosChiefResolveRpc = Rpc.make(WS_METHODS.lazosChiefResolve, {
+  payload: ChiefResolution,
+  success: ChiefFeed,
+  error: LazosChiefRpcError,
+});
+
 const WsLazosAskOpenRpc = Rpc.make(WS_METHODS.lazosAskOpen, {
   payload: LazosAskOpenInput,
   success: LazosAskOpenResult,
@@ -3034,6 +3053,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosRecordGetRpc,
   WsLazosRecordResolveRpc,
   WsLazosRecordReportRpc,
+  WsLazosChiefGetRpc,
+  WsLazosChiefResolveRpc,
   WsLazosAskOpenRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

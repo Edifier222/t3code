@@ -696,6 +696,10 @@
       "types": "./src/lazosRecord.ts",
       "import": "./src/lazosRecord.ts"
     },
+    "./lazosChief": {
+      "types": "./src/lazosChief.ts",
+      "import": "./src/lazosChief.ts"
+    },
     "./lazosAsk": {
       "types": "./src/lazosAsk.ts",
       "import": "./src/lazosAsk.ts"
