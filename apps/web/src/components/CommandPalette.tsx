@@ -77,6 +77,7 @@ import {
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
+  MessageSquarePlusIcon,
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
@@ -2102,6 +2103,17 @@ function OpenCommandPaletteDialog(props: {
       icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await chiefChat.open();
+      },
+    });
+  if (chiefChat.available)
+    actionItems.push({
+      kind: "action",
+      value: "action:chief-chat-new",
+      searchTerms: ["chief", "staff", "chat", "new", "fresh", "lazos"],
+      title: gt`New chief of staff chat`,
+      icon: <MessageSquarePlusIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await chiefChat.open(true);
       },
     });
 

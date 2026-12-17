@@ -172,9 +172,14 @@ export function RepliesPage() {
     });
   };
 
+  const needsSetUp = (source: Reply["source"]) =>
+    toastManager.add({
+      type: "warning",
+      title: source === "slack" ? gt`Set up Slack to send this.` : gt`Set up Gmail to send this.`,
+    });
   const send = (reply: Reply) =>
     !setUp[reply.source]
-      ? toastManager.add({ type: "warning", title: gt`Set up Gmail or Slack to send this.` })
+      ? needsSetUp(reply.source)
       : decide(
           reply,
           { action: "approve", draft: draftOf(reply) },
@@ -182,7 +187,7 @@ export function RepliesPage() {
         );
   const saveAsSlackDraft = (reply: Reply) =>
     !setUp.slack
-      ? toastManager.add({ type: "warning", title: gt`Set up Gmail or Slack to send this.` })
+      ? needsSetUp("slack")
       : decide(
           reply,
           { action: "approve", draft: draftOf(reply), saveAsDraft: true },
@@ -893,7 +898,11 @@ function ReplyFocus({
         <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
           {canSend ? null : (
             <p className="basis-full text-xs text-warning-foreground">
-              <T>Set up Gmail or Slack to send this. Your draft stays here.</T>
+              {reply.source === "slack" ? (
+                <T>Set up Slack to send this. Your draft stays here.</T>
+              ) : (
+                <T>Set up Gmail to send this. Your draft stays here.</T>
+              )}
             </p>
           )}
           <Button size="sm" disabled={disabled || !canSend} onClick={onSend}>

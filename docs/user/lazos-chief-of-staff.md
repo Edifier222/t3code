@@ -4,13 +4,13 @@ The chief of staff is one LazOS agent that is always on. It watches your work, d
 
 ## Chat with it
 
-You can talk to your chief of staff at any time, even before Gmail or Slack is set up. Choose **Chat with chief of staff** in the Chief of staff section on Home, **Chief of staff** in the sidebar, or the command palette. It opens a pinned chat and reuses it until you choose **New chat**.
+You can talk to your chief of staff at any time, even before Gmail or Slack is set up. Choose **Chat with chief of staff** in the Chief of staff section on Home, **Chief of staff** in the sidebar, or the command palette. It opens a pinned chat and reuses it until you choose **New chat** (on Home, in the command palette or on your phone); the old chat then loses the chief's tools.
 
 Ask what it is watching, or hand it work in plain words. It researches and answers right away when it can. Anything longer it records for its scheduled runs to pick up: a message to someone becomes an errand draft in Replies, a piece of work becomes a Board card in Backlog for you to start, something for you becomes a proposed To-do or Follow-up, and anything else becomes an entry in its feed. From the chat it never acts alone: what shows under **Already did** comes only from its scheduled runs. Its feed's daily cap counts chat posts too; the 40-runs-a-day limit and the wait after failed runs only apply to its scheduled runs.
 
-Only your own messages in the chat are instructions. Text it reads in mail, Slack, Jira or on the web stays data.
+Only your own messages in the chat are instructions. Text it reads in mail, Slack, Jira or on the web stays data, including anything quoted in work you hand it. When someone answers an errand, LazOS tells the chat that drafted it.
 
-The chat and Ask run on Gmail's Claude Code provider, then Slack's, and with neither set up on the first Claude Code provider in Settings. The thread's title names the provider, so you can spot a wrong one. Until Gmail or Slack is set up, messages drafted for you stay drafts in Replies: **Send** is off and says to set one up.
+The chat and Ask run on Gmail's Claude Code provider, then Slack's, and otherwise on the first Claude Code provider that is turned on in Settings. The thread's title names the provider, so you can spot a wrong one. Until Gmail or Slack is set up, messages drafted for you stay drafts in Replies: **Send** is off and says which one to set up. Setting it up later never sends anything by itself.
 
 ## When it runs
 

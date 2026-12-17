@@ -65,6 +65,8 @@ interface Loaded {
 /** Whether each source's sending is set up and enabled. */
 export type SendingReady = Readonly<Record<ReplySource, boolean>>;
 const NOT_READY: SendingReady = { gmail: false, slack: false };
+/** Unknown until the config is read: the server still refuses a send with no source. */
+const SET_UP_UNKNOWN: SendingReady = { gmail: true, slack: true };
 
 export interface ResolveOutcome {
   readonly saved: boolean;
@@ -117,7 +119,10 @@ export function useReplies() {
       const lazos = typeof config === "string" ? parseLazosConfig(config) : null;
       const gmail = sourceSendingReady(lazos, "gmail");
       const slack = sourceSendingReady(lazos, "slack");
-      const setUp = { gmail: sourceSetUp(lazos, "gmail"), slack: sourceSetUp(lazos, "slack") };
+      const setUp =
+        config === "failed"
+          ? SET_UP_UNKNOWN
+          : { gmail: sourceSetUp(lazos, "gmail"), slack: sourceSetUp(lazos, "slack") };
       // An unchanged file keeps the same object, so the page does not re-render.
       const text = file === null ? "" : serializeRepliesFile(file);
       setLoaded((current) =>
@@ -201,6 +206,6 @@ export function useReplies() {
 
   const sendingReady = loaded?.key === key ? loaded.sendingReady : NOT_READY;
   /** Whether each source was set up at all: with none, Send only keeps the draft. */
-  const setUp = loaded?.key === key ? loaded.setUp : NOT_READY;
+  const setUp = loaded?.key === key ? loaded.setUp : SET_UP_UNKNOWN;
   return { load, resolve, polish, canResolve, sendingReady, setUp };
 }

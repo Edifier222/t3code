@@ -85,6 +85,14 @@ export function LazosChiefSection(props: {
         disabled={!chat.available || chat.opening}
         onPress={() => void chat.open()}
       />
+      {chat.available ? (
+        <NavigationRow
+          title={gt`New chat`}
+          subtitle={gt`Start the chief of staff chat over`}
+          disabled={chat.opening}
+          onPress={() => void chat.open(true)}
+        />
+      ) : null}
       {entries.length === 0 ? (
         <Text className="px-4 py-3 text-sm text-foreground-muted">
           {query.error !== null && query.data === null ? (

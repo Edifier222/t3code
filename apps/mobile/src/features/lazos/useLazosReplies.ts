@@ -113,8 +113,8 @@ export function useLazosReplies() {
     file,
     canResolve,
     sendingReady: (reply: Reply) => sendingReady(config, reply.source),
-    /** With no Gmail or Slack set up, Send only keeps the draft. */
-    canSend: (reply: Reply) => sourceSetUp(config, reply.source),
+    /** With no Gmail or Slack set up, Send only keeps the draft; unknown while loading. */
+    canSend: (reply: Reply) => configText === undefined || sourceSetUp(config, reply.source),
     resolve,
     polish,
   };

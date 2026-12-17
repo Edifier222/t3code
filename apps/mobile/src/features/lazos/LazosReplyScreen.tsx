@@ -250,7 +250,11 @@ function ReplyBody(props: {
 
       {replies.canSend(reply) ? null : (
         <Text className="text-sm text-warning-foreground">
-          <T>Set up Gmail or Slack to send this. Your draft stays here.</T>
+          {reply.source === "slack" ? (
+            <T>Set up Slack to send this. Your draft stays here.</T>
+          ) : (
+            <T>Set up Gmail to send this. Your draft stays here.</T>
+          )}
         </Text>
       )}
       <View className="flex-row flex-wrap gap-2">

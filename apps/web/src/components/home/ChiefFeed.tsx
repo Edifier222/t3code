@@ -54,9 +54,6 @@ export function ChiefFeed({
   const canResolve = useAtomValue(
     environmentId === null ? NOT_PERMITTED : lazosChief.resolve.permissionAtom(environmentId),
   );
-  const canChat = useAtomValue(
-    environmentId === null ? NOT_PERMITTED : lazosChief.openChat.permissionAtom(environmentId),
-  );
   const chat = useOpenChiefChat();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -93,7 +90,7 @@ export function ChiefFeed({
           <T>Chief of staff</T>
         </h2>
         <span className="text-xs text-muted-foreground tabular-nums">{open}</span>
-        {chat.available && canChat ? (
+        {chat.available ? (
           <div className="ml-auto flex items-center gap-1.5">
             <Button
               size="xs"
