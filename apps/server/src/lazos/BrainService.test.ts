@@ -182,7 +182,7 @@ it.effect("lands a proposal only when the person approves it, and keeps rejected
   }).pipe(Effect.provide(layer)),
 );
 
-it.effect("sets a merged entity's file aside and caps one day's proposals", () =>
+it.effect("sets a merged entity's file aside and caps duplicate, per-run and daily proposals", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(Date.parse("2026-12-16T12:00:00Z"));
     const brain = yield* BrainService.BrainService;
@@ -204,12 +204,23 @@ it.effect("sets a merged entity's file aside and caps one day's proposals", () =
       ),
     ).toBe(true);
 
-    for (let n = 0; n < BRAIN_LIMITS.proposalsPerDay; n++)
-      yield* brain.propose({
-        change: { type: "fact", entityId: "person:lena-fischer", text: `Fact ${n}` },
-        proposedBy: "thread-2",
-        why: "",
-      });
+    const fact = (n: number) => ({
+      type: "fact" as const,
+      entityId: "person:lena-fischer",
+      text: `Fact ${n}`,
+    });
+    for (let n = 0; n < BRAIN_LIMITS.proposalsPerRun; n++)
+      yield* brain.propose({ change: fact(n), proposedBy: "review-run", why: "" });
+    const again = yield* brain
+      .propose({ change: fact(0), proposedBy: "thread-2", why: "" })
+      .pipe(Effect.flip);
+    expect(again.message).toMatch(/already waits/);
+    const overRun = yield* brain
+      .propose({ change: fact(99), proposedBy: "review-run", why: "" })
+      .pipe(Effect.flip);
+    expect(overRun.message).toMatch(/This run/);
+    for (let n = BRAIN_LIMITS.proposalsPerRun; n < BRAIN_LIMITS.proposalsPerDay; n++)
+      yield* brain.propose({ change: fact(n), proposedBy: `thread-${n}`, why: "" });
     const capped = yield* brain
       .propose({
         change: { type: "fact", entityId: "person:lena-fischer", text: "One too many" },
@@ -260,14 +271,23 @@ it.effect("tidies look-alikes into proposals and scores recall on the person's e
 
     yield* brain.apply({ type: "create", kind: "person", title: "Zed Lee" });
     yield* brain.apply({ type: "create", kind: "person", title: "zed lee" });
+    // A shared hard key is a proposal too, never a silent merge.
+    const amy = ["email:amy@example.com"];
+    yield* brain.apply({ type: "create", kind: "person", title: "Amy Ng", keys: amy });
+    // Two files sharing a key, as an import or a hand edit leaves them.
+    const amyFile = yield* fs.readFileString(`${brain.dir}/people/amy-ng.md`);
+    yield* fs.writeFileString(`${brain.dir}/people/a-ng.md`, amyFile.replaceAll("Amy Ng", "A. Ng"));
     const report = yield* brain.tidy;
-    expect(report).toMatchObject({ merged: 0, proposed: 1, setAside: 0 });
-    const [proposal] = (yield* brain.inbox).proposals;
-    expect(proposal?.change).toEqual({
-      type: "merge",
-      fromId: "person:zed-lee-2",
-      intoId: "person:zed-lee",
-    });
+    expect(report).toMatchObject({ proposed: 2, setAside: 0 });
+    expect((yield* brain.inbox).proposals.map((proposal) => proposal.change)).toEqual(
+      expect.arrayContaining([
+        { type: "merge", fromId: "person:amy-ng", intoId: "person:a-ng" },
+        { type: "merge", fromId: "person:zed-lee-2", intoId: "person:zed-lee" },
+      ]),
+    );
+    expect((yield* brain.list("person")).some((entity) => entity.id === "person:amy-ng")).toBe(
+      true,
+    );
     // A second tidy doesn't propose what already waits for the person.
     expect((yield* brain.tidy).proposed).toBe(0);
   }).pipe(Effect.provide(layer)),

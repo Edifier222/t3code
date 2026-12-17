@@ -38,7 +38,12 @@ import {
   serializeProposal,
   sizeRefusal,
 } from "@t3tools/shared/lazosBrain";
-import { parseRecallSuite, RECALL_EVAL_FILE_NAME, tidyPlan } from "@t3tools/shared/lazosLearning";
+import {
+  parseRecallSuite,
+  pendingClash,
+  RECALL_EVAL_FILE_NAME,
+  tidyPlan,
+} from "@t3tools/shared/lazosLearning";
 import { ABOUT_ME_FILE_NAME } from "@t3tools/shared/replies";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -54,8 +59,10 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../config.ts";
 import { type BrainIndex, buildBrainIndex } from "./brainIndex.ts";
 
-/** Rejected proposals are kept for the later learning slice, never deleted. */
+/** Proposals the person rejected are kept, never deleted; the tidy never offers them again. */
 export const BRAIN_REJECTED_DIR = "_rejected";
+/** Proposals the tidy cleared for age or duplication: not declines, so they can come back. */
+export const BRAIN_EXPIRED_DIR = "_expired";
 /** A merged entity's file is set aside here, never deleted. */
 export const BRAIN_MERGED_DIR = "_merged";
 
@@ -127,9 +134,9 @@ export class BrainService extends Context.Service<
       BrainFileError | BrainRequestError
     >;
     /**
-     * The nightly tidy, with no model: merges entities that share an exact hard key, proposes
-     * merges of look-alikes, sets aside duplicate and long-waiting proposals, tags old threads
-     * and tickets `stale`, and rebuilds the index.
+     * The nightly tidy, with no model: proposes merges of entities sharing a hard key or a title,
+     * expires duplicate and long-waiting proposals, and tags old threads and tickets `stale`
+     * (or untags them once they change again).
      */
     readonly tidy: Effect.Effect<BrainTidyReport, BrainFileError>;
     /** recall@k on the person's `recall.eval.json`; `null` when there is none. */
@@ -356,8 +363,11 @@ const make = Effect.gen(function* () {
     return proposal;
   });
 
-  const setAside = Effect.fn("BrainService.setAside")(function* (id: string) {
-    const target = path.join(dir, BRAIN_REJECTED_DIR, `${id}.md`);
+  const setAside = Effect.fn("BrainService.setAside")(function* (
+    id: string,
+    folder: string = BRAIN_REJECTED_DIR,
+  ) {
+    const target = path.join(dir, folder, `${id}.md`);
     yield* fs.makeDirectory(path.dirname(target), { recursive: true }).pipe(Effect.ignore);
     yield* fs
       .rename(proposalPath(id), target)
@@ -374,10 +384,18 @@ const make = Effect.gen(function* () {
     if (refusal !== null) return yield* new BrainRequestError({ detail: refusal });
     const result = applyChange(yield* entitiesNow, change, day);
     if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
-    const fromToday = (yield* inbox).proposals.filter((entry) => entry.id.startsWith(`${day}-`));
+    const pending = (yield* inbox).proposals;
+    const clash = pendingClash(change, pending);
+    if (clash !== null) return yield* new BrainRequestError({ detail: clash });
+    const fromToday = pending.filter((entry) => entry.id.startsWith(`${day}-`));
     if (fromToday.length >= BRAIN_LIMITS.proposalsPerDay)
       return yield* new BrainRequestError({
         detail: `The Brain review queue already holds ${BRAIN_LIMITS.proposalsPerDay} proposals from today; wait for the person to review them.`,
+      });
+    const fromRun = pending.filter((entry) => entry.proposedBy === proposedBy);
+    if (fromRun.length >= BRAIN_LIMITS.proposalsPerRun)
+      return yield* new BrainRequestError({
+        detail: `This run already has ${BRAIN_LIMITS.proposalsPerRun} proposals waiting; stop proposing.`,
       });
     return yield* writeProposal(change, proposedBy, why);
   }, lock.withPermits(1));
@@ -441,7 +459,7 @@ const make = Effect.gen(function* () {
 
   const tidy: BrainService["Service"]["tidy"] = Effect.gen(function* () {
     const day = yield* today;
-    const entities = new Map(yield* entitiesNow);
+    const entities = yield* entitiesNow;
     const pending = (yield* inbox).proposals;
     const rejected = (yield* proposalsIn(path.join(dir, BRAIN_REJECTED_DIR))).proposals;
     const plan = tidyPlan(
@@ -450,34 +468,22 @@ const make = Effect.gen(function* () {
       rejected.map((proposal) => proposal.change),
       day,
     );
-    let merged = 0;
-    for (const change of plan.merges) {
-      const result = applyChange(entities, change, day, { fromPerson: true });
-      if (typeof result === "string") continue;
-      yield* write(result);
-      for (const entity of result.upserts) entities.set(entity.id, entity);
-      for (const id of result.removes) entities.delete(id);
-      merged++;
-    }
-    const stale = plan.stale.filter((entity) => entities.has(entity.id));
-    yield* write({ upserts: stale, removes: [] });
-    for (const id of plan.setAside)
-      yield* setAside(id).pipe(
+    const touched = [...plan.stale, ...plan.revived];
+    yield* write({ upserts: touched, removes: [] });
+    for (const id of plan.expire)
+      yield* setAside(id, BRAIN_EXPIRED_DIR).pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("LazOS Brain tidy could not set aside a proposal", { id, cause }),
+          Effect.logWarning("LazOS Brain tidy could not expire a proposal", { id, cause }),
         ),
       );
-    let proposed = 0;
-    for (const change of plan.proposals) {
-      if (!entities.has(change.fromId) || !entities.has(change.intoId)) continue;
-      yield* writeProposal(
-        change,
-        "tidy",
-        `The nightly tidy found two ${entities.get(change.intoId)!.kind} entries with the same title; approve if they are one.`,
-      );
-      proposed++;
-    }
-    return { day, merged, proposed, setAside: plan.setAside.length, staled: stale.length };
+    for (const { change, why } of plan.proposals) yield* writeProposal(change, "tidy", why);
+    return {
+      day,
+      proposed: plan.proposals.length,
+      setAside: plan.expire.length,
+      staled: plan.stale.length,
+      revived: plan.revived.length,
+    };
   }).pipe(lock.withPermits(1));
 
   const recallEvalPath = path.join(dir, RECALL_EVAL_FILE_NAME);

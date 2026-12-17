@@ -4,7 +4,12 @@
  * drafting agents read them, and runs the Brain's nightly tidy and weekly curator. Nothing here
  * calls a model, and both jobs stay off until the person turns them on.
  */
-import type { LazosLearningInput, LazosLearningView, LearningFile } from "@t3tools/contracts";
+import type {
+  LazosLearningInput,
+  LazosLearningView,
+  LearningFile,
+  ReplySource,
+} from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { BRAIN_DIR_NAME, localDayOf } from "@t3tools/shared/lazosBrain";
 import {
@@ -38,7 +43,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
 import { forkParked } from "../serverActivation.ts";
-import { LAZOS_AGENTS_DIR, LAZOS_PROFILE_ROLES } from "./agentWorkspaces.ts";
+import { LAZOS_AGENTS_DIR, LAZOS_PROFILE_ROLES, type LazosAgentRole } from "./agentWorkspaces.ts";
 import * as BrainService from "./BrainService.ts";
 import * as LazosControlService from "./LazosControlService.ts";
 
@@ -63,6 +68,11 @@ export class LearningService extends Context.Service<
 >()("t3/lazos/LearningService") {}
 
 const TICK = Duration.minutes(15);
+
+const ROLE_SOURCE: Partial<Record<LazosAgentRole, ReplySource>> = {
+  inbox: "gmail",
+  "slack-inbox": "slack",
+};
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -119,14 +129,15 @@ const make = Effect.gen(function* () {
    * before reading outside it). Only folders LazOS already made get a copy.
    */
   const writeRules = Effect.fn("LearningService.writeRules")(function* (file: LearningFile) {
-    const contents = renderRules(file);
     const targets = [
-      rulesPath,
-      ...LAZOS_PROFILE_ROLES.map((role) =>
-        path.join(config.lazosDir, LAZOS_AGENTS_DIR, role, STYLE_RULES_FILE_NAME),
-      ),
+      { target: rulesPath, contents: renderRules(file) },
+      ...LAZOS_PROFILE_ROLES.map((role) => ({
+        target: path.join(config.lazosDir, LAZOS_AGENTS_DIR, role, STYLE_RULES_FILE_NAME),
+        // Each inbox agent gets only its own source's rules; polish drafts both and is told which.
+        contents: renderRules(file, ROLE_SOURCE[role]),
+      })),
     ];
-    for (const target of targets) {
+    for (const { target, contents } of targets) {
       if (!(yield* fs.exists(path.dirname(target)).pipe(Effect.orElseSucceed(() => false))))
         continue;
       const current = yield* fs.readFileString(target).pipe(Effect.orElseSucceed(() => ""));

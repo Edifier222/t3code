@@ -4,6 +4,7 @@ import {
   BrainHit,
   BrainKind,
   OrchestratorMcpFailure,
+  PendingBrainChange,
 } from "@t3tools/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
@@ -27,8 +28,14 @@ const BrainSearchTool = Tool.make("lazos_brain_search", {
     limit: Schema.optional(Schema.Int).annotate({
       description: "Default 5, at most 100. An empty query lists every entity.",
     }),
+    pending: Schema.optional(Schema.Boolean).annotate({
+      description: "Also list changes waiting in the review queue, to avoid proposing them twice.",
+    }),
   }),
-  success: Schema.Struct({ hits: Schema.Array(BrainHit) }),
+  success: Schema.Struct({
+    hits: Schema.Array(BrainHit),
+    pending: Schema.optional(Schema.Array(PendingBrainChange)),
+  }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,

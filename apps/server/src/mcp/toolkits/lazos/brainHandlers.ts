@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { pendingSummary } from "@t3tools/shared/lazosLearning";
 import * as Effect from "effect/Effect";
 
 import * as BrainService from "../../../lazos/BrainService.ts";
@@ -23,10 +24,13 @@ const toFailure = (error: BrainService.BrainFileError | BrainService.BrainReques
     : unavailable();
 
 const handlers = {
-  lazos_brain_search: McpToolAccess.reads((input) =>
+  lazos_brain_search: McpToolAccess.reads(({ pending, ...input }) =>
     Effect.gen(function* () {
       const brain = yield* requireBrain;
-      return { hits: yield* brain.search(input).pipe(Effect.mapError(toFailure)) };
+      const hits = yield* brain.search(input).pipe(Effect.mapError(toFailure));
+      if (pending !== true) return { hits };
+      const queue = yield* brain.inbox.pipe(Effect.mapError(toFailure));
+      return { hits, pending: pendingSummary(queue.proposals) };
     }),
   ),
   lazos_brain_get: McpToolAccess.reads(({ id }) =>
