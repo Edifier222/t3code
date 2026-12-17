@@ -848,7 +848,8 @@ const make = Effect.gen(function* () {
       // Meeting prep re-places its one task before each meeting, so a never-run task counts as
       // untouched; it was off by default before.
       if (task.id === prepTaskId) {
-        if (current.meetingPrep?.enabled === true) continue;
+        if (current.meetingPrep?.enabled === true || current.meetingPrep?.switchedOff === true)
+          continue;
         prepOn = true;
       } else if (task.updatedAt !== task.createdAt || task.schedule.type === "once") continue;
       yield* scheduledTasks
@@ -931,6 +932,10 @@ const make = Effect.gen(function* () {
             .find(ScheduledTaskId.make(taskId))
             .pipe(Effect.orElseSucceed(() => null));
     const enabled = existing?.enabled ?? current.meetingPrep?.enabled ?? true;
+    // On before and off now: the person switched it off.
+    const switchedOff =
+      current.meetingPrep?.switchedOff === true ||
+      (existing?.enabled === false && current.meetingPrep?.enabled === true);
     const gateScript = yield* upkeep.installGate("meeting-prep");
     const saved = yield* scheduledTasks
       .upsert({
@@ -956,7 +961,12 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(taskError("meeting prep")));
     yield* saveConfig({
       ...current,
-      meetingPrep: { projectId, scheduledTaskId: saved.task.id, enabled },
+      meetingPrep: {
+        projectId,
+        scheduledTaskId: saved.task.id,
+        enabled,
+        ...(switchedOff ? { switchedOff: true } : {}),
+      },
     });
     return { runAt: next.runAt, title: next.meeting.title };
   }, setupLock.withPermits(1));

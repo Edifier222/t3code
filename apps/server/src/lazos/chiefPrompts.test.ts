@@ -1,4 +1,5 @@
 import { DEFAULT_GATES } from "@t3tools/shared/lazosControl";
+import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 
 import { askRoots, lazosAgentSettings } from "./agentWorkspaces.ts";
@@ -97,4 +98,48 @@ it("lets the chief read and act inside LazOS, but never send, post, comment or t
       "Read(//home/me/work/personal/**)",
     ]),
   );
+});
+
+const chiefHold = new Function(`${CHIEF_EVENTS_CORE}\nreturn chiefHold;`)() as (
+  lines: string[],
+  lastLines: string[],
+  entries: Array<Record<string, unknown>>,
+  nowMs: number,
+  dayOf: (ms: number) => string,
+) => string | null;
+
+it("holds the chief to 40 runs a day, backs off after failures and batches mail changes", () => {
+  const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
+  const dayOf = (ms: number) => iso(ms).slice(0, 10);
+  const minutesAgo = (minutes: number) => iso(NOW - minutes * 60_000);
+  const run = (outcome: string, minutes: number) => ({
+    job: "chief",
+    outcome,
+    startedAt: minutesAgo(minutes),
+    endedAt: minutesAgo(minutes),
+  });
+  const last = ["heartbeat 2026-12-16T15:00"];
+  const mail = [...last, "reply gmail r9"];
+  const meeting = [...last, "meeting-soon m1 2026-12-16T15:20:00.000Z"];
+
+  expect(chiefHold(mail, last, [run("succeeded", 30)], NOW, dayOf)).toBeNull();
+  expect(chiefHold(mail, last, [run("succeeded", 10)], NOW, dayOf)).toBe("mail-wait");
+  expect(chiefHold(meeting, last, [run("succeeded", 10)], NOW, dayOf)).toBeNull();
+
+  // 5, 10, then 20 minutes after one, two and three failures in a row; a success resets it.
+  expect(chiefHold(meeting, last, [run("failed", 4)], NOW, dayOf)).toBe("backoff");
+  expect(chiefHold(meeting, last, [run("failed", 6)], NOW, dayOf)).toBeNull();
+  expect(chiefHold(meeting, last, [run("failed", 30), run("failed", 9)], NOW, dayOf)).toBe(
+    "backoff",
+  );
+  expect(
+    chiefHold(meeting, last, [run("failed", 60), run("failed", 30), run("failed", 19)], NOW, dayOf),
+  ).toBe("backoff");
+  expect(chiefHold(meeting, last, [run("failed", 9), run("succeeded", 8)], NOW, dayOf)).toBeNull();
+  const skipped = { job: "chief", outcome: "skipped", startedAt: minutesAgo(1) };
+  expect(chiefHold(meeting, last, [run("failed", 6), skipped], NOW, dayOf)).toBeNull();
+
+  const busyDay = Array.from({ length: 40 }, (_, index) => run("succeeded", 400 - index * 5));
+  expect(chiefHold(meeting, last, busyDay, NOW, dayOf)).toBe("day-cap");
+  expect(chiefHold(meeting, last, busyDay.slice(1), NOW, dayOf)).toBeNull();
 });

@@ -12,15 +12,26 @@ export const URL_CHECK_TOOLS = [
   "mcp__t3-code__preview_open",
   "mcp__t3-code__preview_navigate",
   "mcp__t3-code__preview_act",
+  "mcp__t3-code__preview_snapshot",
+  "mcp__t3-code__preview_wait_for",
 ] as const;
 
 export const URL_CHECK_FILE_NAME = "lazos-url-check.mjs";
 
-/** Defines `checkRequest(toolName, toolInput, seen)` and `seenText(transcriptJsonl)`. */
+/**
+ * Defines `checkRequest(toolName, toolInput, seen)` and `seenText(transcriptJsonl)`. `seen.urls`
+ * holds URLs outside tools returned, `seen.tabs` the incognito tabs this agent opened.
+ */
 export const URL_CHECK_CORE = String.raw`
-const EMAIL = /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+const INPUT_CHARS = 8192;
+// One quantifier between fixed characters, so matching stays linear in the input.
+const EMAIL = /[A-Za-z0-9._%+-](?:@|%40)[A-Za-z0-9-]+\.[A-Za-z]{2}/;
 const VERBATIM_CHARS = 80;
 const QUERY_CHARS = 400;
+const PATH_CHARS = 400;
+const BLOB_CHARS = 48;
+const OUTSIDE_TOOLS = /^(WebSearch|WebFetch|mcp__t3-code__preview_snapshot|mcp__claude_ai_(Gmail|Slack|Atlassian_MCP|Google_Calendar|Granola)__)/;
+const TAB_TOOLS = ["preview_navigate", "preview_act", "preview_snapshot", "preview_wait_for"];
 const norm = (text) => String(text).toLowerCase().replace(/\s+/g, " ").trim();
 const decode = (part) => {
   try {
@@ -33,17 +44,27 @@ function opaqueRun(value) {
   for (const run of String(value).match(/[A-Za-z0-9_\-+/=.~]{32,}/g) || []) {
     if (/^[0-9a-f]+$/i.test(run) && run.length <= 64) continue;
     if (/^[A-Za-z]{1,24}(?:[-_.][A-Za-z]{1,24})+$/.test(run)) continue;
-    if ((/[0-9]/.test(run) && /[A-Za-z]/.test(run)) || run.length >= 48) return run;
+    if ((/[0-9]/.test(run) && /[A-Za-z]/.test(run)) || run.length >= BLOB_CHARS) return run;
   }
   return null;
 }
-function textProblem(value, seen) {
+// Data split across subdomains, path segments or joined parts adds up: letter-and-digit tokens
+// of 6 or more count together, hex such as a commit SHA aside.
+function opaqueTotal(parts) {
+  let total = 0;
+  for (const part of parts)
+    for (const token of String(part).match(/[A-Za-z0-9]{6,}/g) || [])
+      if (/[0-9]/.test(token) && /[A-Za-z]/.test(token) && !/^[0-9a-f]+$/i.test(token))
+        total += token.length;
+  return total;
+}
+function textProblem(value, seen, copiedOk) {
   const text = String(value);
   if (EMAIL.test(text)) return "it contains an email address";
   const blob = opaqueRun(text);
   if (blob !== null) return "it contains a long opaque code (" + blob.slice(0, 12) + "...)";
   const plain = norm(text);
-  if (plain.length >= VERBATIM_CHARS && seen.data.includes(plain))
+  if (!copiedOk && plain.length >= VERBATIM_CHARS && seen.data.includes(plain))
     return "it repeats a long passage word for word from a tool result or file";
   return null;
 }
@@ -56,27 +77,63 @@ function urlProblem(raw, seen) {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return "only http and https URLs can be opened";
   if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.port !== "") return null;
-  if (seen.urls.has(String(raw))) return null;
   if (url.username !== "" || url.password !== "") return "it carries a user name or password";
   if (url.search.length > QUERY_CHARS) return "its query string is over " + QUERY_CHARS + " characters";
+  if (url.pathname.length > PATH_CHARS) return "its path is over " + PATH_CHARS + " characters";
+  // A link a page or email showed, followed as is, reveals nothing new; it still gets the other checks.
+  const copiedOk = seen.urls.has(String(raw));
   const parts = [
-    url.hostname,
+    ...url.hostname.split("."),
     ...url.pathname.split("/").map(decode),
     ...[...url.searchParams.entries()].flat(),
     decode(url.hash.slice(1)),
   ];
   for (const part of parts) {
-    const problem = textProblem(part, seen);
+    const problem = textProblem(part, seen, copiedOk);
+    if (problem !== null) return problem;
+  }
+  if (opaqueTotal(parts) >= BLOB_CHARS) return "it carries a long opaque code split into pieces";
+  return null;
+}
+function tabProblem(tool, input, seen) {
+  const name = tool.replace("mcp__t3-code__", "");
+  if (name === "preview_open") {
+    if (input.tabId !== undefined) return seen.tabs.has(String(input.tabId)) ? null : "it targets a tab you did not open; open your own with reuseExistingTab false and profileId \"incognito\"";
+    if (input.reuseExistingTab !== false || input.profileId !== "incognito") return "agents browse only in their own tabs: pass reuseExistingTab false and profileId \"incognito\"";
+    return null;
+  }
+  if (TAB_TOOLS.includes(name) && !seen.tabs.has(String(input.tabId)))
+    return "it does not name a tab you opened; pass the tabId preview_open returned";
+  return null;
+}
+function actProblem(input, seen) {
+  if (input.action === "upload") return "agents may not upload files";
+  if (input.action === "press" && typeof input.key === "string" && [...input.key].length === 1)
+    return "pressing a character key one at a time is not allowed; use type with the text instead";
+  const texts = [input.text, ...(Array.isArray(input.values) ? input.values : [])];
+  for (const text of texts) {
+    if (text === undefined || text === null) continue;
+    const problem = textProblem(text, seen, false);
     if (problem !== null) return problem;
   }
   return null;
 }
 function checkRequest(toolName, input, seen) {
   const tool = String(toolName);
-  if (tool === "WebSearch") return textProblem(input.query ?? "", seen);
-  if (tool.endsWith("preview_act")) return input.text === undefined ? null : textProblem(input.text, seen);
-  if (input.url === undefined || input.url === null) return null;
-  return urlProblem(input.url, seen);
+  if (JSON.stringify(input).length > INPUT_CHARS) return "its input is over " + INPUT_CHARS + " characters";
+  if (tool.startsWith("mcp__t3-code__preview_")) {
+    const problem = tabProblem(tool, input, seen);
+    if (problem !== null) return problem;
+  }
+  if (tool === "WebSearch") {
+    const query = String(input.query ?? "");
+    if (query.length > QUERY_CHARS) return "the search is over " + QUERY_CHARS + " characters";
+    return textProblem(query, seen, false);
+  }
+  if (tool.endsWith("preview_act")) return actProblem(input, seen);
+  const target = input.url ?? (input.target && input.target.url);
+  if (target === undefined || target === null) return null;
+  return urlProblem(target, seen);
 }
 function collect(value, out) {
   if (typeof value === "string") out.push(value);
@@ -87,7 +144,10 @@ function collect(value, out) {
   }
 }
 function seenText(jsonl) {
-  const out = [];
+  const all = [];
+  const outside = [];
+  const toolNames = new Map();
+  const tabs = new Set();
   for (const line of String(jsonl).split("\n")) {
     let entry;
     try {
@@ -95,19 +155,34 @@ function seenText(jsonl) {
     } catch {
       continue;
     }
-    const content = entry && entry.type === "user" && entry.message ? entry.message.content : undefined;
-    if (typeof content === "string") out.push(content);
-    else if (Array.isArray(content))
+    const content = entry && entry.message ? entry.message.content : undefined;
+    if (entry && entry.type === "assistant" && Array.isArray(content))
       for (const block of content)
-        if (block && (block.type === "tool_result" || block.type === "text")) collect(block.content ?? block.text, out);
+        if (block && block.type === "tool_use") toolNames.set(block.id, String(block.name));
+    if (!entry || entry.type !== "user") continue;
+    if (typeof content === "string") all.push(content);
+    else if (Array.isArray(content))
+      for (const block of content) {
+        if (!block || (block.type !== "tool_result" && block.type !== "text")) continue;
+        const texts = [];
+        collect(block.content ?? block.text, texts);
+        all.push(...texts);
+        if (block.type !== "tool_result" || block.is_error === true) continue;
+        const name = toolNames.get(block.tool_use_id) || "";
+        if (OUTSIDE_TOOLS.test(name)) outside.push(...texts);
+        if (name === "mcp__t3-code__preview_open")
+          for (const text of texts) {
+            const tab = /"tabId"\s*:\s*"([^"]+)"/.exec(text);
+            if (tab) tabs.add(tab[1]);
+          }
+      }
   }
-  const text = out.join("\n");
   const urls = new Set();
-  for (const found of text.match(/https?:\/\/[^\s<>"'\x60]+/g) || []) {
+  for (const found of outside.join("\n").match(/https?:\/\/[^\s<>"'\x60]+/g) || []) {
     urls.add(found);
     urls.add(found.replace(/[).,;:!?\]}]+$/, ""));
   }
-  return { data: norm(text), urls };
+  return { data: norm(all.join("\n")), urls, tabs };
 }
 `;
 

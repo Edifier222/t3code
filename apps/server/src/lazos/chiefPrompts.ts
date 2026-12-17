@@ -41,6 +41,35 @@ function chiefEventLines(inputs, nowMs, local) {
   }
   return [...new Set(lines)].sort();
 }
+const DAY_RUNS = 40;
+const MAIL_GAP_MS = 15 * 60_000;
+// Why the chief should not run now even though its input changed, or null: a daily cap, a backoff
+// after failures (5, 10, 20 minutes and so on, at most 2 hours) and mail or Slack changes batched
+// to one run per 15 minutes. Meetings and the heartbeat keep their own timing.
+function chiefHold(lines, lastLines, entries, nowMs, dayOf) {
+  const ran = entries.filter((entry) => entry && entry.job === "chief" && entry.outcome !== "skipped");
+  const today = dayOf(nowMs);
+  if (ran.filter((entry) => dayOf(Date.parse(entry.startedAt)) === today).length >= DAY_RUNS)
+    return "day-cap";
+  const last = ran[ran.length - 1];
+  let streak = 0;
+  for (let index = ran.length - 1; index >= 0 && ran[index].outcome === "failed"; index--) streak++;
+  if (streak > 0) {
+    const waitMs = Math.min(5 * 2 ** (streak - 1), 120) * 60_000;
+    if (nowMs - Date.parse(last.endedAt || last.startedAt) < waitMs) return "backoff";
+  }
+  const before = new Set(lastLines);
+  const after = new Set(lines);
+  const changed = [...lines.filter((line) => !before.has(line)), ...lastLines.filter((line) => !after.has(line))];
+  if (
+    changed.length > 0 &&
+    changed.every((line) => line.startsWith("reply ")) &&
+    last !== undefined &&
+    nowMs - Date.parse(last.startedAt) < MAIL_GAP_MS
+  )
+    return "mail-wait";
+  return null;
+}
 `;
 
 const CHIEF_EVENTS_MAIN = String.raw`
@@ -83,7 +112,24 @@ const lines = chiefEventLines(
   now.getTime(),
   local,
 );
-process.stdout.write(lines.join("\n"));
+const lastText = read(join(lazosDir, "agents", "chief", "${PRECHECK_LAST}"));
+const entries = read(join(lazosDir, "runs.jsonl"))
+  .split("\n")
+  .flatMap((line) => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      return [];
+    }
+  });
+const dayOf = (ms) => {
+  const date = new Date(ms);
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+};
+const lastLines = lastText === "" ? [] : lastText.split("\n");
+const hold = chiefHold(lines, lastLines, entries, now.getTime(), dayOf);
+// Printing what the last good run saw makes the gate skip this slot as unchanged.
+process.stdout.write(hold !== null && lastText !== "" ? lastText : lines.join("\n"));
 `;
 
 export const buildChiefPrecheckScript = () =>

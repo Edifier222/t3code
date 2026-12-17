@@ -246,6 +246,8 @@ export const LazosTriggerJobConfig = Schema.Struct({
   scheduledTaskId: Schema.optionalKey(Schema.String),
   /** Meeting prep: whether the person turned it on, kept across the one-time tasks it places. */
   enabled: Schema.optionalKey(Schema.Boolean),
+  /** Meeting prep: the person switched it off at least once, so LazOS never turns it on itself. */
+  switchedOff: Schema.optionalKey(Schema.Boolean),
 });
 export type LazosTriggerJobConfig = typeof LazosTriggerJobConfig.Type;
 
