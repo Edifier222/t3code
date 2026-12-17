@@ -3,6 +3,7 @@ import {
   EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
+  ProjectId,
   ProviderInstanceId,
   ProviderInteractionMode,
   RuntimeMode,
@@ -17,6 +18,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as BoardService from "../board/BoardService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -341,6 +343,30 @@ it.effect.each([
     ),
   ),
 );
+
+it.effect("refuses writing to a thread in a LazOS agent folder", () => {
+  const chatThreadId = ThreadId.make("thread:lazos-chief-chat");
+  const chat = {
+    ...liveThreadShell(chatThreadId),
+    projectId: ProjectId.make("project:chief-chat"),
+  };
+  const threads = Layer.succeed(ThreadManagement.ThreadManagementService, {
+    getThreadShell: (threadId: ThreadId) =>
+      Effect.succeed(threadId === chatThreadId ? chat : (shells.get(threadId) ?? null)),
+  } as unknown as ThreadManagement.ThreadManagementService["Service"]);
+  const board = Layer.succeed(BoardService.BoardService, {
+    inAgentFolder: (projectId: string) => Effect.succeed(projectId === chat.projectId),
+  } as unknown as BoardService.BoardService["Service"]);
+  return Effect.gen(function* () {
+    expect(yield* call("writes_threads", fullAccess, { threadId: chatThreadId })).toBe(
+      "capability_denied",
+    );
+    expect(yield* call("writes_threads", fullAccessClient, { threadId: chatThreadId })).toBe(
+      "capability_denied",
+    );
+    expect(yield* call("writes_threads", fullAccess, { threadId: supervisedThreadId })).toBe("ran");
+  }).pipe(Effect.provide(probeServer(threads).pipe(Layer.provideMerge(board))));
+});
 
 const box = EnvironmentId.make("environment-box");
 const here = EnvironmentId.make("environment");
