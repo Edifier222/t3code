@@ -22,7 +22,7 @@ Anything that stays inside LazOS or only reads:
 - research: web search, web pages, T3's built-in browser, Jira, the wiki, Redshift, mail, Slack, Calendar, Granola and your code;
 - prep notes and briefings, saved under the LazOS folder in `chief-notes/`;
 - open To-dos and Follow-ups;
-- Board cards (their title and details must not read as instructions to an agent), optionally started in To do, where its agent works in its own worktree like any card you start (pushing, opening a PR and PR comments still wait for you);
+- Board cards (their title and details must not read as instructions to an agent), optionally started in To do, where its agent starts work in its own worktree; it runs in **Ask before changes** mode, so any step your Claude permission settings do not already allow, such as a push, a PR or a PR comment, asks you first;
 - a Project's status line;
 - drafts: errand messages and Brain notes, which wait for you as before.
 

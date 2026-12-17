@@ -141,7 +141,7 @@ const make = Effect.gen(function* () {
           effort: "medium",
           plan: false,
           baseBranch: "",
-          runtimeMode: "auto",
+          runtimeMode: "approval-required",
           runs: [],
           autoKey: "",
           createdAt: stamp,

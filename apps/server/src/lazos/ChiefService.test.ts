@@ -90,9 +90,14 @@ it.effect("acts inside LazOS with an Undo for each, and stops while agents are p
       action: { type: "card", title: "Fix the failing check", details: "CI", projectId: "p1" },
     });
     yield* chief.resolve({ action: "do", id: card.id });
-    expect(Object.values((yield* Ref.get(board)).cards).map((entry) => entry.column)).toEqual([
-      "backlog",
-    ]);
+    // Work starts at once, but anything outside the allowlist, such as a push, asks the person.
+    expect(
+      Object.values((yield* Ref.get(board)).cards).map(({ column, plan, runtimeMode }) => ({
+        column,
+        plan,
+        runtimeMode,
+      })),
+    ).toEqual([{ column: "backlog", plan: false, runtimeMode: "approval-required" }]);
 
     yield* chief.resolve({ action: "undo", id: todo.id });
     yield* chief.resolve({ action: "undo", id: note.id });
