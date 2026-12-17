@@ -1280,7 +1280,7 @@ function LaunchReason({ launch, nowMs }: { launch: LaunchEntry | null; nowMs: nu
       reason = gt`Started by its schedule, which you turned on`;
       break;
     case "catch-up":
-      reason = gt`Catch-up for runs missed while the Mac slept or T3 Code was off`;
+      reason = gt`Catch-up for runs missed while the Mac slept or LazOS was off`;
       break;
     case "retry":
       reason = gt`Retry after the usage limit reset`;

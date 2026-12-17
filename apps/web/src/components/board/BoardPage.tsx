@@ -367,7 +367,7 @@ export function BoardPage() {
             {load.state === "loading" ? (
               <T>Loading the board…</T>
             ) : load.state === "unavailable" ? (
-              <T>The board needs a connected local T3 Code server.</T>
+              <T>The board needs a connected local LazOS server.</T>
             ) : (
               <T>
                 The board file at <Var>{load.path}</Var> can't be read. Fix or move it, and the

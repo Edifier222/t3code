@@ -508,7 +508,7 @@ export function RepliesPage() {
             {load.state === "loading" ? (
               <T>Loading replies…</T>
             ) : load.state === "unavailable" ? (
-              <T>Replies need a connected local T3 Code server.</T>
+              <T>Replies need a connected local LazOS server.</T>
             ) : (
               <T>
                 Couldn't read the replies file at <Var>{load.path}</Var>. Fix or move it, and

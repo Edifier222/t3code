@@ -199,7 +199,7 @@ export function GatesPanel({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {gt`LazOS copies its folder to ${{ folder: backupsDir }} once a day and keeps the newest 14, without the agents' Claude folders. To restore one, quit T3 Code, move the lazos folder aside, run ${{ command: restoreCommand }}, then start T3 Code again. It rewrites the agents' Claude rules on start.`}
+          {gt`LazOS copies its folder to ${{ folder: backupsDir }} once a day and keeps the newest 14, without the agents' Claude folders. To restore one, quit LazOS, move the lazos folder aside, run ${{ command: restoreCommand }}, then start LazOS again. It rewrites the agents' Claude rules on start.`}
         </p>
       </div>
     </div>
