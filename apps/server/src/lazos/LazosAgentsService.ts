@@ -170,6 +170,8 @@ export class LazosAgentsService extends Context.Service<
     }) => Effect.Effect<{ readonly projectId: string; readonly threadId: string }, LazosSetupError>;
     /** The current Ask thread's id, or null before there is one. */
     readonly askThreadId: Effect.Effect<string | null>;
+    /** The locked-down project the Board's goal judge runs in, made on first use. */
+    readonly boardJudgeProject: Effect.Effect<string, LazosSetupError>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
@@ -194,6 +196,7 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   ask: "LazOS Ask",
   "sprint-watch": "LazOS sprint watch",
   projects: "LazOS projects review",
+  "board-judge": "LazOS board judge",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -393,7 +396,7 @@ const make = Effect.gen(function* () {
    * an existing setup gets it without running setup again.
    */
   const ensureRoleProject = Effect.fn("LazosAgentsService.ensureRoleProject")(function* (
-    role: "polish" | "slack-draft" | "errand-send",
+    role: "polish" | "slack-draft" | "errand-send" | "board-judge",
   ) {
     const current = yield* readConfig;
     if (current === null)
@@ -405,13 +408,17 @@ const make = Effect.gen(function* () {
         ? current.polishProjectId
         : role === "errand-send"
           ? current.errandSendProjectId
-          : current.slack?.draftProjectId;
+          : role === "board-judge"
+            ? current.boardJudgeProjectId
+            : current.slack?.draftProjectId;
     if (known !== undefined) return known;
     yield* writeAgentWorkspaces;
     const projectId = yield* roleProject(role);
     if (role === "polish") yield* saveConfig({ ...current, polishProjectId: projectId });
     else if (role === "errand-send")
       yield* saveConfig({ ...current, errandSendProjectId: projectId });
+    else if (role === "board-judge")
+      yield* saveConfig({ ...current, boardJudgeProjectId: projectId });
     else if (current.slack !== undefined)
       yield* saveConfig({ ...current, slack: { ...current.slack, draftProjectId: projectId } });
     return projectId;
@@ -1156,6 +1163,7 @@ const make = Effect.gen(function* () {
     polish,
     openAsk,
     askThreadId,
+    boardJudgeProject: ensureRoleProject("board-judge"),
   });
 });
 

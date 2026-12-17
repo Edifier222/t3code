@@ -75,10 +75,14 @@ export class AskService extends Context.Service<
   AskService,
   {
     readonly read: Effect.Effect<AskFile, AskFileError>;
-    /** Drafts the errand's message in Replies; nothing is sent until the person approves it. */
+    /**
+     * Drafts the errand's message in Replies; nothing is sent until the person approves it. `why`
+     * says where it came from when that isn't the Ask thread.
+     */
     readonly createErrand: (
       input: ErrandInput,
       threadId: string,
+      why?: ReadonlyArray<string>,
     ) => Effect.Effect<{ readonly errand: Errand; readonly reply: Reply }, AskError>;
     readonly saveAnswer: (input: AnswerInput, threadId: string) => Effect.Effect<Answer, AskError>;
     /** An answer built on SOPs marks the thread that reads it, as reading the SOP would. */
@@ -218,11 +222,11 @@ const make = Effect.gen(function* () {
   });
 
   const createOne: AskService["Service"]["createErrand"] = Effect.fn("AskService.createErrand")(
-    function* (input, threadId) {
+    function* (input, threadId, why) {
       const current = yield* fromReplies(replies.read);
       const id = yield* newId;
       const made = yield* updateFile((file, now) =>
-        refused(createErrand(file, input, threadId, current, now, id)).pipe(
+        refused(createErrand(file, input, threadId, current, now, id, why)).pipe(
           Effect.map((result) => [result.file, result] as const),
         ),
       );

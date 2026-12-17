@@ -160,6 +160,21 @@ it("lets each mail and Slack agent use only its own tools", () => {
     expect(
       settings.permissions.allow.filter((rule) => settings.permissions.deny.includes(rule)),
     ).toEqual([]);
+
+  // The Board's goal judge can only hand back its verdict.
+  const judge = lazosAgentSettings("board-judge");
+  expect(judge.permissions.allow).toEqual(["mcp__t3-code__t3_submit_output"]);
+  expect(judge.permissions.deny).toEqual(
+    expect.arrayContaining([
+      "Bash",
+      "Write",
+      "mcp__claude_ai_Gmail",
+      "mcp__claude_ai_Slack",
+      "mcp__t3-code__t3_board_move",
+      "mcp__t3-code__t3_thread_send",
+      "mcp__claude_ai_Atlassian_MCP__editJiraIssue",
+    ]),
+  );
 });
 
 it("lets an agent only mark a reply answered, never approve or rewrite it", () => {

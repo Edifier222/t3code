@@ -25,7 +25,8 @@ export type LazosAgentRole =
   | "templates"
   | "ask"
   | "sprint-watch"
-  | "projects";
+  | "projects"
+  | "board-judge";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -42,6 +43,7 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "ask",
   "sprint-watch",
   "projects",
+  "board-judge",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -640,6 +642,14 @@ const ROLE_TOOLS: Record<
     allowed: ["slack_read_thread", "slack_search_public_and_private"],
     t3: ["lazos_projects_list", "lazos_project_propose", "lazos_brain_search", "lazos_brain_get"],
     others: PROJECTS_READS,
+    closed: true,
+  },
+  // The Board's goal judge reads only its brief (the card and the step's last reply) and
+  // returns a verdict as data; it can change nothing anywhere.
+  "board-judge": {
+    connector: null,
+    allowed: [],
+    t3: ["t3_submit_output"],
     closed: true,
   },
 };

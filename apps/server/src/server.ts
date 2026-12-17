@@ -11,6 +11,7 @@ import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReact
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as BoardService from "./board/BoardService.ts";
 import * as LazosAgentsService from "./lazos/LazosAgentsService.ts";
+import * as BoardLinkService from "./lazos/BoardLinkService.ts";
 import * as RepliesService from "./lazos/RepliesService.ts";
 import * as BrainService from "./lazos/BrainService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
@@ -822,8 +823,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* LazosAgentsService.LazosAgentsService).start();
+      yield* (yield* BoardLinkService.BoardLinkService).start();
     }),
   ).pipe(
+    Layer.provideMerge(BoardLinkService.layer),
+    Layer.provideMerge(BoardService.layer),
     Layer.provideMerge(LazosAgentsService.layer),
     Layer.provideMerge(ProjectsService.layer),
     Layer.provideMerge(AskService.layer),

@@ -91,7 +91,7 @@ const ROLE_TITLE: Record<BoardRunRole, string> = {
   qa: "QA",
 };
 
-const toThreadState = (shell: OrchestrationV2ThreadShell): BoardThreadState => ({
+export const toThreadState = (shell: OrchestrationV2ThreadShell): BoardThreadState => ({
   status: shell.status,
   runId: shell.latestRunId,
   needsInput: shell.pendingRuntimeRequest !== null || shell.hasActionableProposedPlan,
@@ -228,7 +228,7 @@ const make = Effect.gen(function* () {
       liveCards({ ...board, cards }).filter((card) => card.environmentId === environmentId);
 
     for (const card of own()) {
-      const move = autoMove(card, stateOf(card));
+      const move = autoMove(card, stateOf(card), board.judgeSince);
       if (move)
         cards[card.id] = {
           ...card,
