@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import * as ProjectsService from "../../../lazos/ProjectsService.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
@@ -43,7 +44,6 @@ const handlers = {
           ...(record.owner === undefined ? {} : { owner: record.owner }),
           ...(record.due === undefined ? {} : { due: record.due }),
           ...(record.fixed === undefined ? {} : { fixed: record.fixed.text }),
-          proposalKeys: record.proposals.map((proposal) => proposal.key),
         })),
         watches: view.watches.map(({ watch }) => ({
           id: watch.id,
@@ -58,10 +58,20 @@ const handlers = {
     Effect.gen(function* () {
       const projects = yield* requireProjects;
       const scope = yield* McpInvocationContext.McpInvocationContext;
+      const threadId = scope.thread?.threadId;
+      // The daily cap counts per kind of agent: its T3 project, which every run of a role shares.
+      const shell =
+        threadId === undefined
+          ? undefined
+          : yield* (yield* ThreadManagementService.ThreadManagementService)
+              .getThreadShell(threadId)
+              .pipe(Effect.orElseSucceed(() => undefined));
+      const proposedBy = threadId ?? "agent";
       const proposal = yield* projects
-        .propose(input, scope.thread?.threadId ?? "agent")
+        .propose(input, proposedBy, shell?.projectId ?? proposedBy)
         .pipe(Effect.mapError(toFailure));
-      return { key: proposal.key, state: proposal.state };
+      // The key only: whether the person dismissed it stays with the person.
+      return { key: proposal.key };
     }),
   ),
   lazos_watch_report: McpToolAccess.actsAsCaller((input) =>

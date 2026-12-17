@@ -121,7 +121,7 @@ const make = Effect.gen(function* () {
           detail: "kept changing while LazOS saved it; try again",
         });
       }
-      yield* writeFileStringAtomically({ filePath, contents: serializeTodayFile(next) }).pipe(
+      yield* writeFileStringAtomically({ filePath, contents: serializeTodayFile(next, text) }).pipe(
         Effect.provide(context),
         Effect.mapError(
           (cause) => new TodayFileError({ path: filePath, detail: "can't be written", cause }),

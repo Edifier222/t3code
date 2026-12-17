@@ -72,6 +72,8 @@ export class ProjectsService extends Context.Service<
     readonly propose: (
       input: ProjectProposalInput,
       proposedBy: string,
+      /** The kind of agent, which the daily cap counts by. */
+      agent: string,
     ) => Effect.Effect<ProjectProposal, Failure>;
     /** The Watch agent's read of a sprint, or why it failed. */
     readonly report: (
@@ -136,10 +138,10 @@ const make = Effect.gen(function* () {
         if (attempt < 3) continue;
         return yield* fileError("kept changing while LazOS saved it; try again")();
       }
-      yield* writeFileStringAtomically({ filePath, contents: serializeProjectsFile(next) }).pipe(
-        Effect.provide(context),
-        Effect.mapError(fileError("can't be written")),
-      );
+      yield* writeFileStringAtomically({
+        filePath,
+        contents: serializeProjectsFile(next, text),
+      }).pipe(Effect.provide(context), Effect.mapError(fileError("can't be written")));
       return result;
     }
   }, lock.withPermits(1));
@@ -159,14 +161,14 @@ const make = Effect.gen(function* () {
   const view: ProjectsService["Service"]["view"] = read.pipe(Effect.flatMap(viewOf));
 
   const propose: ProjectsService["Service"]["propose"] = Effect.fn("ProjectsService.propose")(
-    function* (input, proposedBy) {
+    function* (input, proposedBy, agent) {
       const projects = yield* brainProjects;
       if (!projects.some((entity) => entity.id === input.projectId))
         return yield* new ProjectsRequestError({
           detail: `No Project with id ${input.projectId}. Call lazos_projects_list for the ids.`,
         });
       return yield* updateFile((file, now) =>
-        refused(proposeOnProject(file, input, now, proposedBy)).pipe(
+        refused(proposeOnProject(file, input, now, proposedBy, agent)).pipe(
           Effect.map((result) => [result.file, result.proposal] as const),
         ),
       );
@@ -182,6 +184,7 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  // Only actions that name a Hat read Today, so the rest work while today.json can't be read.
   const hats = today.read.pipe(
     Effect.map((file) => file.hats.map((hat) => hat.id)),
     Effect.mapError((error) => new ProjectsFileError({ path: error.path, detail: error.detail })),
@@ -189,14 +192,18 @@ const make = Effect.gen(function* () {
 
   const resolve: ProjectsService["Service"]["resolve"] = Effect.fn("ProjectsService.resolve")(
     function* (resolution) {
-      const hatIds = yield* hats;
+      const namesHat =
+        (resolution.action === "hat" ||
+          resolution.action === "add" ||
+          resolution.action === "watch-add") &&
+        resolution.hat !== undefined &&
+        resolution.hat !== "";
+      const hatIds = namesHat ? yield* hats : [];
       if (resolution.action === "add") {
-        if (
-          resolution.hat !== undefined &&
-          resolution.hat !== "" &&
-          !hatIds.includes(resolution.hat)
-        )
+        if (namesHat && !hatIds.includes(resolution.hat ?? ""))
           return yield* new ProjectsRequestError({ detail: `No Hat \`${resolution.hat}\`.` });
+        // A Projects file that can't be written would leave the Brain project untracked.
+        yield* read;
         // The person's own Project: it goes straight into the Brain, no review.
         const [id] = yield* brain
           .apply({ type: "create", kind: "project", title: resolution.title })

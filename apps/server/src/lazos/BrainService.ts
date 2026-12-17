@@ -392,7 +392,7 @@ const make = Effect.gen(function* () {
   const apply: BrainService["Service"]["apply"] = Effect.fn("BrainService.apply")(function* (
     change,
   ) {
-    const result = applyChange(yield* entitiesNow, change, yield* today);
+    const result = applyChange(yield* entitiesNow, change, yield* today, { fromPerson: true });
     if (typeof result === "string") return yield* new BrainRequestError({ detail: result });
     yield* write(result);
     return result.upserts.map((entity) => entity.id);

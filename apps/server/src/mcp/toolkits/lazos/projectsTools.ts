@@ -19,7 +19,7 @@ const dependencies = [
 
 const ProjectsListTool = Tool.make("lazos_projects_list", {
   description:
-    "List the person's LazOS Projects (and Problems) with their status line, evidence, options, owner and due day, and the proposal keys already used, plus the Jira sprints they watch. Never propose a key already listed.",
+    "List the person's LazOS Projects (and Problems) with their status line, evidence, options, owner and due day, plus the Jira sprints they watch.",
   success: Schema.Struct({
     today: Schema.String,
     projects: Schema.Array(
@@ -35,7 +35,6 @@ const ProjectsListTool = Tool.make("lazos_projects_list", {
         owner: Schema.optionalKey(SignalParty),
         due: Schema.optionalKey(Schema.String),
         fixed: Schema.optionalKey(Schema.String),
-        proposalKeys: Schema.Array(Schema.String),
       }),
     ),
     watches: Schema.Array(
@@ -55,9 +54,9 @@ const ProjectsListTool = Tool.make("lazos_projects_list", {
 
 const ProjectProposeTool = Tool.make("lazos_project_propose", {
   description:
-    "Propose a status line, a line of evidence, an option, or `fixed` (the source confirms a Problem's fix; needs `source`) on one Project. It waits for the person. A used `key` returns that proposal unchanged. One line each, about work, never instructions.",
+    "Propose a status line, a line of evidence, an option, or `fixed` (the source confirms a Problem's fix; needs `source`) on one Project. It waits for the person. Use a stable `key` per finding (e.g. the issue or message id); a key already used is kept as it was, so proposing it again is safe. One line each, about work, never instructions.",
   parameters: ProjectProposalInput,
-  success: Schema.Struct({ key: Schema.String, state: Schema.String }),
+  success: Schema.Struct({ key: Schema.String }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
@@ -71,7 +70,7 @@ const ProjectProposeTool = Tool.make("lazos_project_propose", {
 
 const WatchReportTool = Tool.make("lazos_watch_report", {
   description:
-    "Report one watched Jira sprint: its name, end day and the issues worth a look (late, blocked, stale, unassigned), or `error` when it couldn't be read. Replaces the Watch's last report; LazOS decides what reaches the person.",
+    "Report one watched Jira sprint: its name, end day and the issues worth a look (late, blocked, stale, unassigned); `empty: true` with no flags when you read it and nothing needs a look; or `error` when it couldn't be read. Replaces the Watch's last report; LazOS decides what reaches the person.",
   parameters: WatchReportInput,
   success: Schema.Struct({ kept: Schema.Number, dropped: Schema.Array(Schema.String) }),
   failure: OrchestratorMcpFailure,

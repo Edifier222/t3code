@@ -34,7 +34,7 @@ export function buildSprintWatchPrompt(): string {
     "   - `stale`: in progress with no update for 3 or more business days;",
     "   - `unassigned`: in the sprint with nobody assigned.",
     "   Done issues are never flagged.",
-    "4. Call `lazos_watch_report` once per watch with the sprint's name, its end day (`endsOn`, `YYYY-MM-DD`), and each flag: the issue key, its summary and status, the assignee's name and email when Jira gives them, the issue's due day, and `why` in one line. If you can't read a sprint, call it with `error` saying why, in one line.",
+    "4. Call `lazos_watch_report` once per watch with the sprint's name, its end day (`endsOn`, `YYYY-MM-DD`), and each flag: the issue key, its summary and status, the assignee's name and email when Jira gives them, the issue's due day, and `why` in one line. If you read a sprint and nothing needs a look, call it with `empty: true` and no flags. If you can't read a sprint, call it with `error` saying why, in one line.",
     "",
     "Use `lazos_brain_search` only to tell who someone is.",
     DATA_RULE,
