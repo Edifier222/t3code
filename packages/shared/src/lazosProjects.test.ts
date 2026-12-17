@@ -83,6 +83,18 @@ describe("the Problem flow", () => {
     expect(file.projects[ID]!.fixed).toBeUndefined();
   });
 
+  it("lets a taken-back fix be proposed again, and reopening a dropped Problem clears it", () => {
+    let file = ok(proposeOnProject(problem(), proposal(), now, "thread-1")).file;
+    file = ok(resolveProjects(file, { action: "accept", id: ID, key: proposal().key }, context));
+    file = ok(resolveProjects(file, { action: "unconfirm", id: ID }, context));
+    expect(ok(proposeOnProject(file, proposal(), now, "thread-2")).proposal.state).toBe("proposed");
+    file = ok(proposeOnProject(file, proposal(), now, "thread-2")).file;
+    file = ok(resolveProjects(file, { action: "accept", id: ID, key: proposal().key }, context));
+    file = ok(resolveProjects(file, { action: "drop", id: ID }, context));
+    file = ok(resolveProjects(file, { action: "reopen", id: ID }, context));
+    expect(file.projects[ID]!.fixed).toBeUndefined();
+  });
+
   it("never brings back a dismissed proposal, and restores it on request", () => {
     let file = ok(proposeOnProject(problem(), proposal(), now, "thread-1")).file;
     file = ok(resolveProjects(file, { action: "dismiss", id: ID, key: proposal().key }, context));
@@ -153,6 +165,16 @@ describe("the Problem flow", () => {
     );
     expect(problemStep(file.projects[ID]!)).toBe("fixing");
     expect(parseProjectsFile(serializeProjectsFile(file))).toEqual(file);
+    // An entry that doesn't read is left out of the file but written back as it was.
+    const text = serializeProjectsFile(file).replace(
+      '"projects": {',
+      '"projects": {\n    "project:hand-edit": { "id": "project:hand-edit", "kind": "???" },',
+    );
+    expect(parseProjectsFile(text)).toEqual(file);
+    expect(JSON.parse(serializeProjectsFile(file, text)).projects["project:hand-edit"]).toEqual({
+      id: "project:hand-edit",
+      kind: "???",
+    });
   });
 });
 
@@ -238,5 +260,15 @@ describe("team has it", () => {
     ).file;
     expect(failed.watches["jira-sprint:TNS"]!.report?.sprint).toBe("TNS 42");
     expect(failed.watches["jira-sprint:TNS"]!.failure?.detail).toBe("Jira timed out");
+    // So does a report with no flags, unless it says the sprint was read and is empty.
+    const silent = ok(reportWatch(file, { watchId: "jira-sprint:TNS", sprint: "TNS 43" }, now));
+    expect(silent.file.watches["jira-sprint:TNS"]!.report?.sprint).toBe("TNS 42");
+    const empty = ok(
+      reportWatch(file, { watchId: "jira-sprint:TNS", sprint: "TNS 43", empty: true }, now),
+    );
+    expect(empty.file.watches["jira-sprint:TNS"]!.report).toMatchObject({
+      sprint: "TNS 43",
+      flags: [],
+    });
   });
 });

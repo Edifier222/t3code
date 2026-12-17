@@ -83,8 +83,8 @@ const decodeMeetings = Schema.decodeUnknownOption(TodayMeetings);
 
 /**
  * A file that isn't a Today file at all is `null`: kept on disk untouched, and callers refuse to
- * overwrite it. Inside one, an entry that doesn't read is left out (and goes at the next write),
- * so one bad hand edit can't stop the whole list.
+ * overwrite it. Inside one, an entry that doesn't read is left out, so one bad hand edit can't
+ * stop the whole list; `serializeTodayFile` with the text read writes it back unchanged.
  */
 export function parseTodayFile(contents: string): TodayFile | null {
   if (contents.trim() === "") return emptyToday();
@@ -92,8 +92,8 @@ export function parseTodayFile(contents: string): TodayFile | null {
   if (shell === null) return null;
   const items: Record<string, TodayItem> = {};
   for (const [id, raw] of Object.entries(shell.items ?? {})) {
-    const item = Option.getOrNull(decodeItem(raw));
-    if (item !== null && item.id === id && isItemKey(id)) items[id] = item;
+    const item = readItem(id, raw);
+    if (item !== null) items[id] = item;
   }
   const meetings = Option.getOrNull(decodeMeetings(shell.meetings));
   return {
@@ -108,8 +108,42 @@ export function parseTodayFile(contents: string): TodayFile | null {
 export const itemOf = (file: TodayFile, id: string): TodayItem | undefined =>
   Object.hasOwn(file.items, id) ? file.items[id] : undefined;
 
-export function serializeTodayFile(file: TodayFile): string {
-  return `${JSON.stringify(file, null, 2)}\n`;
+const readItem = (id: string, raw: unknown): TodayItem | null => {
+  const item = Option.getOrNull(decodeItem(raw));
+  return item !== null && item.id === id && isItemKey(id) ? item : null;
+};
+
+const sameHats = (a: ReadonlyArray<TodayHat>, b: ReadonlyArray<TodayHat>) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * `previous` is the text the file was read from: items, hats and meetings in it that didn't read
+ * go back unchanged, unless `file` now holds its own.
+ */
+export function serializeTodayFile(file: TodayFile, previous = ""): string {
+  const shell = previous.trim() === "" ? null : Option.getOrNull(decodeShell(previous));
+  if (shell === null) return `${JSON.stringify(file, null, 2)}\n`;
+  const badItems = Object.fromEntries(
+    Object.entries(shell.items ?? {}).filter(
+      ([id, raw]) =>
+        id !== "__proto__" && !Object.hasOwn(file.items, id) && readItem(id, raw) === null,
+    ),
+  );
+  const badHats =
+    shell.hats !== undefined &&
+    Option.isNone(decodeHats(shell.hats)) &&
+    sameHats(file.hats, DEFAULT_HATS);
+  const badMeetings =
+    shell.meetings !== undefined &&
+    Option.isNone(decodeMeetings(shell.meetings)) &&
+    file.meetings === undefined;
+  const kept = {
+    ...file,
+    ...(badHats ? { hats: shell.hats } : {}),
+    items: { ...badItems, ...file.items },
+    ...(badMeetings ? { meetings: shell.meetings } : {}),
+  };
+  return `${JSON.stringify(kept, null, 2)}\n`;
 }
 
 const instant = (iso: string | undefined) => Date.parse(iso ?? "");

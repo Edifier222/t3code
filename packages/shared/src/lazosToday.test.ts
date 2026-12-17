@@ -184,12 +184,17 @@ describe("what later agents read back", () => {
     expect(setMeetings(emptyToday(), "2026-12-20", [], now, day)).toMatch(/either side/);
   });
 
-  it("drops an unreadable entry instead of the whole file", () => {
+  it("leaves an unreadable entry out instead of the whole file, and writes it back as it was", () => {
     const { file } = propose(emptyToday());
     const raw = JSON.parse(serializeTodayFile(file));
     raw.items.broken = { id: "broken", title: 42 };
-    const parsed = parseTodayFile(JSON.stringify(raw));
+    raw.hats = "hand-edited";
+    const text = JSON.stringify(raw);
+    const parsed = parseTodayFile(text);
     expect(Object.keys(parsed?.items ?? {})).toEqual(Object.keys(file.items));
+    const written = JSON.parse(serializeTodayFile(parsed!, text));
+    expect(written.items.broken).toEqual({ id: "broken", title: 42 });
+    expect(written.hats).toBe("hand-edited");
     expect(parseTodayFile('{"version": 2}')).toBeNull();
   });
 });

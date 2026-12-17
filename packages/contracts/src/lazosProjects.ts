@@ -39,6 +39,8 @@ export const ProjectProposal = Schema.Struct({
   why: Schema.String,
   source: Schema.optionalKey(TodaySourceRef),
   proposedBy: Schema.String,
+  /** The kind of agent that proposed it (its T3 project), which the daily cap counts by. */
+  agent: Schema.optionalKey(Schema.String),
   at: Schema.String,
   state: Schema.Literals(["proposed", "accepted", "dismissed"]),
   decidedAt: Schema.optionalKey(Schema.String),
@@ -172,6 +174,8 @@ export const WatchReportInput = Schema.Struct({
   sprint: Schema.optional(Schema.String),
   endsOn: Schema.optional(Schema.String),
   flags: Schema.optional(Schema.Array(WatchFlag)),
+  /** The sprint was read and nothing needs a look; required for a report with no flags. */
+  empty: Schema.optional(Schema.Boolean),
   error: Schema.optional(Schema.String),
 });
 export type WatchReportInput = typeof WatchReportInput.Type;

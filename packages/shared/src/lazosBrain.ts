@@ -581,8 +581,11 @@ export function applyChange(
   entities: ReadonlyMap<string, BrainEntity>,
   change: BrainChange,
   today: string,
+  /** The person's own change, made on a LazOS page: size caps hold, the instruction filter doesn't. */
+  options: { readonly fromPerson?: boolean } = {},
 ): BrainWrite | string {
-  const refusal = sizeRefusal(change) ?? instructionRefusal(change);
+  const refusal =
+    sizeRefusal(change) ?? (options.fromPerson === true ? null : instructionRefusal(change));
   if (refusal !== null) return refusal;
   const find = (id: string) => entities.get(id) ?? `No Brain entity with id ${id}.`;
   switch (change.type) {
