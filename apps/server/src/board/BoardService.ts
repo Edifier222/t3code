@@ -54,6 +54,7 @@ import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import { LAZOS_AGENTS_DIR } from "../lazos/agentWorkspaces.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -84,6 +85,8 @@ export class BoardService extends Context.Service<
     ) => Effect.Effect<BoardFile, BoardFileError>;
     /** True for a project inside LazOS's agent folders, where no card agent may run. */
     readonly inAgentFolder: (projectId: string) => Effect.Effect<boolean>;
+    /** The branch a new worktree starts from: origin's HEAD, else the checkout's; null outside git. */
+    readonly defaultBaseBranch: (projectId: string) => Effect.Effect<string | null>;
   }
 >()("t3/board/BoardService") {}
 
@@ -123,6 +126,7 @@ const make = Effect.gen(function* () {
   const launcher = yield* ThreadLaunchService.ThreadLaunchService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const projects = yield* ProjectService.ProjectService;
+  const git = yield* GitWorkflowService.GitWorkflowService;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const realOr = (folder: string) => fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
@@ -136,6 +140,19 @@ const make = Effect.gen(function* () {
       return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
     },
     Effect.orElseSucceed(() => false),
+  );
+
+  const defaultBaseBranch = Effect.fn("BoardService.defaultBaseBranch")(
+    function* (projectId: string) {
+      const project = yield* projects.getById(ProjectId.make(projectId));
+      if (Option.isNone(project)) return null;
+      const root = project.value.workspaceRoot;
+      const originHead = yield* git
+        .resolveDefaultBranchName(root, "origin")
+        .pipe(Effect.orElseSucceed(() => null));
+      return originHead ?? (yield* git.currentBranch(root).pipe(Effect.orElseSucceed(() => null)));
+    },
+    Effect.orElseSucceed(() => null),
   );
 
   const filePath = path.join(config.boardDir, BOARD_FILE_NAME);
@@ -467,7 +484,7 @@ const make = Effect.gen(function* () {
     );
 
   const read = readText.pipe(Effect.flatMap(parse));
-  return BoardService.of({ path: filePath, start, read, update, inAgentFolder });
+  return BoardService.of({ path: filePath, start, read, update, inAgentFolder, defaultBaseBranch });
 });
 
 export const layer = Layer.effect(BoardService, make);

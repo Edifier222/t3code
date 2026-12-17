@@ -29,6 +29,7 @@ const boardInMemory = Layer.succeed(
     read: Ref.get(board),
     update: (change) => Ref.updateAndGet(board, change),
     inAgentFolder: (projectId) => Effect.succeed(projectId === "lazos-agent-project"),
+    defaultBaseBranch: (projectId) => Effect.succeed(projectId === "plain-folder" ? null : "main"),
   }),
 );
 
@@ -93,12 +94,12 @@ it.effect("acts inside LazOS with an Undo for each, and stops while agents are p
     yield* chief.resolve({ action: "do", id: card.id });
     // Work starts at once, but anything outside the allowlist, such as a push, asks the person.
     expect(
-      Object.values((yield* Ref.get(board)).cards).map(({ column, plan, runtimeMode }) => ({
-        column,
-        plan,
-        runtimeMode,
-      })),
-    ).toEqual([{ column: "backlog", plan: false, runtimeMode: "approval-required" }]);
+      Object.values((yield* Ref.get(board)).cards).map(
+        ({ column, plan, runtimeMode, baseBranch }) => ({ column, plan, runtimeMode, baseBranch }),
+      ),
+    ).toEqual([
+      { column: "backlog", plan: false, runtimeMode: "approval-required", baseBranch: "main" },
+    ]);
 
     yield* chief.resolve({ action: "undo", id: todo.id });
     yield* chief.resolve({ action: "undo", id: note.id });
@@ -125,6 +126,17 @@ it.effect("acts inside LazOS with an Undo for each, and stops while agents are p
       )
       .pipe(Effect.flip);
     expect(intoAgents.detail).toMatch(/agent folder/);
+    const plain = yield* chief
+      .act(
+        {
+          key: "card:plain",
+          title: "Sort the folder",
+          action: { type: "card", title: "Sort", details: "", projectId: "plain-folder" },
+        },
+        "thread-chief",
+      )
+      .pipe(Effect.flip);
+    expect(plain.detail).toMatch(/isn't a git repository/);
 
     // Undo puts the old status back only while the line is still what the chief wrote.
     const projects = yield* ProjectsService.ProjectsService;

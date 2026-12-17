@@ -128,6 +128,12 @@ const make = Effect.gen(function* () {
       case "card": {
         if (yield* board.inAgentFolder(action.projectId))
           return yield* refused("Cards can't run in a LazOS agent folder; pick another project.");
+        // Its own worktree, never the person's checkout, and so the Board's agent settings too.
+        const baseBranch = yield* board.defaultBaseBranch(action.projectId);
+        if (baseBranch === null)
+          return yield* refused(
+            "That project isn't a git repository with a branch to start from, so the card can't get its own worktree.",
+          );
         const stamp = DateTime.formatIso(yield* DateTime.now);
         const card: BoardCard = {
           id: newCardId(stamp, yield* randomUuidV4),
@@ -142,7 +148,7 @@ const make = Effect.gen(function* () {
           agent: action.agent ?? null,
           effort: "medium",
           plan: false,
-          baseBranch: "",
+          baseBranch,
           runtimeMode: "approval-required",
           runs: [],
           autoKey: "",

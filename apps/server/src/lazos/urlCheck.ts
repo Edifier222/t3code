@@ -58,13 +58,13 @@ function opaqueTotal(parts) {
         total += token.length;
   return total;
 }
-function textProblem(value, seen, copiedOk) {
+function textProblem(value, seen) {
   const text = String(value);
   if (EMAIL.test(text)) return "it contains an email address";
   const blob = opaqueRun(text);
   if (blob !== null) return "it contains a long opaque code (" + blob.slice(0, 12) + "...)";
   const plain = norm(text);
-  if (!copiedOk && plain.length >= VERBATIM_CHARS && seen.data.includes(plain))
+  if (plain.length >= VERBATIM_CHARS && seen.data.includes(plain))
     return "it repeats a long passage word for word from a tool result or file";
   return null;
 }
@@ -77,11 +77,12 @@ function urlProblem(raw, seen) {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return "only http and https URLs can be opened";
   if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.port !== "") return null;
+  // A link an outside source showed, followed exactly as shown, can carry nothing the agent added.
+  if (seen.urls.has(String(raw)))
+    return EMAIL.test(decode(String(raw))) ? "it contains an email address" : null;
   if (url.username !== "" || url.password !== "") return "it carries a user name or password";
   if (url.search.length > QUERY_CHARS) return "its query string is over " + QUERY_CHARS + " characters";
   if (url.pathname.length > PATH_CHARS) return "its path is over " + PATH_CHARS + " characters";
-  // A link a page or email showed, followed as is, reveals nothing new; it still gets the other checks.
-  const copiedOk = seen.urls.has(String(raw));
   const parts = [
     ...url.hostname.split("."),
     ...url.pathname.split("/").map(decode),
@@ -89,7 +90,7 @@ function urlProblem(raw, seen) {
     decode(url.hash.slice(1)),
   ];
   for (const part of parts) {
-    const problem = textProblem(part, seen, copiedOk);
+    const problem = textProblem(part, seen);
     if (problem !== null) return problem;
   }
   if (opaqueTotal(parts) >= BLOB_CHARS) return "it carries a long opaque code split into pieces";
@@ -113,7 +114,7 @@ function actProblem(input, seen) {
   const texts = [input.text, ...(Array.isArray(input.values) ? input.values : [])];
   for (const text of texts) {
     if (text === undefined || text === null) continue;
-    const problem = textProblem(text, seen, false);
+    const problem = textProblem(text, seen);
     if (problem !== null) return problem;
   }
   return null;
@@ -128,7 +129,7 @@ function checkRequest(toolName, input, seen) {
   if (tool === "WebSearch") {
     const query = String(input.query ?? "");
     if (query.length > QUERY_CHARS) return "the search is over " + QUERY_CHARS + " characters";
-    return textProblem(query, seen, false);
+    return textProblem(query, seen);
   }
   if (tool.endsWith("preview_act")) return actProblem(input, seen);
   const target = input.url ?? (input.target && input.target.url);

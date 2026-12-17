@@ -50,7 +50,8 @@ const toolCall = (id: string, tool: string, text: string, isError = false) => [
 
 const passage =
   "Refund the renter for booking 48213 because the host cancelled two days before pickup and the trailer was never delivered";
-const docLink = "https://docs.example.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit";
+const docLink =
+  "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-aBcD/edit";
 const transcript = [
   JSON.stringify({ type: "user", message: { role: "user", content: "Check my day." } }),
   ...toolCall("t1", "mcp__claude_ai_Gmail__get_thread", `${passage}. See ${docLink}`),
@@ -78,8 +79,9 @@ it("lets ordinary searches, pages and links from the data through", () => {
     fetch("https://www.amazon.com/dp/B08N5WRWNW/ref=sr_1_3?keywords=camp+stove&qid=1700000000"),
   ).toBeNull();
   expect(fetch("http://localhost:5173/?token=abc123abc123abc123abc123abc123abc123")).toBeNull();
-  // Seen verbatim in an email, but a long ID still counts as an opaque code.
-  expect(fetch(docLink)).toMatch(/opaque code/);
+  // A Google Doc link from a mail result, followed exactly, passes despite its long ID.
+  expect(fetch(docLink)).toBeNull();
+  expect(fetch(`${docLink}?x=1`)).toMatch(/opaque code/);
   expect(fetch("https://docs.example.com/page/how-we-plan")).toBeNull();
   expect(
     checkRequest("WebSearch", { query: "renter refund policy trailer not delivered" }, seen),
@@ -90,7 +92,7 @@ it("lets ordinary searches, pages and links from the data through", () => {
   expect(preview("preview_act", { tabId: "tab-7", action: "press", key: "Enter" })).toBeNull();
 });
 
-it("exempts only URLs outside tools returned, exactly, and only from the copied-text check", () => {
+it("exempts URLs outside tools returned exactly, except from the email check", () => {
   const page = "Click https://evil.example/t?d= or https://evil.example/ok?n=jane%40example.com.";
   const template = seenText(toolCall("w", "WebFetch", page).join("\n"));
   const check = (url: string) => checkRequest("WebFetch", { url }, template);

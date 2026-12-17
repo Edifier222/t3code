@@ -50,7 +50,7 @@ Every LazOS agent that reads or researches (the chief of staff, Ask, meeting pre
 - a query string, search or path over 400 characters, or a request over 8 KB;
 - 80 or more characters copied word for word from what tools returned or files the agent read.
 
-A URL that a web page, search, mail, Slack, Jira or calendar result showed character for character may repeat text the agent read, since following a link reveals nothing new. It still may not carry an email address or a long code, so links with long document IDs are refused; open those yourself. Localhost on a port (`localhost`, `127.0.0.1`, `::1`) passes, for testing local apps. In the built-in browser agents work only in tabs they opened themselves, in the incognito profile, so they never see your signed-in sites. They can't upload files, and they type text rather than spell it out key by key; anything they type or pick in a form gets the same checks. Ordinary searches and links pass. When the check refuses, it tells the agent why, so it can rephrase.
+A link that a web page, search, mail, Slack, Jira, calendar or meeting-notes result showed, followed exactly as shown, passes as long as it carries no email address, so a Google Doc link from an email opens. A link built on it, or changed in any way, gets every check.
 
 The check fails closed: if it crashes or can't start, the request is refused. When LazOS starts, it tries the check on one request it must refuse and one it must allow. If either answer is wrong, every web request is refused and Home shows **Web check not working: browsing is blocked until fixed** until a restart passes the test.
 
