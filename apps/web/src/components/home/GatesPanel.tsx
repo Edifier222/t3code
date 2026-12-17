@@ -111,6 +111,30 @@ export function GatesPanel({
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1 rounded-md border bg-background px-3 py-2 text-xs">
+        <span className="font-medium">
+          <T>Autonomy: acts inside LazOS, asks before anything outside</T>
+        </span>
+        <span className="text-muted-foreground">
+          <T>
+            On their own, agents read and research (web, browser, mail, Slack, Jira, code), save
+            prep notes, add To-dos, Follow-ups and Board cards, start investigations and update
+            Project status lines. Each shows on Home with Undo.
+          </T>
+        </span>
+        <span className="text-muted-foreground">
+          <T>
+            Waiting for you: email and Slack sends, posts, Jira and PR comments, Jira transitions,
+            calendar invites, pushes and edits to outside docs, as set below.
+          </T>
+        </span>
+        <span className="text-muted-foreground">
+          <T>
+            The chief of staff, Ask and meeting prep can browse. A check refuses any request that
+            carries an email address, a long code or a passage copied from what they read.
+          </T>
+        </span>
+      </div>
       <p className="text-xs text-muted-foreground">
         <T>
           Run: no prompt. Approve: you approve each one. Draft only: agents may only prepare it.

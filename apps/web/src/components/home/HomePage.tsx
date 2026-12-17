@@ -66,6 +66,7 @@ import {
   type RunningItem,
   runningItems,
 } from "@t3tools/client-runtime/lazos-home";
+import { ChiefFeed } from "./ChiefFeed";
 import { GatesPanel, gateKindLabel, gateLevelLabel } from "./GatesPanel";
 import { useHomeSources } from "./useHome";
 import { useLazosControl } from "./useLazosControl";
@@ -236,6 +237,8 @@ export function HomePage() {
                 />
               ))}
             </Section>
+
+            <ChiefFeed environmentId={environmentId} nowMs={nowMs} />
 
             <Section title={gt`Running`} count={running.length} empty={gt`No agents are working.`}>
               {running.map((item) => (
@@ -920,6 +923,8 @@ function jobLabel(job: string, gt: ReturnType<typeof useGT>) {
       return gt`Projects review`;
     case "brain-review":
       return gt`Brain review`;
+    case "chief":
+      return gt`Chief of staff`;
     default:
       return job;
   }

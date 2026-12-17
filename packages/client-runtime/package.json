@@ -469,6 +469,10 @@
       "types": "./src/state/lazosRecord.ts",
       "default": "./src/state/lazosRecord.ts"
     },
+    "./state/lazosChief": {
+      "types": "./src/state/lazosChief.ts",
+      "default": "./src/state/lazosChief.ts"
+    },
     "./state/lazosToday": {
       "types": "./src/state/lazosToday.ts",
       "default": "./src/state/lazosToday.ts"
