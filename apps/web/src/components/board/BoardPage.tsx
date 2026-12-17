@@ -19,6 +19,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { SidebarInset } from "../ui/sidebar";
+import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import {
@@ -28,6 +29,7 @@ import {
   type LinkedTodo,
 } from "./BoardCardDialog";
 import {
+  activeJudgeSince,
   BOARD_COLUMNS,
   type BoardCard,
   type BoardColumnId,
@@ -88,6 +90,7 @@ export function BoardPage() {
 
   const board = load.state === "ready" ? load.board : null;
   const cards = board ? liveCards(board) : [];
+  const judgeSince = board ? activeJudgeSince(board) : undefined;
 
   const todoOf = (id: string): LinkedTodo | undefined => {
     const item = today === null ? undefined : itemOf(today, id);
@@ -204,6 +207,17 @@ export function BoardPage() {
     });
   };
 
+  /** Turning the judge on judges only turns from then on; turning it off drops its notice. */
+  const setJudgeEnabled = (enabled: boolean) => {
+    const now = new Date().toISOString();
+    void update((current) => {
+      const { judgeUnavailable: _notice, ...rest } = current;
+      return enabled
+        ? { ...rest, judgeEnabled: true, judgeSince: now }
+        : { ...rest, judgeEnabled: false };
+    });
+  };
+
   const deleteCard = (card: BoardCard) => {
     const now = new Date().toISOString();
     void update((current) => ({
@@ -246,6 +260,14 @@ export function BoardPage() {
         </WorkspacePageHeader>
 
         <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              checked={board?.judgeEnabled === true}
+              disabled={board === null}
+              onCheckedChange={(checked) => setJudgeEnabled(Boolean(checked))}
+            />
+            <T>Goal judge</T>
+          </label>
           <ToggleGroup
             value={[kind]}
             onValueChange={(value) => {
@@ -331,7 +353,7 @@ export function BoardPage() {
                           .findLast((entry) => entry !== undefined)}
                         projectTitle={projectTitle(card)}
                         pipelineSince={pipelineSince}
-                        judgeSince={board?.judgeSince}
+                        judgeSince={judgeSince}
                         onOpen={() => setEditing({ card, column: card.column })}
                       />
                     ))}
@@ -426,7 +448,7 @@ function BoardCardView({
   const gt = useGT();
   const m = useMessages();
   const activity = cardActivity(card, thread);
-  const due = autoStart(card, thread, pipelineSince);
+  const due = autoStart(card, thread, pipelineSince, judgeSince);
   const atBuildLimit =
     (card.column === "in_progress" || card.column === "blocked") &&
     activity.kind !== "working" &&
@@ -434,7 +456,7 @@ function BoardCardView({
   const status =
     card.column === "blocked" && card.blockedReason
       ? { text: card.blockedReason, tone: "error" }
-      : card.judge?.tripped !== undefined
+      : judgeSince !== undefined && card.judge?.tripped !== undefined
         ? { text: gt`Circuit breaker tripped: open the card to reset`, tone: "error" }
         : awaitsVerdict(card, thread, judgeSince)
           ? card.judge?.verdict === "needs_you"

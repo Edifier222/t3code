@@ -55,6 +55,7 @@ export type CardDraft = Omit<
   | "doneErrandId"
   | "doneNote"
   | "judge"
+  | "judgeResetAt"
 >;
 
 /** The LazOS To-do a card delivers, as the dialog shows it. */

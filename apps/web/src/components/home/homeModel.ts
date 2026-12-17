@@ -2,6 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ScheduledTask } from "@t3tools/contracts";
 import {
+  activeJudgeSince,
   awaitsVerdict,
   type BoardCard,
   type BoardFile,
@@ -184,6 +185,12 @@ export type NeedsYouItem =
       readonly answers: ReadonlyArray<Answer>;
     }
   | {
+      readonly kind: "judge-unavailable";
+      readonly key: string;
+      readonly at: string;
+      readonly reason: string;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -201,6 +208,7 @@ export function needsAnswer(item: NeedsYouItem): boolean {
     item.kind !== "card" &&
     item.kind !== "usage-limit" &&
     item.kind !== "job-failing" &&
+    item.kind !== "judge-unavailable" &&
     item.kind !== "project-late" &&
     item.kind !== "watch-flags"
   );
@@ -216,6 +224,7 @@ function urgency(item: NeedsYouItem): number {
     case "card":
     case "usage-limit":
     case "job-failing":
+    case "judge-unavailable":
     case "promotion":
     case "errand-replied":
     case "project-late":
@@ -368,13 +377,24 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
       items.push({ kind: "drafts", key: "drafts", at: newest.receivedAt, replies: drafts });
   }
 
+  const judgeSince = board === null ? undefined : activeJudgeSince(board);
+  // Turns passed unjudged because the judge couldn't run; it stays until the judge runs again.
+  const unavailable = board?.judgeEnabled === true ? board.judgeUnavailable : undefined;
+  if (unavailable !== undefined)
+    items.push({
+      kind: "judge-unavailable",
+      key: `judge-unavailable:${unavailable.at}`,
+      at: unavailable.at,
+      reason: unavailable.reason,
+    });
+
   for (const card of board === null ? [] : liveCards(board)) {
     const run = latestRun(card);
     const runKey = run === null ? null : threadKey(run.environmentId, run.threadId);
     // A step thread already listed for its own question says it better.
     if (runKey !== null && askingThreads.has(runKey)) continue;
     const thread = runKey === null ? null : (threadsByKey.get(runKey) ?? null);
-    const reason = cardReason(card, thread, board?.judgeSince);
+    const reason = cardReason(card, thread, judgeSince);
     if (reason === null) continue;
     items.push({
       kind: "card",

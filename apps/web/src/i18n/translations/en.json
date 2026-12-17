@@ -9589,6 +9589,7 @@
   "139686a7c7f7a248": [["step"], " agent failed: move the card back to retry"],
   "fcfe109cba031745": "Eng",
   "f1f55521bea76543": "Board",
+  "ce9c8dbc75d8c9d9": "Goal judge",
   "a65ad03dda72be9a": "All",
   "19cc59af68d67025": "To do opens an investigation chat. Give the go-ahead there and agents build, review and QA it.",
   "15fb4484d85d3a74": "Loading the board…",
@@ -13233,6 +13234,7 @@
       }
     ]
   ],
+  "e46bf23de9774b1b": "Goal judge unavailable",
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13288,6 +13290,7 @@
   "9ee20f324c48d602": "Open Board",
   "df91c0394c6d91d3": "Open scheduled tasks",
   "e39a57514be028e9": "Review",
+  "be3090b1bdfa96e8": "The judge couldn't run, so finished steps moved on unchecked.",
   "ed9036bba5a2e75b": "Open Usage",
   "2803195059fa2d83": "Job",
   "55c16b90d148827c": "Runs",

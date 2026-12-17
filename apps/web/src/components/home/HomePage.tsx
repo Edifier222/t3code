@@ -788,6 +788,27 @@ function NeedsYouRow({
     }
     case "promotion":
       return <PromotionRow kind={item.suggestion.kind} streak={item.suggestion.streak} age={age} />;
+    case "judge-unavailable":
+      return (
+        <Row
+          source={gt`Board`}
+          title={gt`Goal judge unavailable`}
+          age={age}
+          actions={
+            <>
+              <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/board" })}>
+                <T>Open Board</T>
+              </Button>
+              {doneButton}
+            </>
+          }
+        >
+          <span className="text-xs text-warning-foreground">
+            <T>The judge couldn't run, so finished steps moved on unchecked.</T>
+          </span>
+          <span className="line-clamp-2 text-xs text-muted-foreground">{item.reason}</span>
+        </Row>
+      );
     case "usage-limit": {
       const count = item.threads.length;
       return (
