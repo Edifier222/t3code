@@ -87,6 +87,8 @@ export const Reply = Schema.Struct({
   draft: Schema.String,
   /** The draft before its last change, so the person can go back to it. */
   previousDraft: Schema.optionalKey(Schema.String),
+  /** The draft as the agent last wrote it, so learning can tell what the person changed. */
+  agentDraft: Schema.optionalKey(Schema.String),
   polishing: Schema.optionalKey(ReplyPolishing),
   why: Schema.Array(Schema.String),
   remindIfNoReply: Schema.Boolean,
@@ -271,6 +273,10 @@ export const LazosConfig = Schema.Struct({
       watchTaskId: Schema.String,
       reviewTaskId: Schema.String,
     }),
+  ),
+  /** The Brain review, made off once a source is set up. */
+  learning: Schema.optionalKey(
+    Schema.Struct({ reviewProjectId: Schema.String, reviewTaskId: Schema.String }),
   ),
   /** The T3 project at the `polish` folder, made the first time a draft is polished. */
   polishProjectId: Schema.optionalKey(Schema.String),

@@ -676,6 +676,10 @@
       "types": "./src/lazosBrain.ts",
       "import": "./src/lazosBrain.ts"
     },
+    "./lazosLearning": {
+      "types": "./src/lazosLearning.ts",
+      "import": "./src/lazosLearning.ts"
+    },
     "./lazosBoardLink": {
       "types": "./src/lazosBoardLink.ts",
       "import": "./src/lazosBoardLink.ts"

@@ -94,6 +94,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Writes the person's Brain: an approved proposal, or people from their about-me.
   [WS_METHODS.lazosBrainReview]: AuthOrchestrationOperateScope,
   [WS_METHODS.lazosBrainSeed]: AuthOrchestrationOperateScope,
+  // Approves or retires the style rules drafts follow, and turns the Brain's nightly jobs on.
+  [WS_METHODS.lazosLearningUpdate]: AuthOrchestrationOperateScope,
   // Accepts or dismisses what agents proposed for Today, and the person's own To-dos.
   [WS_METHODS.lazosTodayResolve]: AuthOrchestrationOperateScope,
   // Closes errands and reviews answers; opening Ask may create and pin a thread.

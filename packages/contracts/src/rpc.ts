@@ -533,6 +533,7 @@ import {
   LazosBrainSearchResult,
   LazosBrainSeedResult,
 } from "./lazosBrain.ts";
+import { LazosLearningError, LazosLearningInput, LazosLearningView } from "./lazosLearning.ts";
 import { LazosTodayError, TodayFile, TodayItem, TodayResolution } from "./lazosToday.ts";
 import {
   AskFile,
@@ -740,6 +741,8 @@ export const WS_METHODS = {
   lazosBrainInbox: "lazos.brain.inbox",
   lazosBrainReview: "lazos.brain.review",
   lazosBrainSeed: "lazos.brain.seed",
+  lazosLearningGet: "lazos.learning.get",
+  lazosLearningUpdate: "lazos.learning.update",
   lazosTodayGet: "lazos.today.get",
   lazosTodayResolve: "lazos.today.resolve",
   lazosAskGet: "lazos.ask.get",
@@ -2717,6 +2720,22 @@ const WsLazosBrainSeedRpc = Rpc.make(WS_METHODS.lazosBrainSeed, {
   error: LazosBrainRpcError,
 });
 
+const LazosLearningRpcError = Schema.Union([LazosLearningError, EnvironmentAuthorizationError]);
+
+/** Draft outcomes, style rules and the Brain's nightly jobs, for the Brain page and Home. */
+const WsLazosLearningGetRpc = Rpc.make(WS_METHODS.lazosLearningGet, {
+  payload: Schema.Struct({}),
+  success: LazosLearningView,
+  error: LazosLearningRpcError,
+});
+
+/** Only the person approves, edits or retires a rule, and turns the nightly jobs on. */
+const WsLazosLearningUpdateRpc = Rpc.make(WS_METHODS.lazosLearningUpdate, {
+  payload: LazosLearningInput,
+  success: LazosLearningView,
+  error: LazosLearningRpcError,
+});
+
 const LazosTodayRpcError = Schema.Union([LazosTodayError, EnvironmentAuthorizationError]);
 
 /** The Today page and Home's Needs you: To-dos, Follow-ups and today's meetings. */
@@ -3003,6 +3022,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosBrainInboxRpc,
   WsLazosBrainReviewRpc,
   WsLazosBrainSeedRpc,
+  WsLazosLearningGetRpc,
+  WsLazosLearningUpdateRpc,
   WsLazosTodayGetRpc,
   WsLazosTodayResolveRpc,
   WsLazosAskGetRpc,

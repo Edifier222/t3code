@@ -199,6 +199,7 @@ export function upsertReply(existing: Reply | undefined, input: ReplyInput, now:
     ...(hat === undefined ? {} : { hat }),
     ...(sort === undefined ? {} : { sort }),
     ...(nextStep === undefined || nextStep.trim() === "" ? {} : { nextStep: nextStep.trim() }),
+    agentDraft: fields.draft,
     why: why ?? [],
     remindIfNoReply: remindIfNoReply ?? false,
     status: "open",
@@ -207,12 +208,14 @@ export function upsertReply(existing: Reply | undefined, input: ReplyInput, now:
   };
   if (existing === undefined || instant(input.receivedAt) > instant(existing.receivedAt))
     return fresh;
+  const { agentDraft: _agentDraft, ...kept } = fresh;
   return {
-    ...fresh,
+    ...kept,
     ...stateOf(existing),
     status: existing.status,
     draft: existing.draft,
     ...(existing.previousDraft === undefined ? {} : { previousDraft: existing.previousDraft }),
+    ...(existing.agentDraft === undefined ? {} : { agentDraft: existing.agentDraft }),
     remindIfNoReply: existing.remindIfNoReply,
   };
 }
