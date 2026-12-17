@@ -16,6 +16,7 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { PAUSED_FILE_NAME, pausedSince } from "@t3tools/shared/lazosControl";
 import {
+  activeJudgeSince,
   agentFor,
   autoMove,
   autoStart,
@@ -220,6 +221,8 @@ const make = Effect.gen(function* () {
     const stamp = DateTime.formatIso(now);
     const cards: Record<string, BoardCard> = { ...board.cards };
     const pipelineSince = board.pipelineSince ?? stamp;
+    // Paused, finished turns move on unjudged, so pausing never freezes the Board.
+    const judgeSince = activeJudgeSince(board, paused);
     const stateOf = (card: BoardCard) => {
       const run = latestRun(card);
       return run ? states.get(run.threadId) : undefined;
@@ -228,7 +231,7 @@ const make = Effect.gen(function* () {
       liveCards({ ...board, cards }).filter((card) => card.environmentId === environmentId);
 
     for (const card of own()) {
-      const move = autoMove(card, stateOf(card), board.judgeSince);
+      const move = autoMove(card, stateOf(card), judgeSince);
       if (move)
         cards[card.id] = {
           ...card,
@@ -271,7 +274,7 @@ const make = Effect.gen(function* () {
     const blocks: Array<{ cardId: string; reason: string }> = [];
     for (const card of sortCards(own())) {
       if (slots <= 0) break;
-      const role = autoStart(card, stateOf(card), pipelineSince);
+      const role = autoStart(card, stateOf(card), pipelineSince, judgeSince);
       if (!role) continue;
       if (usesProjectFolder(card, role)) {
         if (busyFolders.has(card.projectId)) continue;

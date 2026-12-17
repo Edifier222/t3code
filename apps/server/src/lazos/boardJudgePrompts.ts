@@ -45,11 +45,11 @@ export function buildJudgeBrief(card: BoardCard, role: BoardRunRole, reply: stri
   ].join("\n");
 }
 
-/** Sent to the step thread on a `continue` verdict. The judge's reason is quoted as data. */
-export function buildContinueMessage(reason: string): string {
-  return [
-    "LazOS goal check: this step isn't finished yet, so carry on with the brief from where you stopped.",
-    `The check's note, for context: "${reason}"`,
-    "If you need the person, ask with your question tool; if you can't go on, say why.",
-  ].join("\n");
-}
+/**
+ * Sent to the step thread on a `continue` verdict. Fixed text: nothing the judge or the thread
+ * wrote goes back into a step thread; the judge's reason shows only on the card.
+ */
+export const CONTINUE_MESSAGE = [
+  "LazOS goal check: this step isn't finished yet, so carry on with the brief from where you stopped.",
+  "If you need the person, ask with your question tool; if you can't go on, say why.",
+].join("\n");
