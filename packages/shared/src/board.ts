@@ -117,6 +117,8 @@ const CardJudge = Schema.Struct({
   stalls: Schema.Number,
   /** Judge runs in a row that failed. */
   failures: Schema.Number,
+  /** Judge runs in a row that couldn't start or finish (login, model, launch). Never trips. */
+  outages: Schema.optionalKey(Schema.Number),
   /** Why the breaker tripped. Nothing runs on the card until the person resets it. */
   tripped: Schema.optionalKey(Schema.String),
 });
@@ -159,6 +161,8 @@ export const BoardCard = Schema.Struct({
   /** Why no "done" message was drafted, such as no one to tell. */
   doneNote: Schema.optionalKey(Schema.String),
   judge: Schema.optionalKey(CardJudge),
+  /** When the person last reset the judge; the server's older judge record gives way to it. */
+  judgeResetAt: Schema.optionalKey(Schema.String),
 });
 export type BoardCard = typeof BoardCard.Type;
 
@@ -169,8 +173,12 @@ export const BoardFile = Schema.Struct({
    * so upgrading never starts agents on old cards nobody touched.
    */
   pipelineSince: Schema.optionalKey(Schema.String),
-  /** When the goal judge first ran; turns that started earlier are never judged. */
+  /** The goal judge is off unless the person turns it on on the Board. */
+  judgeEnabled: Schema.optionalKey(Schema.Boolean),
+  /** When the judge was turned on; turns that started earlier are never judged. */
   judgeSince: Schema.optionalKey(Schema.String),
+  /** Set when the judge kept failing to run and turns passed without it; cleared once it runs. */
+  judgeUnavailable: Schema.optionalKey(Schema.Struct({ at: Schema.String, reason: Schema.String })),
   cards: Schema.Record(Schema.String, BoardCard),
 });
 export type BoardFile = typeof BoardFile.Type;
@@ -204,11 +212,15 @@ export function mergeBoards(base: BoardFile, incoming: BoardFile): BoardFile {
     if (!current || card.updatedAt > current.updatedAt) cards[id] = card;
   }
   const pipelineSince = base.pipelineSince ?? incoming.pipelineSince;
+  // Only the file's own copy counts: the toggle and the server change these on top of the file.
+  const { judgeEnabled, judgeUnavailable } = base;
   const judgeSince = base.judgeSince ?? incoming.judgeSince;
   return {
     version: 1,
     ...(pipelineSince ? { pipelineSince } : {}),
+    ...(judgeEnabled === undefined ? {} : { judgeEnabled }),
     ...(judgeSince ? { judgeSince } : {}),
+    ...(judgeUnavailable ? { judgeUnavailable } : {}),
     cards,
   };
 }
@@ -317,10 +329,11 @@ export function autoStart(
   card: BoardCard,
   thread: BoardThreadState | undefined,
   pipelineSince?: string,
+  judgeSince?: string,
 ): BoardRunRole | null {
   const role = columnRole(card.column);
   if (role === null || agentFor(card, role) === null) return null;
-  if (card.judge?.tripped !== undefined) return null;
+  if (judgeSince !== undefined && card.judge?.tripped !== undefined) return null;
   const run = latestRun(card);
   const activity = cardActivity(card, thread).kind;
   const busy = activity === "working" || activity === "needs-you" || activity === "missing";
@@ -358,6 +371,8 @@ const JUDGED_ROLES: ReadonlySet<BoardRunRole> = new Set(["build", "review", "qa"
 export const JUDGE_TURN_BUDGET = 12;
 /** "continue" verdicts in a row with no progress before the breaker trips. */
 export const JUDGE_MAX_STALLS = 3;
+/** Judge runs in a row that couldn't run before the turn passes without a verdict. */
+export const JUDGE_MAX_OUTAGES = 3;
 /** Failed judge runs in a row before the breaker trips. */
 export const JUDGE_MAX_FAILURES = 3;
 /** The cheapest model that can judge. */
@@ -381,6 +396,14 @@ export function judgedTurn(
   return `${run.threadId}:${thread.runId}`;
 }
 
+/**
+ * When judging applies: the judge is on and agents aren't paused. Otherwise the Board moves
+ * cards exactly as it did without a judge.
+ */
+export function activeJudgeSince(board: BoardFile, paused = false): string | undefined {
+  return board.judgeEnabled === true && !paused ? board.judgeSince : undefined;
+}
+
 /** A judged turn moves its card on only once the judge said done. */
 export function awaitsVerdict(
   card: BoardCard,
@@ -394,7 +417,7 @@ export function awaitsVerdict(
 /** The person's way out of a tripped breaker: a fresh budget, and the judge starts over. */
 export function resetJudge(card: BoardCard, now: string): BoardCard {
   const { judge: _judge, ...rest } = card;
-  return { ...rest, updatedAt: now };
+  return { ...rest, judgeResetAt: now, updatedAt: now };
 }
 
 /** At most this many agents work at once; further due steps wait for a free slot. */

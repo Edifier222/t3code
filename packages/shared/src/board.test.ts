@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  activeJudgeSince,
   agentFor,
   autoMove,
   autoStart,
@@ -274,12 +275,22 @@ describe("goal judge gate", () => {
     expect(awaitsVerdict(chat, done, since)).toBe(false);
   });
 
-  it("starts nothing on a tripped card until the person resets it", () => {
+  it("starts nothing on a tripped card until the person resets it or turns the judge off", () => {
     const tripped = card({
       column: "review",
       judge: { key: "t1:r1", turns: 12, stalls: 0, failures: 0, tripped: "Turn budget spent" },
     });
-    expect(autoStart(tripped, done)).toBeNull();
-    expect(autoStart(resetJudge(tripped, "2026-12-17T00:00:00Z"), done)).toBe("review");
+    expect(autoStart(tripped, done, undefined, since)).toBeNull();
+    expect(autoStart(resetJudge(tripped, "2026-12-17T00:00:00Z"), done, undefined, since)).toBe(
+      "review",
+    );
+    expect(autoStart(tripped, done)).toBe("review");
+  });
+
+  it("applies only while the judge is on and agents aren't paused", () => {
+    const board = { version: 1 as const, judgeSince: since, cards: {} };
+    expect(activeJudgeSince(board)).toBeUndefined();
+    expect(activeJudgeSince({ ...board, judgeEnabled: true })).toBe(since);
+    expect(activeJudgeSince({ ...board, judgeEnabled: true }, true)).toBeUndefined();
   });
 });

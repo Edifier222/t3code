@@ -1,13 +1,19 @@
 import type { BrainEntity, TodayItem } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { type BoardCard, JUDGE_MAX_FAILURES, JUDGE_TURN_BUDGET } from "./board.ts";
+import {
+  type BoardCard,
+  JUDGE_MAX_FAILURES,
+  JUDGE_MAX_OUTAGES,
+  JUDGE_TURN_BUDGET,
+} from "./board.ts";
 import {
   claimJudge,
   doneErrandInput,
   doneRecipient,
   readJudgeOutput,
   recordJudgeFailure,
+  recordJudgeOutage,
   recordVerdict,
 } from "./lazosBoardLink.ts";
 
@@ -155,5 +161,19 @@ describe("goal judge bookkeeping", () => {
         current = claimJudge(current, "t:1", `j${attempt + 1}`, NOW);
     }
     expect(current.judge?.tripped).toContain("failed");
+  });
+
+  it("passes the turn after repeated outages without tripping or blocking", () => {
+    let current = claimJudge(card(), "t:1", "j1", NOW);
+    for (let attempt = 1; attempt < JUDGE_MAX_OUTAGES; attempt++) {
+      const result = recordJudgeOutage(current, "t:1", `j${attempt}`, "No login", NOW)!;
+      expect(result.passed).toBe(false);
+      current = claimJudge(result.card, "t:1", `j${attempt + 1}`, NOW);
+    }
+    const last = recordJudgeOutage(current, "t:1", `j${JUDGE_MAX_OUTAGES}`, "No login", NOW)!;
+    expect(last.passed).toBe(true);
+    expect(last.card.judge).toMatchObject({ verdict: "done", failures: 0, outages: 0 });
+    expect(last.card.judge?.tripped).toBeUndefined();
+    expect(last.card.column).toBe(card().column);
   });
 });

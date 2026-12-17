@@ -10,6 +10,7 @@ import {
   type BoardCard,
   type CardJudge,
   JUDGE_MAX_FAILURES,
+  JUDGE_MAX_OUTAGES,
   JUDGE_MAX_STALLS,
   JUDGE_TURN_BUDGET,
   type JudgeVerdict,
@@ -170,6 +171,7 @@ export function recordVerdict(
     turns: rest.turns + 1,
     stalls,
     failures: 0,
+    outages: 0,
   };
   if (stalls >= JUDGE_MAX_STALLS)
     return {
@@ -199,8 +201,25 @@ export function recordJudgeFailure(
     : withJudge(card, judge, now);
 }
 
-/** No Claude to judge with: the turn passes as done, as the Board worked before the judge. */
-export function passWithoutJudge(card: BoardCard, key: string, reason: string, now: string) {
-  const { judgeThreadId: _t, startedAt: _s, ...rest } = card.judge ?? fresh();
-  return withJudge(card, { ...rest, key, verdict: "done", reason }, now);
+/**
+ * The judge couldn't run (a login, a missing model, a launch error). That is never the step's
+ * fault, so it never trips the breaker; after a few in a row the turn passes without a verdict,
+ * as the Board worked before the judge, and `passed` says so.
+ */
+export function recordJudgeOutage(
+  card: BoardCard,
+  key: string,
+  judgeThreadId: string,
+  reason: string,
+  now: string,
+): { readonly card: BoardCard; readonly passed: boolean } | null {
+  if (!awaiting(card, key, judgeThreadId) || card.judge === undefined) return null;
+  const { judgeThreadId: _t, startedAt: _s, ...rest } = card.judge;
+  const outages = (rest.outages ?? 0) + 1;
+  if (outages < JUDGE_MAX_OUTAGES)
+    return { card: withJudge(card, { ...rest, outages }, now), passed: false };
+  return {
+    card: withJudge(card, { ...rest, outages: 0, verdict: "done", reason }, now),
+    passed: true,
+  };
 }
