@@ -3308,6 +3308,8 @@ export const layerWsRpc = (
           boardService.defaultBaseBranch(projectId).pipe(Effect.map((branch) => ({ branch }))),
         [WS_METHODS.lazosChiefResolve]: (resolution) =>
           chiefService.resolve(resolution).pipe(Effect.mapError(toChiefError)),
+        [WS_METHODS.lazosChiefChat]: (input) =>
+          lazosAgents.openChiefChat(input).pipe(Effect.mapError(toChiefError)),
         [WS_METHODS.lazosAskGet]: () => askService.read.pipe(Effect.mapError(toAskError)),
         [WS_METHODS.lazosAskResolve]: (resolution) =>
           askService.resolve(resolution).pipe(Effect.mapError(toAskError)),

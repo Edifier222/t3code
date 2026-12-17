@@ -290,6 +290,10 @@ export const LazosConfig = Schema.Struct({
   ask: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, threadId: Schema.String })),
   /** The chief of staff's project and its one scheduled task, made on once a source is set up. */
   chief: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, taskId: Schema.String })),
+  /** The pinned chief of staff chat, in its own folder; `lazos.chief.chat` makes it, or a new one. */
+  chiefChat: Schema.optionalKey(
+    Schema.Struct({ projectId: Schema.String, threadId: Schema.String }),
+  ),
   /**
    * When LazOS turned its proactive jobs on for a setup made while they started off. Jobs the
    * person had changed by then kept their setting.

@@ -107,6 +107,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.lazosRecordResolve]: AuthOrchestrationOperateScope,
   // Runs a recommended action or takes back one the chief of staff did.
   [WS_METHODS.lazosChiefResolve]: AuthOrchestrationOperateScope,
+  // Opening the chief of staff chat may create and pin a thread.
+  [WS_METHODS.lazosChiefChat]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,

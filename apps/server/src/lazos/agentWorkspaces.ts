@@ -30,7 +30,8 @@ export type LazosAgentRole =
   | "projects"
   | "board-judge"
   | "brain-review"
-  | "chief";
+  | "chief"
+  | "chief-chat";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -50,6 +51,7 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "board-judge",
   "brain-review",
   "chief",
+  "chief-chat",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -506,29 +508,68 @@ export const askRoots = (home: string): AskRoots => ({
 /** Claude's rule syntax for an absolute path is `//path`. */
 const readRule = (dir: string) => `Read(/${dir}/**)`;
 
+interface RoleTools {
+  readonly connector: "gmail" | "slack" | null;
+  readonly allowed: ReadonlyArray<string>;
+  readonly t3: ReadonlyArray<string>;
+  /** Full names of other connectors' tools the role may call. */
+  readonly others?: ReadonlyArray<string>;
+  /**
+   * Gate kinds the role carries out only after the person approved that exact action in LazOS,
+   * so `approve` is already met. A role without this reads outside text and may only read and draft.
+   */
+  readonly executes?: ReadonlyArray<LazosGateKind>;
+  /** Every connector tool besides `others` is denied, not asked. */
+  readonly closed?: true;
+  /** No web search, web pages or T3 browser: roles that only send or judge have no use for them. */
+  readonly offline?: true;
+}
+
+// The always-on chief of staff: reads everything the person's work touches, browses, and acts
+// only inside LazOS (its own tools, each with an Undo). Every gated action is denied: it drafts
+// errands instead, which the person sends from Replies.
+const CHIEF_TOOLS: RoleTools = {
+  connector: null,
+  allowed: [],
+  t3: [
+    "lazos_chief_feed",
+    "lazos_chief_post",
+    "lazos_chief_act",
+    "lazos_errand_create",
+    "lazos_errands_list",
+    "lazos_replies_list",
+    "lazos_today_list",
+    "lazos_today_meetings",
+    "lazos_projects_list",
+    "lazos_record_list",
+    "lazos_brain_search",
+    "lazos_brain_get",
+    "lazos_brain_propose",
+    "t3_board_list",
+    "t3_project_list",
+    "pull_request_list",
+    "pull_request_read",
+  ],
+  others: [
+    ...["search_threads", "get_thread", "get_message"].map(gmail),
+    ...[
+      "slack_search_public_and_private",
+      "slack_read_channel",
+      "slack_read_thread",
+      "slack_read_user_profile",
+      "slack_search_users",
+    ].map(slack),
+    ...TODAY_READS,
+    ...ASK_READS,
+  ],
+  closed: true,
+};
+
 /**
  * A role allows tools from one connector only; the other connector is denied as a whole. A role
  * with no connector has both denied.
  */
-const ROLE_TOOLS: Record<
-  LazosAgentRole,
-  {
-    readonly connector: "gmail" | "slack" | null;
-    readonly allowed: ReadonlyArray<string>;
-    readonly t3: ReadonlyArray<string>;
-    /** Full names of other connectors' tools the role may call. */
-    readonly others?: ReadonlyArray<string>;
-    /**
-     * Gate kinds the role carries out only after the person approved that exact action in LazOS,
-     * so `approve` is already met. A role without this reads outside text and may only read and draft.
-     */
-    readonly executes?: ReadonlyArray<LazosGateKind>;
-    /** Every connector tool besides `others` is denied, not asked. */
-    readonly closed?: true;
-    /** No web search, web pages or T3 browser: roles that only send or judge have no use for them. */
-    readonly offline?: true;
-  }
-> = {
+const ROLE_TOOLS: Record<LazosAgentRole, RoleTools> = {
   inbox: {
     connector: "gmail",
     allowed: ["search_threads", "get_thread", "get_message"],
@@ -688,45 +729,9 @@ const ROLE_TOOLS: Record<
     ],
     closed: true,
   },
-  // The always-on chief of staff: reads everything the person's work touches, browses, and acts
-  // only inside LazOS (its own tools, each with an Undo). Every gated action is denied: it drafts
-  // errands instead, which the person sends from Replies.
-  chief: {
-    connector: null,
-    allowed: [],
-    t3: [
-      "lazos_chief_feed",
-      "lazos_chief_post",
-      "lazos_chief_act",
-      "lazos_errand_create",
-      "lazos_errands_list",
-      "lazos_replies_list",
-      "lazos_today_list",
-      "lazos_today_meetings",
-      "lazos_projects_list",
-      "lazos_record_list",
-      "lazos_brain_search",
-      "lazos_brain_get",
-      "lazos_brain_propose",
-      "t3_board_list",
-      "t3_project_list",
-      "pull_request_list",
-      "pull_request_read",
-    ],
-    others: [
-      ...["search_threads", "get_thread", "get_message"].map(gmail),
-      ...[
-        "slack_search_public_and_private",
-        "slack_read_channel",
-        "slack_read_thread",
-        "slack_read_user_profile",
-        "slack_search_users",
-      ].map(slack),
-      ...TODAY_READS,
-      ...ASK_READS,
-    ],
-    closed: true,
-  },
+  chief: CHIEF_TOOLS,
+  // The person's chat with the chief: the same hands and the same limits as its scheduled runs.
+  "chief-chat": CHIEF_TOOLS,
 };
 
 const BUILTIN_DENIED = ["Bash", "Write", "Edit", "NotebookEdit", "Task", "Agent"];
@@ -874,7 +879,7 @@ export function lazosAgentSettings(
       ...T3_MCP_TOOLS.filter((tool) => !t3Tools.includes(tool)).map(t3),
     ],
   });
-  if ((role === "ask" || role === "chief") && roots !== undefined) {
+  if ((role === "ask" || role === "chief" || role === "chief-chat") && roots !== undefined) {
     allow.push(readRule(roots.codeRoot));
     // SOPs only through lazos_sop_*, which marks the thread so it can't start errands.
     deny.push(

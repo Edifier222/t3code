@@ -119,6 +119,18 @@ export const ChiefResolution = Schema.Struct({
 });
 export type ChiefResolution = typeof ChiefResolution.Type;
 
+export const LazosChiefChatOpenInput = Schema.Struct({
+  /** Start a new chief of staff chat and unpin the old one. */
+  fresh: Schema.optional(Schema.Boolean),
+});
+export type LazosChiefChatOpenInput = typeof LazosChiefChatOpenInput.Type;
+
+export const LazosChiefChatOpenResult = Schema.Struct({
+  projectId: Schema.String,
+  threadId: Schema.String,
+});
+export type LazosChiefChatOpenResult = typeof LazosChiefChatOpenResult.Type;
+
 export class LazosChiefError extends Schema.TaggedError<LazosChiefError>()("LazosChiefError", {
   message: Schema.String,
 }) {}

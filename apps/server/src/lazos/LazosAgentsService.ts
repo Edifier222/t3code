@@ -5,9 +5,11 @@
  */
 import {
   CommandId,
+  defaultInstanceIdForDriver,
   type ModelSelection,
   MessageId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskId,
   type ScheduledTaskSchedule,
@@ -105,7 +107,14 @@ import {
   UPKEEP_DIR,
 } from "./schedulerUpkeep.ts";
 import * as SchedulerUpkeepService from "./SchedulerUpkeepService.ts";
-import { buildChiefPrompt, CHIEF_INTERVAL_MS, CHIEF_TASK_TITLE } from "./chiefPrompts.ts";
+import {
+  buildChiefChatInstructions,
+  buildChiefPrompt,
+  CHIEF_CHAT_INSTRUCTIONS_FILE_NAME,
+  CHIEF_CHAT_THREAD_TITLE,
+  CHIEF_INTERVAL_MS,
+  CHIEF_TASK_TITLE,
+} from "./chiefPrompts.ts";
 import {
   buildUrlCheckScript,
   URL_CHECK_BLOCKED_COMMAND,
@@ -191,16 +200,25 @@ export class LazosAgentsService extends Context.Service<
     }) => Effect.Effect<{ readonly projectId: string; readonly threadId: string }, LazosSetupError>;
     /** The current Ask thread's id, or null before there is one. */
     readonly askThreadId: Effect.Effect<string | null>;
+    /**
+     * The pinned chief of staff chat, like `openAsk`: it runs in its own folder with the chief's
+     * tools and rules, and needs no Gmail or Slack setup.
+     */
+    readonly openChiefChat: (input: {
+      readonly fresh?: boolean | undefined;
+    }) => Effect.Effect<{ readonly projectId: string; readonly threadId: string }, LazosSetupError>;
     /** The locked-down project the Board's goal judge runs in, made on first use. */
     readonly boardJudgeProject: Effect.Effect<string, LazosSetupError>;
-    /** The chief of staff's project, or null before it exists. */
-    readonly chiefProjectId: Effect.Effect<string | null>;
+    /** The projects the chief of staff runs in: its scheduled task's and its chat's, once made. */
+    readonly chiefProjectIds: Effect.Effect<ReadonlyArray<string>>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
 const TICK = Duration.seconds(5);
 const MAX_SENDS_IN_FLIGHT = 2;
 const DEFAULT_MODEL = "claude-sonnet-4-6";
+/** The chief chat's model when its scheduled task doesn't exist yet to say which one. */
+const CHIEF_CHAT_MODEL = "claude-opus-5-5";
 const DEFAULT_INTERVAL_MINUTES = 5;
 /** Every agent reads untrusted messages: anything its folder's allowlist misses asks the person. */
 const AGENT_RUNTIME_MODE = "approval-required";
@@ -222,6 +240,7 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   "board-judge": "LazOS board judge",
   "brain-review": "LazOS Brain review",
   chief: "LazOS chief of staff",
+  "chief-chat": "LazOS chief of staff chat",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -235,6 +254,14 @@ const SOURCE_GATE = { gmail: "email", slack: "slack-message" } as const satisfie
   LazosGateKind
 >;
 const SEND_WAIT_MS = 6 * 60 * 60_000;
+
+/** Whether any LazOS agent folder is in use, so gate changes must reach the folders. */
+const hasAgents = (lazos: LazosConfig | null) =>
+  lazos !== null &&
+  (lazos.gmail !== undefined ||
+    lazos.slack !== undefined ||
+    lazos.ask !== undefined ||
+    lazos.chiefChat !== undefined);
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -402,6 +429,11 @@ const make = Effect.gen(function* () {
                 filePath: path.join(roleDir(role), ASK_INSTRUCTIONS_FILE_NAME),
                 contents: buildAskInstructions(roots),
               }).pipe(Effect.provide(context));
+            if (role === "chief-chat")
+              yield* writeFileStringAtomically({
+                filePath: path.join(roleDir(role), CHIEF_CHAT_INSTRUCTIONS_FILE_NAME),
+                contents: buildChiefChatInstructions(roots),
+              }).pipe(Effect.provide(context));
           }),
         { discard: true },
       ),
@@ -413,10 +445,9 @@ const make = Effect.gen(function* () {
     Effect.andThen(() => trustAgentWorkspaces),
   );
 
-  /** Rewrites the agent folders once a source is set up; before that only the profile is copied. */
+  /** Rewrites the agent folders once any agent runs; before that only the profile is copied. */
   const refreshAgentFolders = Effect.gen(function* () {
-    const lazos = yield* readConfig;
-    if (lazos?.gmail !== undefined || lazos?.slack !== undefined) yield* writeAgentWorkspaces;
+    if (hasAgents(yield* readConfig)) yield* writeAgentWorkspaces;
     else yield* syncAboutMe;
   }).pipe(
     Effect.catchCause((cause) =>
@@ -455,6 +486,12 @@ const make = Effect.gen(function* () {
     Effect.map(parseLazosConfig),
   );
 
+  /** A missing file reads as an empty config; only one that doesn't parse stops a setup. */
+  const invalidConfig = () =>
+    new LazosSetupError({
+      detail: `${configPath} isn't valid LazOS config JSON. Fix or remove it, and LazOS makes a new one.`,
+    });
+
   const saveConfig = (next: LazosConfig) =>
     writeFileStringAtomically({
       filePath: configPath,
@@ -474,10 +511,7 @@ const make = Effect.gen(function* () {
     role: "polish" | "slack-draft" | "errand-send" | "board-judge",
   ) {
     const current = yield* readConfig;
-    if (current === null)
-      return yield* new LazosSetupError({
-        detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
-      });
+    if (current === null) return yield* invalidConfig();
     const known =
       role === "polish"
         ? current.polishProjectId
@@ -912,10 +946,7 @@ const make = Effect.gen(function* () {
     const next = nextMeetingPrep(meetings, yield* Clock.currentTimeMillis, leadMinutes ?? 15);
     if (next === null) return null;
     const current = yield* readConfig;
-    if (current === null)
-      return yield* new LazosSetupError({
-        detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
-      });
+    if (current === null) return yield* invalidConfig();
     const source = current.gmail ?? current.slack;
     if (source === undefined)
       return yield* new LazosSetupError({
@@ -1023,85 +1054,127 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => null),
   );
 
-  const openAsk: LazosAgentsService["Service"]["openAsk"] = Effect.fn("LazosAgentsService.openAsk")(
-    function* ({ fresh }) {
-      const current = yield* readConfig;
-      if (current === null)
-        return yield* new LazosSetupError({
-          detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
-        });
-      const known = current.ask;
-      if (known !== undefined && fresh !== true) {
-        const shell = yield* threads
-          .getThreadShell(ThreadId.make(known.threadId))
-          .pipe(Effect.orElseSucceed(() => null));
-        if (shell !== null && shell.archivedAt === null && shell.deletedAt === null) return known;
-      }
-      // Ask runs on the Claude instance a source was set up with, as polish does.
-      const source = current.gmail ?? current.slack;
-      if (source === undefined)
-        return yield* new LazosSetupError({
-          detail: "Ask needs LazOS Gmail or Slack set up first.",
-        });
-      yield* writeAgentWorkspaces;
-      const found = yield* projects
-        .getByWorkspaceRoot(roleDir("ask"))
-        .pipe(Effect.orElseSucceed(() => Option.none()));
-      const projectId = Option.isSome(found)
-        ? (found.value.id as string)
-        : yield* roleProject("ask");
-      const threadId = `thread:lazos-ask:${yield* randomUuidV4}`;
-      yield* launcher
-        .launch({
-          commandId: CommandId.make(`lazos:ask:${threadId}`),
-          threadId: ThreadId.make(threadId),
-          projectId: ProjectId.make(projectId),
-          title: ASK_THREAD_TITLE,
-          titleRenamed: true,
-          modelSelection: {
-            instanceId: ProviderInstanceId.make(source.instanceId),
-            model: source.draftModel,
-          },
-          runtimeMode: AGENT_RUNTIME_MODE,
-          interactionMode: "default",
-          workspaceStrategy: { type: "root" },
-          createdBy: "user",
-          creationSource: "server",
-        })
-        .pipe(
-          Effect.mapError(
-            (cause) => new LazosSetupError({ detail: "The Ask thread could not start.", cause }),
-          ),
-        );
-      const index = yield* threads.listActiveShellIndex().pipe(Effect.orElseSucceed(() => []));
-      const orderKey = topOfPinnedRunOrderKey(
-        index.flatMap((entry) => (entry.pinnedAt == null ? [] : [entry.pinOrderKey])),
+  /**
+   * The Claude instance and model an agent the person opens runs on: the one a source was set up
+   * with, else the default Claude Code instance, so Ask and the chief chat need no Gmail or Slack.
+   */
+  const personModel = Effect.fn("LazosAgentsService.personModel")(function* (
+    current: LazosConfig,
+    preferred: string,
+  ) {
+    const source = current.gmail ?? current.slack;
+    if (source !== undefined) return { instanceId: source.instanceId, model: source.draftModel };
+    const claude = (yield* providers.getProviders).filter(
+      (provider) => provider.driver === "claudeAgent" && provider.enabled && provider.installed,
+    );
+    const instance =
+      claude.find(
+        (provider) =>
+          provider.instanceId ===
+          defaultInstanceIdForDriver(ProviderDriverKind.make("claudeAgent")),
+      ) ?? claude[0];
+    if (instance === undefined)
+      return yield* new LazosSetupError({
+        detail: "LazOS needs a Claude Code provider. Turn one on in Settings, then try again.",
+      });
+    const offered = (slug: string) =>
+      instance.models.some((model) => model.slug === slug || model.aliases?.includes(slug));
+    const fallback =
+      instance.models.find((entry) => entry.isDefault === true) ?? instance.models[0];
+    const model = fallback === undefined || offered(preferred) ? preferred : fallback.slug;
+    return { instanceId: instance.instanceId as string, model };
+  });
+
+  /**
+   * A thread the person opens from LazOS and keeps pinned: the current one while it lives, else a
+   * new one in the role's folder, pinned. `fresh` always starts a new one and unpins the old.
+   */
+  const openPinned = Effect.fn("LazosAgentsService.openPinned")(function* (
+    kind: "ask" | "chiefChat",
+    fresh: boolean | undefined,
+  ) {
+    const current = yield* readConfig;
+    if (current === null) return yield* invalidConfig();
+    const known = current[kind];
+    if (known !== undefined && fresh !== true) {
+      const shell = yield* threads
+        .getThreadShell(ThreadId.make(known.threadId))
+        .pipe(Effect.orElseSucceed(() => null));
+      if (shell !== null && shell.archivedAt === null && shell.deletedAt === null) return known;
+    }
+    const role = kind === "ask" ? "ask" : "chief-chat";
+    const label = kind === "ask" ? "Ask" : "chief of staff";
+    // The chief chat follows the chief's own model, which the person can change on its task.
+    const chiefTask =
+      kind === "chiefChat" && current.chief !== undefined
+        ? yield* scheduledTasks
+            .find(ScheduledTaskId.make(current.chief.taskId))
+            .pipe(Effect.orElseSucceed(() => null))
+        : null;
+    const modelSelection: ModelSelection =
+      chiefTask?.modelSelection ??
+      (yield* personModel(current, kind === "ask" ? DEFAULT_MODEL : CHIEF_CHAT_MODEL).pipe(
+        Effect.map(({ instanceId, model }) => ({
+          instanceId: ProviderInstanceId.make(instanceId),
+          model,
+        })),
+      ));
+    yield* writeAgentWorkspaces;
+    const projectId = yield* projectAt(role);
+    const threadId = `thread:lazos-${role}:${yield* randomUuidV4}`;
+    yield* launcher
+      .launch({
+        commandId: CommandId.make(`lazos:${role}:${threadId}`),
+        threadId: ThreadId.make(threadId),
+        projectId: ProjectId.make(projectId),
+        title: kind === "ask" ? ASK_THREAD_TITLE : CHIEF_CHAT_THREAD_TITLE,
+        titleRenamed: true,
+        modelSelection,
+        runtimeMode: AGENT_RUNTIME_MODE,
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        createdBy: "user",
+        creationSource: "server",
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new LazosSetupError({ detail: `The ${label} thread could not start.`, cause }),
+        ),
       );
-      const pin = (type: "thread.pin" | "thread.unpin", id: string) =>
-        randomUuidV4.pipe(
-          Effect.flatMap((uuid) =>
-            threads.dispatch({
-              type,
-              commandId: CommandId.make(`lazos:ask-${type}:${uuid}`),
-              threadId: ThreadId.make(id),
-              ...(type === "thread.pin" && orderKey ? { orderKey } : {}),
-            }),
-          ),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("LazOS could not pin or unpin an Ask thread", {
-              threadId: id,
-              cause,
-            }),
-          ),
-        );
-      yield* pin("thread.pin", threadId);
-      if (known !== undefined) yield* pin("thread.unpin", known.threadId);
-      const ask = { projectId, threadId };
-      yield* saveConfig({ ...current, ask });
-      return ask;
-    },
-    setupLock.withPermits(1),
-  );
+    const index = yield* threads.listActiveShellIndex().pipe(Effect.orElseSucceed(() => []));
+    const orderKey = topOfPinnedRunOrderKey(
+      index.flatMap((entry) => (entry.pinnedAt == null ? [] : [entry.pinOrderKey])),
+    );
+    const pin = (type: "thread.pin" | "thread.unpin", id: string) =>
+      randomUuidV4.pipe(
+        Effect.flatMap((uuid) =>
+          threads.dispatch({
+            type,
+            commandId: CommandId.make(`lazos:${role}-${type}:${uuid}`),
+            threadId: ThreadId.make(id),
+            ...(type === "thread.pin" && orderKey ? { orderKey } : {}),
+          }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning(`LazOS could not pin or unpin a ${label} thread`, {
+            threadId: id,
+            cause,
+          }),
+        ),
+      );
+    yield* pin("thread.pin", threadId);
+    if (known !== undefined) yield* pin("thread.unpin", known.threadId);
+    const opened = { projectId, threadId };
+    // Re-read: a job may have saved the config while the thread started.
+    const latest = (yield* readConfig) ?? current;
+    yield* saveConfig({ ...latest, [kind]: opened });
+    return opened;
+  }, setupLock.withPermits(1));
+
+  const openAsk: LazosAgentsService["Service"]["openAsk"] = ({ fresh }) => openPinned("ask", fresh);
+
+  const openChiefChat: LazosAgentsService["Service"]["openChiefChat"] = ({ fresh }) =>
+    openPinned("chiefChat", fresh);
 
   const start: LazosAgentsService["Service"]["start"] = () =>
     upkeep.start().pipe(
@@ -1111,9 +1184,7 @@ const make = Effect.gen(function* () {
         forkParked(
           Effect.gen(function* () {
             // Keeps an existing setup's permission rules current after an update.
-            const lazos = yield* readConfig;
-            if (lazos?.gmail !== undefined || lazos?.slack !== undefined)
-              yield* writeAgentWorkspaces;
+            if (hasAgents(yield* readConfig)) yield* writeAgentWorkspaces;
             yield* ensureOffJobs.pipe(setupLock.withPermits(1));
           }).pipe(
             Effect.catchCause((cause) =>
@@ -1169,10 +1240,7 @@ const make = Effect.gen(function* () {
         detail: `No provider instance ${input.instanceId}. Use a Claude Code instance with the ${connector} connector.`,
       });
     const current = yield* readConfig;
-    if (current === null)
-      return yield* new LazosSetupError({
-        detail: `${configPath} isn't a valid LazOS config. Fix or remove it first.`,
-      });
+    if (current === null) return yield* invalidConfig();
     const previous = current[source];
     yield* writeAgentWorkspaces;
     const roles = SOURCE_ROLES[source];
@@ -1330,9 +1398,13 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const chiefProjectId: LazosAgentsService["Service"]["chiefProjectId"] = readConfig.pipe(
-    Effect.map((current) => current?.chief?.projectId ?? null),
-    Effect.orElseSucceed(() => null),
+  const chiefProjectIds: LazosAgentsService["Service"]["chiefProjectIds"] = readConfig.pipe(
+    Effect.map((current) =>
+      [current?.chief?.projectId, current?.chiefChat?.projectId].filter(
+        (id): id is string => id !== undefined,
+      ),
+    ),
+    Effect.orElseSucceed(() => []),
   );
 
   return LazosAgentsService.of({
@@ -1343,8 +1415,9 @@ const make = Effect.gen(function* () {
     polish,
     openAsk,
     askThreadId,
+    openChiefChat,
     boardJudgeProject: ensureRoleProject("board-judge"),
-    chiefProjectId,
+    chiefProjectIds,
   });
 });
 

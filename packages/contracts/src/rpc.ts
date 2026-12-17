@@ -555,7 +555,13 @@ import {
   ReportQuery,
   ReportResult,
 } from "./lazosRecord.ts";
-import { ChiefFeed, ChiefResolution, LazosChiefError } from "./lazosChief.ts";
+import {
+  ChiefFeed,
+  ChiefResolution,
+  LazosChiefChatOpenInput,
+  LazosChiefChatOpenResult,
+  LazosChiefError,
+} from "./lazosChief.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
@@ -758,6 +764,7 @@ export const WS_METHODS = {
   lazosChiefGet: "lazos.chief.get",
   boardDefaultBaseBranch: "board.defaultBaseBranch",
   lazosChiefResolve: "lazos.chief.resolve",
+  lazosChiefChat: "lazos.chief.chat",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2834,6 +2841,13 @@ const WsLazosChiefResolveRpc = Rpc.make(WS_METHODS.lazosChiefResolve, {
   error: LazosChiefRpcError,
 });
 
+/** The pinned chief of staff chat: the current one, else a new one; `fresh` always starts one. */
+const WsLazosChiefChatRpc = Rpc.make(WS_METHODS.lazosChiefChat, {
+  payload: LazosChiefChatOpenInput,
+  success: LazosChiefChatOpenResult,
+  error: LazosChiefRpcError,
+});
+
 /** The branch a new Board card's worktree starts from by default; `null` outside git. */
 const WsBoardDefaultBaseBranchRpc = Rpc.make(WS_METHODS.boardDefaultBaseBranch, {
   payload: Schema.Struct({ projectId: Schema.String }),
@@ -3064,6 +3078,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosChiefGetRpc,
   WsBoardDefaultBaseBranchRpc,
   WsLazosChiefResolveRpc,
+  WsLazosChiefChatRpc,
   WsLazosAskOpenRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

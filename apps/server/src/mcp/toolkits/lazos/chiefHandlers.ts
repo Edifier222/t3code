@@ -20,10 +20,11 @@ const requireChief = Effect.gen(function* () {
 });
 
 /**
- * Only the chief's own threads write the feed or act: other threads, such as Board steps, may read
- * untrusted text with no Undo shown for what they'd do.
+ * Only the chief's own threads, its scheduled runs and the person's chat with it, write the feed
+ * or act: other threads, such as Board steps, may read untrusted text with no Undo shown for what
+ * they'd do.
  */
-const requireChiefThread = Effect.gen(function* () {
+export const requireChiefThread = Effect.gen(function* () {
   const chief = yield* requireChief;
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const threadId = scope.thread?.threadId;
@@ -33,8 +34,8 @@ const requireChiefThread = Effect.gen(function* () {
       : yield* (yield* ThreadManagementService.ThreadManagementService)
           .getThreadShell(ThreadId.make(threadId))
           .pipe(Effect.orElseSucceed(() => null));
-  const chiefProject = yield* (yield* LazosAgentsService.LazosAgentsService).chiefProjectId;
-  if (shell === null || chiefProject === null || shell.projectId !== chiefProject)
+  const chiefProjects = yield* (yield* LazosAgentsService.LazosAgentsService).chiefProjectIds;
+  if (shell === null || !chiefProjects.includes(shell.projectId))
     return yield* denied("Only the LazOS chief of staff can do this.");
   return { chief, threadId: threadId as string, shell };
 });

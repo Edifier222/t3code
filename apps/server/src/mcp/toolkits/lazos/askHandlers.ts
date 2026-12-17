@@ -45,12 +45,13 @@ const requireErrandThread = Effect.gen(function* () {
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const agents = yield* LazosAgentsService.LazosAgentsService;
   const threadId = scope.thread?.threadId;
-  const chiefProject = yield* agents.chiefProjectId;
-  if (threadId !== undefined && chiefProject !== null) {
+  const chiefProjects = yield* agents.chiefProjectIds;
+  if (threadId !== undefined && chiefProjects.length > 0) {
     const shell = yield* (yield* ThreadManagementService.ThreadManagementService)
       .getThreadShell(ThreadId.make(threadId))
       .pipe(Effect.orElseSucceed(() => null));
-    if (shell?.projectId === chiefProject) return { ask, threadId: threadId as string };
+    if (shell !== null && chiefProjects.includes(shell.projectId))
+      return { ask, threadId: threadId as string };
   }
   return yield* requireAskThread;
 });
