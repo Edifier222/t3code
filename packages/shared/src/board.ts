@@ -366,6 +366,42 @@ export function buildAttempts(card: BoardCard): number {
   return card.runs.filter((run) => run.role === "build").length;
 }
 
+/** A card whose builds ran out: the person decides where it goes next. */
+export function atBuildLimit(card: BoardCard, activity: CardActivity): boolean {
+  return (
+    (card.column === "in_progress" || card.column === "blocked") &&
+    activity.kind !== "working" &&
+    buildAttempts(card) >= MAX_BUILD_ATTEMPTS
+  );
+}
+
+/** A finished investigation on a card not yet sent on: the agent waits for the person's reply. */
+export function awaitsReply(card: BoardCard, activity: CardActivity): boolean {
+  return (
+    activity.kind === "finished" &&
+    activity.role === "investigate" &&
+    (card.column === "backlog" || card.column === "todo")
+  );
+}
+
+/**
+ * The step thread a click on the card opens, when the card waits on the person there: a thread
+ * waiting on them, a stopped step, a finished investigation, or the step that blocked the card.
+ * Null opens the card editor.
+ */
+export function threadToOpen(
+  card: BoardCard,
+  thread: BoardThreadState | undefined,
+): BoardRun | null {
+  const run = latestRun(card);
+  const activity = cardActivity(card, thread);
+  if (run === null || activity.kind === "none" || activity.kind === "missing") return null;
+  if (atBuildLimit(card, activity)) return null;
+  if (card.column === "blocked") return run;
+  if (activity.kind === "needs-you" || activity.kind === "stopped") return run;
+  return awaitsReply(card, activity) ? run : null;
+}
+
 /** Steps whose finished turns the goal judge checks. Investigation is a talk with the person. */
 const JUDGED_ROLES: ReadonlySet<BoardRunRole> = new Set(["build", "review", "qa"]);
 /** Judged turns per card before the breaker trips; resetting it gives a fresh budget. */
