@@ -105,6 +105,9 @@ const handlers = {
       );
       if (stepOf !== undefined && stepOf.id !== card.id)
         return yield* denied("A board step's agent can move only its own card.");
+      const reason = input.reason?.trim() ?? "";
+      if (input.column === "blocked" && reason === "")
+        return yield* invalid("Pass `reason`: say what the person must decide or do.");
       const stamp = DateTime.formatIso(yield* DateTime.now);
       let moved = card;
       yield* board
@@ -114,6 +117,7 @@ const handlers = {
           moved = input.rerun
             ? requestStep(latest, input.column, stamp)
             : moveCard(latest, input.column, stamp);
+          if (input.column === "blocked") moved = { ...moved, blockedReason: reason };
           return { ...current, cards: { ...current.cards, [card.id]: moved } };
         })
         .pipe(Effect.mapError(unavailable));

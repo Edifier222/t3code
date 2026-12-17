@@ -304,7 +304,8 @@ export function autoMove(
   if (key === card.autoKey) return null;
   let column: BoardColumnId = card.column;
   if (card.column === ROLE_COLUMN[run.role]) {
-    const next = NEXT_COLUMN[run.role];
+    // PM cards end at Review: there's no QA step for a document.
+    const next = card.kind === "pm" && run.role === "review" ? null : NEXT_COLUMN[run.role];
     if (activity.kind === "finished" && next !== null) column = next;
     if (activity.kind === "failed") column = "blocked";
   }
@@ -323,7 +324,7 @@ export function autoMove(
 /**
  * The step to start for a card that sits in a step's column, once the previous step finished.
  * Backlog never starts anything. Moving a card out of investigation is the person's decision, so
- * the build starts even while the investigation chat waits on them. PM cards stop in Review.
+ * the build starts even while the investigation chat waits on them. PM cards end after Review.
  */
 export function autoStart(
   card: BoardCard,
@@ -341,7 +342,7 @@ export function autoStart(
   // the step clears the request.
   if (card.rerunAt !== undefined) return busy && run !== null ? null : role;
   if (pipelineSince !== undefined && card.updatedAt < pipelineSince) return null;
-  if (card.kind === "pm" && (role === "review" || role === "qa")) return null;
+  if (card.kind === "pm" && role === "qa") return null;
   if (role === "build" && buildAttempts(card) >= MAX_BUILD_ATTEMPTS) return null;
   if (run === null) return role;
   // The same step again only after it failed and the person moved the card back from Blocked.
@@ -471,13 +472,17 @@ export function buildAgentBrief(
   earlierThreads: ReadonlyArray<{ role: BoardRunRole; title: string }> = [],
 ) {
   const move = (column: BoardColumnId) =>
-    `call the \`${MOVE_TOOL}\` tool with card \`${card.id}\` and column \`${column}\``;
+    `call the \`${MOVE_TOOL}\` tool with card \`${card.id}\` and column \`${column}\`${column === "blocked" ? " and a one-sentence `reason`" : ""}`;
   const lines = [
     `Task from the kanban board: ${card.title}  (card ${card.id})`,
     `Kind: ${card.kind === "pm" ? "PM" : "Engineering"}   Ticket: ${card.ticket || "none"}   Priority: ${card.priority}`,
     "",
   ];
-  lines.push(ROLE_INTRO[role]);
+  lines.push(
+    role === "review" && card.kind === "pm"
+      ? "You are the reviewer. Check the author's document, ticket text or analysis against the brief and the investigation: facts against their sources, gaps, and anything unclear to its readers. Fix small things yourself. Rework the author must do goes back to them (see How to finish); ask the person only about product or scope decisions. End with PASS or FAIL and the reasons."
+      : ROLE_INTRO[role],
+  );
   if (earlierThreads.length > 0) {
     lines.push(
       "Read the earlier steps' threads first (the investigation threads are the person's own words on what they want; a later review or QA thread lists what to fix):",
@@ -494,7 +499,7 @@ export function buildAgentBrief(
       `- Wait for the person's go-ahead; never start the work yourself. When they say to go ahead with a fix, ${move("in_progress")} and end your turn: a build agent then takes it from this conversation (engineering cards also get review and QA). When they say they're done, ${move("done")}, or use \`closed\` if they don't want it worked on.`,
     );
   } else {
-    const last = role === "qa" || (role === "build" && card.kind === "pm");
+    const last = role === "qa" || (role === "review" && card.kind === "pm");
     lines.push(
       `- ${last ? "This is the last step: the person reads your summary and decides what's next." : "The board starts the next step as soon as you finish."} Ask the person every open question with your question tool before you end your turn; never end with questions left in your summary.`,
     );
@@ -507,7 +512,7 @@ export function buildAgentBrief(
         : `- If the engineer must fix something${role === "qa" ? " (FAIL)" : ""}, list exactly what and why, ${move("in_progress")} before you end your turn, and a build agent fixes it from your thread (that will be build ${attempts + 1} of ${MAX_BUILD_ATTEMPTS}).`,
     );
   }
-  if (role === "qa") {
+  if (role === "qa" || (role === "review" && card.kind === "pm")) {
     lines.push("- On PASS, leave the card where it is: the person merges and closes it.");
   }
   if (role === "build" && buildAttempts(card) > 0) {

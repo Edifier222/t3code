@@ -113,8 +113,18 @@ describe("autoStart", () => {
     expect(autoStart(building, thread("running"))).toBeNull();
   });
 
-  it("stops PM cards after the build step", () => {
-    expect(autoStart(card({ column: "review", kind: "pm" }), thread("completed"))).toBeNull();
+  it("reviews PM cards, then stops in Review without a QA step", () => {
+    expect(autoStart(card({ column: "review", kind: "pm" }), thread("completed"))).toBe("review");
+    const reviewed = card({
+      column: "review",
+      kind: "pm",
+      runs: [
+        { role: "build", environmentId: "env", threadId: "t1", startedAt: "2026-12-16T00:00:00Z" },
+        { role: "review", environmentId: "env", threadId: "t2", startedAt: "2026-12-16T00:01:00Z" },
+      ],
+    });
+    expect(autoMove(reviewed, thread("completed"))).toBeNull();
+    expect(autoStart({ ...reviewed, column: "qa" }, thread("completed"))).toBeNull();
   });
 });
 
