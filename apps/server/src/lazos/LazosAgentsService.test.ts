@@ -15,6 +15,7 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import { requireErrandThread } from "../mcp/toolkits/lazos/askHandlers.ts";
 import { requireChiefThread } from "../mcp/toolkits/lazos/chiefHandlers.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -53,11 +54,15 @@ const pins: Array<string> = [];
 const projectsByRoot = new Map<string, string>();
 const shells = new Map<string, { projectId: string; archivedAt: null; deletedAt: null }>();
 
+const disabled = new Set<string>();
+
 const claude = (id: string, displayName: string) => ({
   instanceId: ProviderInstanceId.make(id),
   driver: "claudeAgent",
   displayName,
-  enabled: true,
+  get enabled() {
+    return !disabled.has(id);
+  },
   installed: true,
   models: [],
 });
@@ -111,8 +116,8 @@ const launcher = Layer.succeed(ThreadLaunchService.ThreadLaunchService, {
 } as unknown as ThreadLaunchService.ThreadLaunchService["Service"]);
 
 const threads = Layer.succeed(ThreadManagementService.ThreadManagementService, {
-  getThreadShell: (id: string) =>
-    shells.has(id) ? Effect.succeed(shells.get(id) as never) : Effect.fail({} as never),
+  getThreadShell: (id: string) => Effect.succeed((shells.get(id) ?? null) as never),
+  getThreadRecords: () => Effect.succeed({ messages: [] } as never),
   listActiveShellIndex: () => Effect.succeed([]),
   dispatch: (command: { readonly type: string; readonly threadId?: string }) =>
     Effect.sync(() => {
@@ -233,7 +238,7 @@ it.layer(layer)("LazosAgentsService", (it) => {
         draft: "Yes, I can.",
       });
       expect(changed).toEqual([]);
-      expect(refused).toEqual(["slack:C1:1.2: Set up Gmail or Slack to send this."]);
+      expect(refused).toEqual(["slack:C1:1.2: Set up Slack to send this."]);
       const kept = (yield* replies.read).replies["slack:C1:1.2"];
       expect(kept).toMatchObject({ status: "open", draft: "Yes, I can." });
     }),
@@ -264,11 +269,15 @@ it.layer(layer)("LazosAgentsService", (it) => {
         );
         const settings = JSON.parse(
           yield* fs.readFileString(path.join(chatDir, ".claude", "settings.json")),
-        ) as { permissions: { allow: Array<string>; deny: Array<string> } };
+        ) as {
+          permissions: { allow: Array<string>; deny: Array<string> };
+          hooks: { PreToolUse: unknown };
+        };
         expect(settings.permissions.allow).toContain("mcp__t3-code__lazos_chief_post");
         expect(settings.permissions.allow).toContain("mcp__t3-code__t3_board_create");
         expect(settings.permissions.allow).not.toContain("mcp__t3-code__lazos_chief_act");
         expect(settings.permissions.deny).toContain("mcp__t3-code__lazos_chief_act");
+        expect(JSON.stringify(settings.hooks.PreToolUse)).toContain("url-check");
         expect(pins).toContain(`thread.pin ${first.threadId}`);
 
         expect(yield* agents.openChiefChat({})).toEqual(first);
@@ -279,7 +288,11 @@ it.layer(layer)("LazosAgentsService", (it) => {
         expect(pins).toContain(`thread.pin ${fresh.threadId}`);
         expect(pins).toContain(`thread.unpin ${first.threadId}`);
         expect(yield* agents.openChiefChat({})).toEqual(fresh);
-        expect(yield* agents.chiefProjects).toEqual({ task: null, chat: fresh.projectId });
+        expect(yield* agents.chiefCaller(fresh.threadId)).toBe("chat");
+        // "New chat" takes the chief's tools from the old thread.
+        expect(yield* agents.chiefCaller(first.threadId)).toBeNull();
+        const old = yield* Effect.flip(requireChiefThread(true).pipe(callerIn(first.threadId)));
+        expect(old).toMatchObject({ code: "capability_denied" });
 
         // The chat may post to the feed; acting alone stays the scheduled chief's.
         const posting = yield* requireChiefThread(true).pipe(callerIn(fresh.threadId));
@@ -293,6 +306,22 @@ it.layer(layer)("LazosAgentsService", (it) => {
         expect(fromAsk).toMatchObject({ code: "capability_denied" });
         const unknown = yield* Effect.flip(requireChiefThread(true).pipe(callerIn("thread:other")));
         expect(unknown).toMatchObject({ code: "capability_denied" });
+        // Another thread someone starts in the chat's own project gets none of its tools.
+        shells.set("thread:stranger", {
+          projectId: fresh.projectId,
+          archivedAt: null,
+          deletedAt: null,
+        });
+        const strangerPost = yield* Effect.flip(
+          requireChiefThread(true).pipe(callerIn("thread:stranger")),
+        );
+        expect(strangerPost).toMatchObject({ code: "capability_denied" });
+        const strangerErrand = yield* Effect.flip(
+          requireErrandThread.pipe(callerIn("thread:stranger")),
+        );
+        expect(strangerErrand).toMatchObject({ code: "capability_denied" });
+        const errand = yield* requireErrandThread.pipe(callerIn(fresh.threadId));
+        expect(errand.threadId).toBe(fresh.threadId);
       }),
   );
 
@@ -327,6 +356,15 @@ it.layer(layer)("LazosAgentsService", (it) => {
         instanceId: "claude-mail",
         model: "claude-opus-5-5",
       });
+
+      // Gmail's instance turned off: Slack's, then the first Claude Code instance.
+      disabled.add("claude-mail");
+      yield* agents.openChiefChat({ fresh: true });
+      expect(launched.at(-1)).toMatchObject({ instanceId: "claude-slack" });
+      disabled.add("claude-slack");
+      yield* agents.openAsk({ fresh: true });
+      expect(launched.at(-1)).toMatchObject({ instanceId: "claude-work" });
+      disabled.clear();
     }),
   );
 });

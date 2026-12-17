@@ -14,6 +14,7 @@ import {
   type ChiefAction,
   type ChiefActInput,
   type ChiefEntry,
+  type ChiefEntryOrigin,
   type ChiefFeed,
   chiefFeed,
   type ChiefFile,
@@ -59,7 +60,11 @@ export class ChiefService extends Context.Service<
   ChiefService,
   {
     readonly feed: Effect.Effect<ChiefFeed, ChiefError>;
-    readonly post: (input: ChiefPostInput) => Effect.Effect<ChiefEntry, ChiefError>;
+    /** `origin` comes from the calling thread, never from the model: see `ChiefEntry.origin`. */
+    readonly post: (
+      input: ChiefPostInput,
+      origin: ChiefEntryOrigin,
+    ) => Effect.Effect<ChiefEntry, ChiefError>;
     /** Does it now and records it with its Undo. Refused while agents are paused. */
     readonly act: (input: ChiefActInput, by: string) => Effect.Effect<ChiefEntry, ChiefError>;
     /** The person's Do it, Dismiss, Restore or Undo. */
@@ -270,9 +275,12 @@ const make = Effect.gen(function* () {
     return chiefFeed(yield* read, day, nowMs);
   });
 
-  const post: ChiefService["Service"]["post"] = Effect.fn("ChiefService.post")(function* (input) {
+  const post: ChiefService["Service"]["post"] = Effect.fn("ChiefService.post")(function* (
+    input,
+    origin,
+  ) {
     const { nowMs, now, day } = yield* clock;
-    const change = postEntry(yield* read, input, now, day, yield* newId);
+    const change = postEntry(yield* read, input, now, day, yield* newId, origin);
     if (typeof change === "string") return yield* refused(change);
     if (change.repeated !== true) yield* write(change.file, nowMs);
     return change.entry;

@@ -85,12 +85,15 @@ it.effect("acts inside LazOS with an Undo for each, and stops while agents are p
     const notePath = note.undo?.type === "note" ? note.undo.path : "";
     expect(yield* fs.readFileString(notePath)).toContain("Renewal terms");
 
-    const card = yield* chief.post({
-      kind: "recommend",
-      key: "pr:1:failed",
-      title: "A check failed on your PR",
-      action: { type: "card", title: "Fix the failing check", details: "CI", projectId: "p1" },
-    });
+    const card = yield* chief.post(
+      {
+        kind: "recommend",
+        key: "pr:1:failed",
+        title: "A check failed on your PR",
+        action: { type: "card", title: "Fix the failing check", details: "CI", projectId: "p1" },
+      },
+      "chief",
+    );
     yield* chief.resolve({ action: "do", id: card.id });
     // Work starts at once, but anything outside the allowlist, such as a push, asks the person.
     expect(

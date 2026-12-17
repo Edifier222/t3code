@@ -75,6 +75,11 @@ export const ChiefEntry = Schema.Struct({
   /** A digest: how many entries it folded, and the first titles. */
   folded: Schema.optionalKey(Schema.Number),
   titles: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * Who posted it, stamped by the server from the calling thread: `chat` is work the person handed
+   * the chief in its chat. Missing on older entries, which count as the chief's own.
+   */
+  origin: Schema.optionalKey(Schema.Literals(["chief", "chat"])),
 });
 export type ChiefEntry = typeof ChiefEntry.Type;
 
@@ -83,6 +88,7 @@ export const ChiefFile = Schema.Struct({
   entries: Schema.Record(Schema.String, ChiefEntry),
 });
 export type ChiefFile = typeof ChiefFile.Type;
+export type ChiefEntryOrigin = NonNullable<ChiefEntry["origin"]>;
 
 /** What Home shows: recent entries, newest first. */
 export const ChiefFeed = Schema.Struct({

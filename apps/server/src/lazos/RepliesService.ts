@@ -15,7 +15,9 @@ import {
   expireStaleSend,
   isTimestamp,
   LAZOS_CONFIG_FILE_NAME,
-  NO_SOURCE_REFUSAL,
+  approvedBeforeSetUp,
+  backToDraft,
+  noSourceRefusal,
   parseLazosConfig,
   parseRepliesFile,
   REPLIES_FILE_NAME,
@@ -321,12 +323,12 @@ const make = Effect.gen(function* () {
   )(function* (id: string, resolution: ReplyResolution) {
     // With no Gmail or Slack to send through, Send keeps the draft and refuses: setting a source
     // up later must never send something approved before.
-    if (resolution.action === "approve") {
+    if (resolution.action === "approve" || resolution.action === "retry") {
       const reply = (yield* read).replies[id];
       if (reply !== undefined && !sourceSetUp(yield* lazosConfig, reply.source)) {
         if (resolution.draft !== undefined && resolution.draft !== reply.draft)
           yield* resolve(id, { action: "edit", draft: resolution.draft });
-        return yield* new ReplyRequestError({ detail: NO_SOURCE_REFUSAL });
+        return yield* new ReplyRequestError({ detail: noSourceRefusal(reply.source) });
       }
     }
     const { before, after, now } = yield* changeOne(id, (current, now) =>
@@ -402,12 +404,15 @@ const make = Effect.gen(function* () {
   const claimSends: RepliesService["Service"]["claimSends"] = Effect.fn(
     "RepliesService.claimSends",
   )(function* ({ sources, slots, newThreadId }) {
+    const lazos = yield* lazosConfig;
     return yield* updateFile((file, now) =>
       Effect.gen(function* () {
         const replies = { ...file.replies };
         let changed = false;
         for (const reply of Object.values(file.replies)) {
-          const next = expireStaleSend(reply, now);
+          const next = approvedBeforeSetUp(reply, lazos)
+            ? backToDraft(reply, now)
+            : expireStaleSend(reply, now);
           if (next !== reply) {
             replies[reply.id] = next;
             changed = true;
@@ -415,7 +420,12 @@ const make = Effect.gen(function* () {
         }
         const inFlight = Object.values(replies).filter((reply) => reply.status === "sending");
         const waiting = Object.values(replies)
-          .filter((reply) => reply.status === "approved" && sources.includes(reply.source))
+          .filter(
+            (reply) =>
+              reply.status === "approved" &&
+              sources.includes(reply.source) &&
+              sourceSetUp(lazos, reply.source),
+          )
           .sort((a, b) => (a.approvedAt ?? "").localeCompare(b.approvedAt ?? ""))
           .slice(0, Math.max(0, slots - inFlight.length));
         const claimed: Reply[] = [];

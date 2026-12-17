@@ -22,7 +22,7 @@ export const Errand = Schema.Struct({
   replyId: Schema.String,
   /** Tell the person when the answer arrives. */
   notify: Schema.Boolean,
-  /** The Ask thread it came from. */
+  /** The thread it came from: Ask, or a chief of staff thread. */
   threadId: Schema.String,
   /** The Reply their answer arrived as, and when. */
   answerReplyId: Schema.optionalKey(Schema.String),

@@ -8,6 +8,7 @@ import {
   type ChiefAction,
   type ChiefActInput,
   ChiefEntry,
+  type ChiefEntryOrigin,
   type ChiefFeed,
   type ChiefFile,
   type ChiefPostInput,
@@ -21,6 +22,7 @@ export {
   ChiefAction,
   ChiefActInput,
   ChiefEntry,
+  type ChiefEntryOrigin,
   ChiefFeed,
   ChiefFile,
   ChiefPostInput,
@@ -166,6 +168,7 @@ export function postEntry(
   now: string,
   day: string,
   id: string,
+  origin: ChiefEntryOrigin = "chief",
 ): ChiefChange | string {
   const refusal = textRefusal(input, input.link);
   if (refusal !== null) return refusal;
@@ -215,6 +218,7 @@ export function postEntry(
     at: now,
     state: "open",
     ...(input.action === undefined ? {} : { action: input.action }),
+    origin,
   };
   return { file: { ...file, entries: { ...file.entries, [id]: entry } }, entry };
 }

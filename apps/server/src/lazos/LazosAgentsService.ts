@@ -207,11 +207,11 @@ export class LazosAgentsService extends Context.Service<
     }) => Effect.Effect<{ readonly projectId: string; readonly threadId: string }, LazosSetupError>;
     /** The locked-down project the Board's goal judge runs in, made on first use. */
     readonly boardJudgeProject: Effect.Effect<string, LazosSetupError>;
-    /** The chief of staff's projects, each null until made: its scheduled task's and its chat's. */
-    readonly chiefProjects: Effect.Effect<{
-      readonly task: string | null;
-      readonly chat: string | null;
-    }>;
+    /**
+     * Which of the chief of staff's threads this is: a run of its scheduled task, its current
+     * pinned chat, or neither. Another thread in either folder's project is neither.
+     */
+    readonly chiefCaller: (threadId: string) => Effect.Effect<"task" | "chat" | null>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
@@ -1007,28 +1007,36 @@ const make = Effect.gen(function* () {
    * Links errand answers that arrived in Replies, and tells the Ask thread about each one the
    * person asked to hear of. Paused, the notices wait; with no Ask thread, Home still shows them.
    */
+  /**
+   * Tells a person-facing thread that someone answered an errand: the thread that made it, else
+   * the chief chat, else Ask. The scheduled chief's runs have no reader, so its errands go to the
+   * chat. An errand stays unnotified, and is tried again, until some thread is told.
+   */
   const errandsPass = Effect.gen(function* () {
     const notices = yield* ask.sync;
     if (notices.length === 0 || (yield* control.paused)) return;
-    const current = (yield* readConfig)?.ask;
-    const live =
-      current === undefined
-        ? null
-        : yield* threads
-            .getThreadShell(ThreadId.make(current.threadId))
-            .pipe(Effect.orElseSucceed(() => null));
+    const current = yield* readConfig;
+    const liveProject = (threadId: string) =>
+      threads.getThreadShell(ThreadId.make(threadId)).pipe(
+        Effect.map((shell) =>
+          shell === null || shell.archivedAt !== null || shell.deletedAt !== null
+            ? null
+            : (shell.projectId as string),
+        ),
+        Effect.orElseSucceed(() => null),
+      );
     for (const errand of notices) {
-      if (
-        current !== undefined &&
-        live !== null &&
-        live.archivedAt === null &&
-        live.deletedAt === null
-      ) {
-        const id = `lazos-notice:${errand.id}`;
-        yield* threads
+      const candidates = [errand.threadId, current?.chiefChat?.threadId, current?.ask?.threadId];
+      let told = false;
+      for (const threadId of candidates) {
+        if (threadId === undefined || told) continue;
+        const projectId = yield* liveProject(threadId);
+        if (projectId === null || projectId === current?.chief?.projectId) continue;
+        const id = `lazos-notice:${errand.id}:${threadId}`;
+        told = yield* threads
           .sendToThread({
-            projectId: ProjectId.make(current.projectId),
-            threadId: ThreadId.make(current.threadId),
+            projectId: ProjectId.make(projectId),
+            threadId: ThreadId.make(threadId),
             commandId: CommandId.make(id),
             messageId: MessageId.make(`message:${id}`),
             text: buildErrandNotice(errand),
@@ -1038,15 +1046,17 @@ const make = Effect.gen(function* () {
             creationSource: "server",
           })
           .pipe(
+            Effect.as(true),
             Effect.catchCause((cause) =>
-              Effect.logWarning("LazOS could not tell the Ask thread about an errand", {
+              Effect.logWarning("LazOS could not tell a thread about an errand", {
                 errandId: errand.id,
+                threadId,
                 cause,
-              }),
+              }).pipe(Effect.as(false)),
             ),
           );
       }
-      yield* ask.markNotified([errand.id]);
+      if (told) yield* ask.markNotified([errand.id]);
     }
   });
 
@@ -1063,18 +1073,15 @@ const make = Effect.gen(function* () {
   const personInstance = Effect.fn("LazosAgentsService.personInstance")(function* (
     current: LazosConfig,
   ) {
-    const all = yield* providers.getProviders;
-    const sourceId = current.gmail?.instanceId ?? current.slack?.instanceId;
+    const usable = (yield* providers.getProviders).filter(
+      (provider) => provider.driver === "claudeAgent" && provider.enabled && provider.installed,
+    );
     const instance =
-      sourceId === undefined
-        ? all.find(
-            (provider) =>
-              provider.driver === "claudeAgent" && provider.enabled && provider.installed,
-          )
-        : (all.find((provider) => provider.instanceId === sourceId) ?? {
-            instanceId: sourceId,
-            displayName: undefined,
-          });
+      [current.gmail?.instanceId, current.slack?.instanceId]
+        .flatMap((id) =>
+          usable.filter((provider) => id !== undefined && provider.instanceId === id),
+        )
+        .at(0) ?? usable[0];
     if (instance === undefined)
       return yield* new LazosSetupError({
         detail: "LazOS needs a Claude Code provider. Turn one on in Settings, then try again.",
@@ -1097,9 +1104,15 @@ const make = Effect.gen(function* () {
     if (current === null) return yield* invalidConfig();
     const known = current[kind];
     if (known !== undefined && fresh !== true) {
-      const shell = yield* threads
-        .getThreadShell(ThreadId.make(known.threadId))
-        .pipe(Effect.orElseSucceed(() => null));
+      const shell = yield* threads.getThreadShell(ThreadId.make(known.threadId)).pipe(
+        Effect.mapError(
+          (cause) =>
+            new LazosSetupError({
+              detail: `The ${kind === "ask" ? "Ask" : "chief of staff"} thread can't be read right now. Try again.`,
+              cause,
+            }),
+        ),
+      );
       if (shell !== null && shell.archivedAt === null && shell.deletedAt === null) return known;
     }
     const role = kind === "ask" ? "ask" : "chief-chat";
@@ -1156,7 +1169,8 @@ const make = Effect.gen(function* () {
     if (known !== undefined) yield* pin("thread.unpin", known.threadId);
     const opened = { projectId, threadId };
     // Re-read: a job may have saved the config while the thread started.
-    const latest = (yield* readConfig) ?? current;
+    const latest = yield* readConfig;
+    if (latest === null) return yield* invalidConfig();
     yield* saveConfig({ ...latest, [kind]: opened });
     return opened;
   }, setupLock.withPermits(1));
@@ -1223,11 +1237,11 @@ const make = Effect.gen(function* () {
         detail: "`intervalMinutes` must be a whole number of at least 1.",
       });
     const known = (yield* providers.getProviders).some(
-      (provider) => provider.instanceId === input.instanceId,
+      (provider) => provider.instanceId === input.instanceId && provider.driver === "claudeAgent",
     );
     if (!known)
       return yield* new LazosSetupError({
-        detail: `No provider instance ${input.instanceId}. Use a Claude Code instance with the ${connector} connector.`,
+        detail: `No Claude Code instance ${input.instanceId}. Use a Claude Code instance with the ${connector} connector.`,
       });
     const current = yield* readConfig;
     if (current === null) return yield* invalidConfig();
@@ -1242,6 +1256,8 @@ const make = Effect.gen(function* () {
       draftModel: input.draftModel ?? previous?.draftModel ?? DEFAULT_MODEL,
       sendModel: input.sendModel ?? previous?.sendModel ?? DEFAULT_MODEL,
       intervalMinutes,
+      setUpAt:
+        previous === undefined ? DateTime.formatIso(yield* DateTime.now) : (previous.setUpAt ?? ""),
     };
     const gateScript = yield* upkeep.installGate(task.job);
     const saved = yield* scheduledTasks
@@ -1388,12 +1404,25 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const chiefProjects: LazosAgentsService["Service"]["chiefProjects"] = readConfig.pipe(
-    Effect.map((current) => ({
-      task: current?.chief?.projectId ?? null,
-      chat: current?.chiefChat?.projectId ?? null,
-    })),
-    Effect.orElseSucceed(() => ({ task: null, chat: null })),
+  const chiefCaller: LazosAgentsService["Service"]["chiefCaller"] = Effect.fn(
+    "LazosAgentsService.chiefCaller",
+  )(
+    function* (threadId: string) {
+      const current = yield* readConfig;
+      const shell = yield* threads.getThreadShell(ThreadId.make(threadId));
+      if (current === null || shell === null || shell.deletedAt !== null) return null;
+      const { chief, chiefChat } = current;
+      if (chiefChat?.threadId === threadId && shell.projectId === chiefChat.projectId)
+        return "chat";
+      if (chief === undefined || shell.projectId !== chief.projectId) return null;
+      const task = yield* scheduledTasks.find(ScheduledTaskId.make(chief.taskId));
+      if (task === null) return null;
+      if (task.threadId === threadId) return "task";
+      // The first run may call a tool before the task is bound to its thread.
+      const { messages } = yield* threads.getThreadRecords(ThreadId.make(threadId), ["messages"]);
+      return messages.some((message) => message.scheduledTaskId === chief.taskId) ? "task" : null;
+    },
+    Effect.orElseSucceed(() => null),
   );
 
   return LazosAgentsService.of({
@@ -1406,7 +1435,7 @@ const make = Effect.gen(function* () {
     askThreadId,
     openChiefChat,
     boardJudgeProject: ensureRoleProject("board-judge"),
-    chiefProjects,
+    chiefCaller,
   });
 });
 
