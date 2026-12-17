@@ -43,6 +43,8 @@ export const CHIEF_LIMITS = {
   postsPerDay: 12,
   /** Things the chief does alone in a day; past this it recommends instead. */
   actsPerDay: 20,
+  /** Cards a day the chief files straight into To do, each starting an agent. */
+  startsPerDay: 5,
   /** Titles a digest keeps. */
   digestTitles: 8,
   /** Home shows this many days. */
@@ -224,6 +226,17 @@ export function actRefusal(file: ChiefFile, input: ChiefActInput, day: string): 
   if (findByKey(file, input.key) !== undefined) return "Already done; that key was used before.";
   if (countToday(file, day, ["did"]) >= CHIEF_LIMITS.actsPerDay)
     return `The chief already did ${CHIEF_LIMITS.actsPerDay} things today; post a recommendation instead.`;
+  if (input.action.type === "card" && input.action.start === true) {
+    const started = Object.values(file.entries).filter(
+      (entry) =>
+        entry.day === day &&
+        entry.kind === "did" &&
+        entry.action?.type === "card" &&
+        entry.action.start === true,
+    ).length;
+    if (started >= CHIEF_LIMITS.startsPerDay)
+      return `The chief already started ${CHIEF_LIMITS.startsPerDay} cards today; file this one without start, or recommend it.`;
+  }
   return null;
 }
 

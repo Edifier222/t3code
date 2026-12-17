@@ -28,6 +28,7 @@ const boardInMemory = Layer.succeed(
     start: () => Effect.void,
     read: Ref.get(board),
     update: (change) => Ref.updateAndGet(board, change),
+    inAgentFolder: (projectId) => Effect.succeed(projectId === "lazos-agent-project"),
   }),
 );
 
@@ -112,6 +113,34 @@ it.effect("acts inside LazOS with an Undo for each, and stops while agents are p
       "undone",
       "undone",
     ]);
+
+    const intoAgents = yield* chief
+      .act(
+        {
+          key: "card:agents",
+          title: "Tidy the agent folder",
+          action: { type: "card", title: "Tidy", details: "", projectId: "lazos-agent-project" },
+        },
+        "thread-chief",
+      )
+      .pipe(Effect.flip);
+    expect(intoAgents.detail).toMatch(/agent folder/);
+
+    // Undo puts the old status back only while the line is still what the chief wrote.
+    const projects = yield* ProjectsService.ProjectsService;
+    const view = yield* projects.resolve({ action: "add", title: "Renewal", kind: "project" });
+    const projectId = view.projects[0]!.record.id;
+    const status = yield* chief.act(
+      {
+        key: "status:1",
+        title: "Set the renewal status",
+        action: { type: "status", projectId, text: "Waiting on legal" },
+      },
+      "thread-chief",
+    );
+    yield* projects.resolve({ action: "status", id: projectId, text: "Signed" });
+    const changed = yield* chief.resolve({ action: "undo", id: status.id }).pipe(Effect.flip);
+    expect(changed.detail).toMatch(/changed since/);
 
     const config = yield* ServerConfig.ServerConfig;
     yield* fs.writeFileString(`${config.lazosDir}/${PAUSED_FILE_NAME}`, "2026-12-16T00:00:00Z");

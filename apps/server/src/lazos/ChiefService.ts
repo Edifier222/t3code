@@ -126,6 +126,8 @@ const make = Effect.gen(function* () {
         return { undo: { type: "todo", itemId: item.id } satisfies ChiefUndo, link: "/today" };
       }
       case "card": {
+        if (yield* board.inAgentFolder(action.projectId))
+          return yield* refused("Cards can't run in a LazOS agent folder; pick another project.");
         const stamp = DateTime.formatIso(yield* DateTime.now);
         const card: BoardCard = {
           id: newCardId(stamp, yield* randomUuidV4),
@@ -180,6 +182,7 @@ const make = Effect.gen(function* () {
             type: "status",
             projectId: action.projectId,
             ...(record.status === undefined ? {} : { previous: record.status.text }),
+            text: action.text,
           } satisfies ChiefUndo,
           link: "/work",
         };
@@ -227,11 +230,20 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(failed("The Board can't be written")));
         return;
       }
-      case "status":
+      case "status": {
+        const file = yield* projects.read.pipe(Effect.mapError(failed("Projects can't be read")));
+        const current = Object.hasOwn(file.projects, undo.projectId)
+          ? file.projects[undo.projectId]?.status?.text
+          : undefined;
+        if (current !== undo.text)
+          return yield* refused(
+            "The status line changed since the chief set it, so Undo would overwrite that change.",
+          );
         yield* projects
           .resolve({ action: "status", id: undo.projectId, text: undo.previous ?? "" })
           .pipe(Effect.mapError((error) => new ChiefError({ detail: error.message })));
         return;
+      }
       case "note": {
         // Only a note the chief saved in its own folder is ever removed.
         if (path.dirname(undo.path) !== notesDir) return yield* refused("That note is elsewhere.");

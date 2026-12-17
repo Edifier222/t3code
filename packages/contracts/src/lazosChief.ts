@@ -44,6 +44,8 @@ export const ChiefUndo = Schema.Union([
     type: Schema.Literal("status"),
     projectId: Schema.String,
     previous: Schema.optionalKey(Schema.String),
+    /** What the chief set; Undo runs only while the status still says this. */
+    text: Schema.String,
   }),
   Schema.Struct({ type: Schema.Literal("note"), path: Schema.String }),
 ]);

@@ -45,6 +45,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -53,6 +54,8 @@ import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
+import { LAZOS_AGENTS_DIR } from "../lazos/agentWorkspaces.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -79,6 +82,8 @@ export class BoardService extends Context.Service<
     readonly update: (
       change: (board: BoardFile) => BoardFile,
     ) => Effect.Effect<BoardFile, BoardFileError>;
+    /** True for a project inside LazOS's agent folders, where no card agent may run. */
+    readonly inAgentFolder: (projectId: string) => Effect.Effect<boolean>;
   }
 >()("t3/board/BoardService") {}
 
@@ -117,7 +122,21 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const launcher = yield* ThreadLaunchService.ThreadLaunchService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
+  const projects = yield* ProjectService.ProjectService;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+
+  const realOr = (folder: string) => fs.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
+  const inAgentFolder = Effect.fn("BoardService.inAgentFolder")(
+    function* (projectId: string) {
+      const project = yield* projects.getById(ProjectId.make(projectId));
+      if (Option.isNone(project)) return false;
+      const agents = yield* realOr(path.join(config.lazosDir, LAZOS_AGENTS_DIR));
+      const root = yield* realOr(project.value.workspaceRoot);
+      const relative = path.relative(agents, root);
+      return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+    },
+    Effect.orElseSucceed(() => false),
+  );
 
   const filePath = path.join(config.boardDir, BOARD_FILE_NAME);
   const lock = yield* Semaphore.make(1);
@@ -336,6 +355,12 @@ const make = Effect.gen(function* () {
       const { card, role, run, reuse } = claim;
       const agent = agentFor(card, role);
       if (!agent) return yield* blockCard(card.id, "Pick an agent for this step", run.threadId);
+      if (yield* inAgentFolder(card.projectId))
+        return yield* blockCard(
+          card.id,
+          "Cards can't run in a LazOS agent folder. Pick another project",
+          run.threadId,
+        );
       const driver = (yield* providers.getProviders).find(
         (provider) => provider.instanceId === agent.instanceId,
       )?.driver;
@@ -442,7 +467,7 @@ const make = Effect.gen(function* () {
     );
 
   const read = readText.pipe(Effect.flatMap(parse));
-  return BoardService.of({ path: filePath, start, read, update });
+  return BoardService.of({ path: filePath, start, read, update, inAgentFolder });
 });
 
 export const layer = Layer.effect(BoardService, make);

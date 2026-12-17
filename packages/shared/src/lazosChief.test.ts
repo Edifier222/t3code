@@ -112,6 +112,30 @@ it("caps what the chief does alone in a day and takes back what it did with Undo
     "There is nothing to undo here.",
   );
   expect(resolutionStep(undone, { action: "dismiss", id: "a1" })).toBe("Undo it instead.");
+
+  let started = emptyChief();
+  const start = (key: string) => ({
+    key,
+    title: key,
+    action: { type: "card" as const, title: key, details: "", projectId: "p", start: true },
+  });
+  for (let index = 0; index < CHIEF_LIMITS.startsPerDay; index++)
+    started = recordAct(
+      started,
+      start(`s${index}`),
+      { undo: { type: "card", cardId: `s${index}` } },
+      NOW,
+      DAY,
+      `s${index}`,
+    ).file;
+  expect(actRefusal(started, start("more"), DAY)).toMatch(/started 5 cards/);
+  expect(
+    actRefusal(
+      started,
+      { ...start("more"), action: { ...start("more").action, start: false } },
+      DAY,
+    ),
+  ).toBeNull();
 });
 
 it("runs a recommendation once, then offers its Undo", () => {
