@@ -38,6 +38,7 @@ export const CHIEF_LIMITS = {
   detailChars: 1200,
   linkChars: 500,
   noteChars: 20_000,
+  cardDetailsChars: 4000,
   /** Noticed and Recommend entries a day; the rest fold into the day's digest. */
   postsPerDay: 12,
   /** Things the chief does alone in a day; past this it recommends instead. */
@@ -111,11 +112,21 @@ function textRefusal(
 export function actionRefusal(action: ChiefAction): string | null {
   switch (action.type) {
     case "todo":
-      return oneLine(action.todo.title) === "" ? "A To-do needs a title." : null;
+      if (oneLine(action.todo.title) === "") return "A To-do needs a title.";
+      return addressesAgent(action.todo.title) || addressesAgent(action.todo.why)
+        ? "That To-do reads as an instruction to an agent."
+        : null;
     case "card":
       if (oneLine(action.title) === "" || oneLine(action.projectId) === "")
         return "A card needs a title and the T3 project it works in.";
-      return addressesAgent(action.title) ? "That card title reads as an instruction." : null;
+      if (action.title.length > CHIEF_LIMITS.titleChars)
+        return `Keep a card title under ${CHIEF_LIMITS.titleChars} characters.`;
+      if (action.details.length > CHIEF_LIMITS.cardDetailsChars)
+        return `Keep a card's details under ${CHIEF_LIMITS.cardDetailsChars} characters.`;
+      // A card's text becomes its agents' brief: nothing in it may read as an order to them.
+      return addressesAgent(action.title) || addressesAgent(action.details)
+        ? "That card reads as an instruction to an agent; describe the work instead."
+        : null;
     case "status":
       if (!action.projectId.startsWith("project:")) return "Give the Project's id, project:<slug>.";
       return oneLine(action.text) === "" ? "A status line needs text." : null;

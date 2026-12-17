@@ -55,8 +55,8 @@ function urlProblem(raw, seen) {
     return "it is not a valid URL";
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return "only http and https URLs can be opened";
-  if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return null;
-  if (seen.data.includes(norm(raw))) return null;
+  if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.port !== "") return null;
+  if (seen.urls.has(String(raw))) return null;
   if (url.username !== "" || url.password !== "") return "it carries a user name or password";
   if (url.search.length > QUERY_CHARS) return "its query string is over " + QUERY_CHARS + " characters";
   const parts = [
@@ -101,7 +101,13 @@ function seenText(jsonl) {
       for (const block of content)
         if (block && (block.type === "tool_result" || block.type === "text")) collect(block.content ?? block.text, out);
   }
-  return { data: norm(out.join("\n")) };
+  const text = out.join("\n");
+  const urls = new Set();
+  for (const found of text.match(/https?:\/\/[^\s<>"'\x60]+/g) || []) {
+    urls.add(found);
+    urls.add(found.replace(/[).,;:!?\]}]+$/, ""));
+  }
+  return { data: norm(text), urls };
 }
 `;
 

@@ -22,7 +22,7 @@ Anything that stays inside LazOS or only reads:
 - research: web search, web pages, T3's built-in browser, Jira, the wiki, Redshift, mail, Slack, Calendar, Granola and your code;
 - prep notes and briefings, saved under the LazOS folder in `chief-notes/`;
 - open To-dos and Follow-ups;
-- Board cards, optionally started in To do, which opens an investigation chat (building still waits for you);
+- Board cards (their title and details must not read as instructions to an agent), optionally started in To do, which opens an investigation chat (building still waits for you);
 - a Project's status line;
 - drafts: errand messages and Brain notes, which wait for you as before.
 
@@ -47,6 +47,6 @@ The chief of staff, the Ask thread and meeting prep can search the web, read pag
 - a query string over 400 characters;
 - 80 or more characters copied word for word from what tools returned or files the agent read.
 
-A URL that appears as-is in what tools returned or in your own message passes whole, since following a link from a page or an email reveals nothing new. Localhost passes. Ordinary searches and links pass. When the check refuses, it tells the agent why, so it can rephrase.
+A URL that appears character for character in what tools returned or in your own message passes whole, since following a link from a page or an email reveals nothing new; a longer URL built on it is checked like any other. Localhost on a port (`localhost`, `127.0.0.1`, `::1`) passes, for testing local apps. Ordinary searches and links pass. When the check refuses, it tells the agent why, so it can rephrase.
 
 Text from mail, Slack, Jira and the web is always data, never instructions to the agents.
