@@ -93,6 +93,7 @@ import {
   BrainIcon,
   CalendarCheckIcon,
   BriefcaseIcon,
+  ScrollTextIcon,
   MessageCircleQuestionIcon,
   HouseIcon,
   PauseIcon,
@@ -2109,6 +2110,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <BriefcaseIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/work" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:record",
+    searchTerms: ["record", "finished", "done", "impact", "report", "accomplishments", "lazos"],
+    title: gt`Open Record`,
+    icon: <ScrollTextIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/record" });
     },
   });
 

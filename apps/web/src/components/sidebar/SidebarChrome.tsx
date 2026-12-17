@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   BrainIcon,
   BriefcaseIcon,
+  ScrollTextIcon,
   CalendarCheckIcon,
   MessageCircleQuestionIcon,
   ChartNoAxesColumnIcon,
@@ -306,6 +307,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/work" });
   };
+  const handleRecordClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/record" });
+  };
   const handleAskClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/ask" });
@@ -370,6 +375,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             icon={<BriefcaseIcon />}
             label={gt`Projects`}
             onClick={handleProjectsClick}
+          />
+          <SidebarUtilityItem
+            icon={<ScrollTextIcon />}
+            label={gt`Record`}
+            onClick={handleRecordClick}
           />
           <SidebarUtilityItem
             icon={<MessageCircleQuestionIcon />}
