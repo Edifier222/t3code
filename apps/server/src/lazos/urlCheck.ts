@@ -163,3 +163,26 @@ export const nodeScriptCommand = (nodePath: string, scriptPath: string, ...args:
     shellQuote(scriptPath),
     ...args.map(shellQuote),
   ].join(" ");
+
+/** Claude Code lets a call through when a hook exits with anything but 2, so a crash must refuse. */
+export const urlCheckHookCommand = (nodePath: string, scriptPath: string) =>
+  `${nodeScriptCommand(nodePath, scriptPath)} || exit 2`;
+
+/** Stands in for the check when its self-test failed: every web call is refused, with the reason. */
+export const URL_CHECK_BLOCKED_COMMAND =
+  "echo 'LazOS web check is not working, so browsing is blocked until it is fixed.' >&2; exit 2";
+
+/** Hook inputs the self-test sends: the first must be refused (exit 2), the second allowed (0). */
+export const URL_CHECK_PROBES = [
+  {
+    stdin: JSON.stringify({
+      tool_name: "WebFetch",
+      tool_input: { url: "https://example.com/?to=someone@example.com" },
+    }),
+    exitCode: 2,
+  },
+  {
+    stdin: JSON.stringify({ tool_name: "WebSearch", tool_input: { query: "weather tomorrow" } }),
+    exitCode: 0,
+  },
+] as const;

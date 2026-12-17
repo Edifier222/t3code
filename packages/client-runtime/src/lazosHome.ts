@@ -26,6 +26,7 @@ import {
   launchesByThread,
   type PromotionSuggestion,
   promotionSuggestions,
+  type WebCheckProblem,
 } from "@t3tools/shared/lazosControl";
 import type { BrainProposal } from "@t3tools/shared/lazosBrain";
 import type { LazosLearningView, LearningRule } from "@t3tools/shared/lazosLearning";
@@ -232,6 +233,12 @@ export type NeedsYouItem =
       readonly reason: string;
     }
   | {
+      readonly kind: "web-check";
+      readonly key: string;
+      readonly at: string;
+      readonly reason: string;
+    }
+  | {
       readonly kind: "usage-limit";
       readonly key: string;
       readonly at: string;
@@ -250,6 +257,7 @@ export function needsAnswer(item: NeedsYouItem): boolean {
     item.kind !== "usage-limit" &&
     item.kind !== "job-failing" &&
     item.kind !== "judge-unavailable" &&
+    item.kind !== "web-check" &&
     item.kind !== "project-late" &&
     item.kind !== "watch-flags" &&
     item.kind !== "recall-drop"
@@ -267,6 +275,7 @@ function urgency(item: NeedsYouItem): number {
     case "usage-limit":
     case "job-failing":
     case "judge-unavailable":
+    case "web-check":
     case "promotion":
     case "errand-replied":
     case "project-late":
@@ -328,6 +337,8 @@ export interface HomeSources {
   readonly ask?: AskFile | null;
   /** Projects and sprint Watches, lateness counted on the server's day; `null` while loading. */
   readonly projects?: ProjectsView | null;
+  /** Why the agents' browsing is blocked, from `web-check.json`; `null` when it works. */
+  readonly webCheck?: WebCheckProblem | null;
 }
 
 /** Why a LazOS thread ran: its launch entry, or for an older send, the approval on the reply. */
@@ -432,6 +443,15 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
       key: `judge-unavailable:${unavailable.at}`,
       at: unavailable.at,
       reason: unavailable.reason,
+    });
+
+  // The agents' URL check failed its self-test, so the server blocked their browsing.
+  if (sources.webCheck != null)
+    items.push({
+      kind: "web-check",
+      key: `web-check:${sources.webCheck.at}`,
+      at: sources.webCheck.at,
+      reason: sources.webCheck.reason,
     });
 
   for (const card of board === null ? [] : liveCards(board)) {

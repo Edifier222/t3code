@@ -18,6 +18,16 @@ export const BACKUPS_DIR_NAME = "lazos-backups";
 export const BACKUPS_KEEP = 14;
 /** Approvals in a row, unchanged, before Home suggests letting the kind run without asking. */
 export const PROMOTION_STREAK = 5;
+/** Present while the agents' URL check failed its self-test, so their browsing is blocked. */
+export const WEB_CHECK_FILE_NAME = "web-check.json";
+
+const WebCheckProblem = Schema.Struct({ at: Schema.String, reason: Schema.String });
+export type WebCheckProblem = typeof WebCheckProblem.Type;
+const decodeWebCheck = Schema.decodeUnknownOption(Schema.fromJsonString(WebCheckProblem));
+export const parseWebCheckFile = (contents: string): WebCheckProblem | null =>
+  Option.getOrNull(decodeWebCheck(contents));
+export const serializeWebCheckFile = (problem: WebCheckProblem) => `${JSON.stringify(problem)}\n`;
+
 /** Each ledger keeps this many lines when it is rewritten. */
 export const LEDGER_KEEP = 500;
 

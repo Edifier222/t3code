@@ -858,6 +858,23 @@ function NeedsYouRow({
           <span className="line-clamp-2 text-xs text-muted-foreground">{item.reason}</span>
         </Row>
       );
+    case "web-check":
+      return (
+        <Row
+          source={gt`Agents`}
+          title={gt`Web check not working: browsing is blocked until fixed`}
+          age={age}
+          actions={doneButton}
+        >
+          <span className="text-xs text-muted-foreground">
+            <T>
+              Agents can't search the web or browse until the check works. Restart LazOS after
+              fixing it.
+            </T>
+          </span>
+          <span className="line-clamp-2 text-xs text-muted-foreground">{item.reason}</span>
+        </Row>
+      );
     case "usage-limit": {
       const count = item.threads.length;
       return (

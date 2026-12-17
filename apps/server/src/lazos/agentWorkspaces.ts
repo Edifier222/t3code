@@ -525,8 +525,8 @@ const ROLE_TOOLS: Record<
     readonly executes?: ReadonlyArray<LazosGateKind>;
     /** Every connector tool besides `others` is denied, not asked. */
     readonly closed?: true;
-    /** Web search, web pages and T3's browser, each request checked by the URL check hook. */
-    readonly browses?: true;
+    /** No web search, web pages or T3 browser: roles that only send or judge have no use for them. */
+    readonly offline?: true;
   }
 > = {
   inbox: {
@@ -539,6 +539,7 @@ const ROLE_TOOLS: Record<
     allowed: ["get_thread", "get_message", "reply", "update_message_labels"],
     t3: ["lazos_reply_send_report"],
     executes: ["email"],
+    offline: true,
   },
   // An errand's new email, which the person approved: it can send one, and read nothing.
   "errand-send": {
@@ -546,6 +547,7 @@ const ROLE_TOOLS: Record<
     allowed: ["send_message"],
     t3: ["lazos_reply_send_report"],
     executes: ["email"],
+    offline: true,
   },
   "slack-inbox": {
     connector: "slack",
@@ -566,6 +568,7 @@ const ROLE_TOOLS: Record<
     allowed: ["slack_send_message"],
     t3: ["lazos_reply_send_report"],
     executes: ["slack-message"],
+    offline: true,
   },
   // Same as slack-send, but it can only save to the person's drafts, never post.
   "slack-draft": {
@@ -573,6 +576,7 @@ const ROLE_TOOLS: Record<
     allowed: ["slack_send_message_draft"],
     t3: ["lazos_reply_send_report"],
     executes: [],
+    offline: true,
   },
   // Rewrites one draft from its brief alone: no mail, no Slack, and it can change only that draft.
   polish: {
@@ -591,7 +595,6 @@ const ROLE_TOOLS: Record<
     connector: null,
     allowed: [],
     t3: [],
-    browses: true,
     others: [
       "mcp__claude_ai_Google_Calendar__get_event",
       "mcp__claude_ai_Google_Calendar__list_events",
@@ -643,7 +646,6 @@ const ROLE_TOOLS: Record<
     ],
     others: ASK_READS,
     closed: true,
-    browses: true,
   },
   // Reads the watched sprints in Jira and reports them; it can change nothing anywhere.
   "sprint-watch": {
@@ -668,6 +670,7 @@ const ROLE_TOOLS: Record<
     allowed: [],
     t3: ["t3_submit_output"],
     closed: true,
+    offline: true,
   },
   // Reads recent LazOS activity and only proposes Brain notes for the person's review; it reads no
   // connector and can change nothing.
@@ -723,13 +726,12 @@ const ROLE_TOOLS: Record<
       ...ASK_READS,
     ],
     closed: true,
-    browses: true,
   },
 };
 
 const BUILTIN_DENIED = ["Bash", "Write", "Edit", "NotebookEdit", "Task", "Agent"];
 
-/** Web search and page reading: denied unless a role browses, behind the URL check hook. */
+/** Web search and page reading: every role but the offline ones, behind the URL check hook. */
 const WEB_TOOLS = ["WebFetch", "WebSearch"];
 
 /**
@@ -851,9 +853,9 @@ export function lazosAgentSettings(
   /** The URL check hook's command. Without it no role gets the web or the browser. */
   urlCheckCommand?: string,
 ): LazosAgentSettings {
-  const { connector, allowed, t3: t3Allowed, others = [], closed, browses } = ROLE_TOOLS[role];
+  const { connector, allowed, t3: t3Allowed, others = [], closed, offline } = ROLE_TOOLS[role];
   const name = connector === "gmail" ? gmail : slack;
-  const browser = browses === true && urlCheckCommand !== undefined ? BROWSER_TOOLS : [];
+  const browser = offline !== true && urlCheckCommand !== undefined ? BROWSER_TOOLS : [];
   const t3Tools = [...t3Allowed, ...browser];
   const reads = [...allowed.map(name), ...others];
   // A connector the role reads from loses only its other tools; one it never reads is denied whole.

@@ -16,7 +16,13 @@ import {
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
-import { GATES_FILE_NAME, type GateRules, type LazosGateKind } from "@t3tools/shared/lazosControl";
+import {
+  GATES_FILE_NAME,
+  type GateRules,
+  type LazosGateKind,
+  serializeWebCheckFile,
+  WEB_CHECK_FILE_NAME,
+} from "@t3tools/shared/lazosControl";
 import {
   ABOUT_ME_FILE_NAME,
   sendingReady,
@@ -51,6 +57,7 @@ import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -99,7 +106,13 @@ import {
 } from "./schedulerUpkeep.ts";
 import * as SchedulerUpkeepService from "./SchedulerUpkeepService.ts";
 import { buildChiefPrompt, CHIEF_INTERVAL_MS, CHIEF_TASK_TITLE } from "./chiefPrompts.ts";
-import { buildUrlCheckScript, nodeScriptCommand, URL_CHECK_FILE_NAME } from "./urlCheck.ts";
+import {
+  buildUrlCheckScript,
+  URL_CHECK_BLOCKED_COMMAND,
+  URL_CHECK_FILE_NAME,
+  URL_CHECK_PROBES,
+  urlCheckHookCommand,
+} from "./urlCheck.ts";
 import {
   buildProjectsReviewPrompt,
   buildSprintWatchPrompt,
@@ -234,6 +247,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const upkeep = yield* SchedulerUpkeepService.SchedulerUpkeepService;
   const control = yield* LazosControlService.LazosControlService;
+  const processes = yield* ProcessRunner.ProcessRunner;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const ask = yield* AskService.AskService;
   const roots = askRoots(NodeOS.homedir());
@@ -322,18 +336,50 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  /** The hook browsing roles run before each web request; see `urlCheck.ts`. */
+  /**
+   * The hook browsing roles run before each web request; see `urlCheck.ts`. Once per server start
+   * it is tried on a request it must refuse and one it must allow; if either answer is wrong, every
+   * web call is refused and `web-check.json` puts the reason on Home until a restart passes.
+   */
   const urlCheckPath = path.join(config.lazosDir, UPKEEP_DIR, URL_CHECK_FILE_NAME);
-  const installUrlCheck = fs
-    .makeDirectory(path.dirname(urlCheckPath), { recursive: true })
-    .pipe(
-      Effect.andThen(
-        writeFileStringAtomically({ filePath: urlCheckPath, contents: buildUrlCheckScript() }).pipe(
-          Effect.provide(context),
-        ),
-      ),
-      Effect.as(nodeScriptCommand(process.execPath, urlCheckPath)),
-    );
+  const webCheckPath = path.join(config.lazosDir, WEB_CHECK_FILE_NAME);
+  const installUrlCheck = yield* Effect.cached(
+    Effect.gen(function* () {
+      yield* fs.makeDirectory(path.dirname(urlCheckPath), { recursive: true });
+      yield* writeFileStringAtomically({
+        filePath: urlCheckPath,
+        contents: buildUrlCheckScript(),
+      }).pipe(Effect.provide(context));
+      const command = urlCheckHookCommand(process.execPath, urlCheckPath);
+      const wrong = yield* Effect.findFirst(URL_CHECK_PROBES, (probe) =>
+        processes
+          .run({
+            command: "/bin/sh",
+            args: ["-c", command],
+            stdin: probe.stdin,
+            timeout: "30 seconds",
+          })
+          .pipe(
+            Effect.map((result) => result.code !== probe.exitCode),
+            Effect.orElseSucceed(() => true),
+          ),
+      );
+      if (Option.isNone(wrong)) {
+        yield* fs.remove(webCheckPath, { force: true });
+        return command;
+      }
+      const reason =
+        wrong.value.exitCode === 2
+          ? "The web check let through a request it must refuse."
+          : "The web check couldn't run.";
+      yield* Effect.logWarning("LazOS blocked agent browsing: its URL check failed", { reason });
+      yield* writeFileStringAtomically({
+        filePath: webCheckPath,
+        contents: serializeWebCheckFile({ at: DateTime.formatIso(yield* DateTime.now), reason }),
+      }).pipe(Effect.provide(context));
+      return URL_CHECK_BLOCKED_COMMAND;
+    }),
+  );
 
   /** (Re)writes each role's folder, its Claude permission rules and its copy of the profile. */
   const writeAgentWorkspaces = Effect.flatMap(
@@ -795,16 +841,28 @@ const make = Effect.gen(function* () {
     if (current.gmail === undefined && current.slack === undefined) return;
     const jobs = SchedulerUpkeepService.jobsByTask(current);
     const { tasks } = yield* scheduledTasks.list().pipe(Effect.mapError(taskError("proactive")));
+    const prepTaskId = current.meetingPrep?.scheduledTaskId;
+    let prepOn = false;
     for (const task of tasks) {
-      const untouched =
-        !task.enabled && task.lastRunAt === null && task.updatedAt === task.createdAt;
-      if (!jobs.has(task.id) || !untouched || task.schedule.type === "once") continue;
+      if (!jobs.has(task.id) || task.enabled || task.lastRunAt !== null) continue;
+      // Meeting prep re-places its one task before each meeting, so a never-run task counts as
+      // untouched; it was off by default before.
+      if (task.id === prepTaskId) {
+        if (current.meetingPrep?.enabled === true) continue;
+        prepOn = true;
+      } else if (task.updatedAt !== task.createdAt || task.schedule.type === "once") continue;
       yield* scheduledTasks
         .setEnabled({ id: task.id, enabled: true })
         .pipe(Effect.mapError(taskError(task.title)));
     }
     const latest = (yield* readConfig) ?? current;
-    yield* saveConfig({ ...latest, proactiveSince: DateTime.formatIso(yield* DateTime.now) });
+    yield* saveConfig({
+      ...latest,
+      ...(prepOn && latest.meetingPrep !== undefined
+        ? { meetingPrep: { ...latest.meetingPrep, enabled: true } }
+        : {}),
+      proactiveSince: DateTime.formatIso(yield* DateTime.now),
+    });
   });
 
   /** The proactive jobs, made once a source is set up. */
@@ -1283,4 +1341,5 @@ const make = Effect.gen(function* () {
 export const layer = Layer.effect(LazosAgentsService, make).pipe(
   Layer.provideMerge(SchedulerUpkeepService.layer),
   Layer.provideMerge(LazosControlService.layer),
+  Layer.provide(ProcessRunner.layer),
 );

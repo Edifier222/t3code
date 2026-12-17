@@ -130,7 +130,7 @@ export function GatesPanel({
         </span>
         <span className="text-muted-foreground">
           <T>
-            The chief of staff, Ask and meeting prep can browse. A check refuses any request that
+            Every agent that reads or researches can browse. A check refuses any request that
             carries an email address, a long code or a passage copied from what they read.
           </T>
         </span>

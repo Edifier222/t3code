@@ -14543,7 +14543,7 @@
   "53b4eb0ad90c99d2": "Autonomia: działa w LazOS, pyta przed czymkolwiek na zewnątrz",
   "5a42061e28d937d6": "Samodzielnie agenci czytają i badają (web, przeglądarka, poczta, Slack, Jira, kod), zapisują notatki przygotowawcze, dodają zadania, follow-upy i karty na tablicy, rozpoczynają analizy i aktualizują linie statusu projektów. Każda akcja pojawia się na stronie głównej z opcją Cofnij.",
   "c7023af38d2d0d4e": "Czeka na Ciebie: wysyłki e-maili i wiadomości Slack, posty, komentarze w Jira i PR, przejścia w Jira, zaproszenia w kalendarzu, pushe i edycje zewnętrznych dokumentów, zgodnie z ustawieniami poniżej.",
-  "a5295e330430fb29": "Szef sztabu, Ask i przygotowanie spotkań mogą przeglądać sieć. Kontrola odrzuca każde żądanie zawierające adres e-mail, długi kod lub fragment skopiowany z tego, co przeczytały.",
+  "4f62554ecd451b0e": "Każdy agent, który czyta lub bada, może przeglądać sieć. Kontrola odrzuca każde żądanie zawierające adres e-mail, długi kod lub fragment skopiowany z tego, co przeczytał.",
   "89f59ecc9026ac66": "Uruchamiaj: bez pytania. Zatwierdzaj: zatwierdzasz każdą akcję. Tylko szkic: agenci mogą ją tylko przygotować. LazOS zapisuje to w regułach Claude każdego folderu agenta, więc Claude je egzekwuje.",
   "19fa453d5608e2e2": "Nie można odczytać gates.json, więc do czasu poprawy obowiązują ustawienia domyślne.",
   "a80266311af3aabe": "Trafia do osoby: zawsze wymaga Twojej zgody.",
@@ -14704,6 +14704,8 @@
     ]
   ],
   "e46bf23de9774b1b": "Sędzia celu niedostępny",
+  "ee4d104c54e60bd3": "Agenci",
+  "e33c2d21ec76d3e1": "Kontrola sieci nie działa: przeglądanie jest zablokowane do czasu naprawy",
   "73ed5bc2101d3130": [
     [
       "count",
@@ -14763,6 +14765,7 @@
   "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
   "e39a57514be028e9": "Przegląd",
   "be3090b1bdfa96e8": "Sędzia nie mógł działać, więc ukończone kroki przeszły dalej bez sprawdzenia.",
+  "bfedbc10b80c30ff": "Agenci nie mogą wyszukiwać w sieci ani przeglądać, dopóki kontrola nie działa. Po naprawie uruchom LazOS ponownie.",
   "ed9036bba5a2e75b": "Otwórz użycie",
   "2803195059fa2d83": "Zadanie",
   "55c16b90d148827c": "Uruchomienia",
@@ -15227,7 +15230,6 @@
   "c3d8d2c3bec5635f": "Skonfiguruj",
   "5efc72c86adec3f5": "To połączenie nie może sterować terminalami.",
   "441292fac46ad155": "To połączenie nie może zarządzać agentami.",
-  "ee4d104c54e60bd3": "Agenci",
   "179565d65b7426ab": "Dodaj więcej agentów",
   "df94c015517e1027": "Skonfiguruj agenta",
   "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",

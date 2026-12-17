@@ -139,10 +139,9 @@ const make = Effect.gen(function* () {
           ticket: "",
           agent: action.agent ?? null,
           effort: "medium",
-          // Its agents ask before anything outside their allowlist, such as a push.
-          plan: true,
+          plan: false,
           baseBranch: "",
-          runtimeMode: "approval-required",
+          runtimeMode: "auto",
           runs: [],
           autoKey: "",
           createdAt: stamp,

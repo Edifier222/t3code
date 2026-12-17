@@ -13407,7 +13407,7 @@
   "53b4eb0ad90c99d2": "Autonomi: agerar inom LazOS, frågar före allt utanför",
   "5a42061e28d937d6": "På egen hand läser och researchar agenter (webb, webbläsare, mejl, Slack, Jira, kod), sparar förberedande anteckningar, lägger till att göra, uppföljningar och tavelkort, startar utredningar och uppdaterar projektens statusrader. Allt visas på Hem med Ångra.",
   "c7023af38d2d0d4e": "Väntar på dig: mejl- och Slack-utskick, inlägg, Jira- och PR-kommentarer, Jira-övergångar, kalenderinbjudningar, pushar och ändringar i externa dokument, enligt inställningarna nedan.",
-  "a5295e330430fb29": "Stabschefen, Ask och mötesförberedelser kan surfa. En kontroll avvisar varje förfrågan som innehåller en e-postadress, en lång kod eller ett stycke kopierat från det de läst.",
+  "4f62554ecd451b0e": "Alla agenter som läser eller researchar kan surfa. En kontroll avvisar varje förfrågan som innehåller en e-postadress, en lång kod eller ett stycke kopierat från det de läst.",
   "89f59ecc9026ac66": "Kör: ingen fråga. Godkänn: du godkänner varje gång. Endast utkast: agenter får bara förbereda. LazOS skriver in detta i varje agentmapps Claude-regler, så Claude upprätthåller dem.",
   "19fa453d5608e2e2": "gates.json kan inte läsas, så standardvärdena gäller tills den är rättad.",
   "a80266311af3aabe": "Når en person: kräver alltid ditt godkännande.",
@@ -13554,6 +13554,8 @@
     ]
   ],
   "e46bf23de9774b1b": "Måldomaren är inte tillgänglig",
+  "ee4d104c54e60bd3": "Agenter",
+  "e33c2d21ec76d3e1": "Webbkontrollen fungerar inte: surfning är blockerad tills den är åtgärdad",
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13611,6 +13613,7 @@
   "df91c0394c6d91d3": "Öppna schemalagda uppgifter",
   "e39a57514be028e9": "Granska",
   "be3090b1bdfa96e8": "Domaren kunde inte köras, så färdiga steg gick vidare utan kontroll.",
+  "bfedbc10b80c30ff": "Agenter kan inte söka på webben eller surfa förrän kontrollen fungerar. Starta om LazOS när den är åtgärdad.",
   "ed9036bba5a2e75b": "Öppna användning",
   "2803195059fa2d83": "Jobb",
   "55c16b90d148827c": "Körningar",
@@ -14056,7 +14059,6 @@
   "c3d8d2c3bec5635f": "Konfigurera",
   "5efc72c86adec3f5": "Den här anslutningen kan inte styra terminaler.",
   "441292fac46ad155": "Den här anslutningen kan inte hantera agenter.",
-  "ee4d104c54e60bd3": "Agenter",
   "179565d65b7426ab": "Lägg till fler agenter",
   "df94c015517e1027": "Konfigurera en agent",
   "1f8486f9b5a75976": "Det gick inte att spara användningsåtkomsten",

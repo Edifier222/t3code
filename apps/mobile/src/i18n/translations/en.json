@@ -11660,6 +11660,7 @@
   "0f0be0bf7f198c6a": [["name"], " answered your errand"],
   "75b18404095ea869": [["count"], " answers ready"],
   "6930849f9c7cbcdc": "The goal judge can't run",
+  "e33c2d21ec76d3e1": "Web check not working: browsing is blocked until fixed",
   "ff19469baf56a0ac": "Agents hit a plan limit",
   "3b67c3edcd748508": [["count"], " threads are waiting for the limit to reset"],
   "8ba65ed6b6068fb4": "Couldn't save the review. Try again.",

@@ -7,6 +7,8 @@ import {
   parseApprovalsFile,
   parseGatesFile,
   parseLaunchesFile,
+  parseWebCheckFile,
+  WEB_CHECK_FILE_NAME,
 } from "@t3tools/shared/lazosControl";
 import { parseRunsFile, RUNS_FILE_NAME } from "@t3tools/shared/lazosRuns";
 import { pendingProposals } from "@t3tools/shared/lazosToday";
@@ -54,6 +56,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
   const gatesText = usePolledFile(environmentId, gatesPath);
   const approvalsText = usePolledFile(environmentId, lazosPath(APPROVALS_FILE_NAME));
   const launchesText = usePolledFile(environmentId, lazosPath(LAUNCHES_FILE_NAME));
+  const webCheckText = usePolledFile(environmentId, lazosPath(WEB_CHECK_FILE_NAME));
   const repliesText = usePolledFile(environmentId, repliesPath);
   const boardText = usePolledFile(
     environmentId,
@@ -98,6 +101,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     todayProposals: today.data === null ? null : pendingProposals(today.data),
     ask: ask.data,
     projects: projects.data,
+    webCheck: typeof webCheckText === "string" ? parseWebCheckFile(webCheckText) : null,
   };
   const done = new Set(doneKeys);
   const markDone = (key: string) =>

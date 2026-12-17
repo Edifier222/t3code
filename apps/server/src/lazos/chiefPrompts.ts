@@ -110,7 +110,7 @@ export function buildChiefPrompt(): string {
     "- Research first: web search, web pages, the built-in browser (`preview_*`), Jira, the wiki, Redshift, mail, Slack, Calendar, Granola, the code under ~/work. Reads are always fine.",
     "- `note`: a prep doc or briefing saved under the LazOS folder, such as meeting prep with who attends, open items and what to raise.",
     "- `todo`: an open To-do or Follow-up (a request to the person, a promise either way, with a due day).",
-    "- `card`: a Board card with a deliverable, in the T3 project it belongs to (`t3_project_list`). `start: true` puts it in To do, which starts an investigation chat; building waits for the person.",
+    "- `card`: a Board card with a deliverable, in the T3 project it belongs to (`t3_project_list`). `start: true` puts it in To do, where its agent starts the work in its own worktree; pushing, PRs and PR comments wait for the person.",
     "- `status`: a Project's one status line, when its state clearly changed.",
     "- Drafts: `lazos_errand_create` drafts a message to someone; it waits in Replies for the person's Send. `lazos_brain_propose` proposes a Brain note.",
     "",

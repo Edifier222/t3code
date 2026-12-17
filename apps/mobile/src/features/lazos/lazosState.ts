@@ -18,6 +18,8 @@ import {
   parseApprovalsFile,
   parseGatesFile,
   parseLaunchesFile,
+  parseWebCheckFile,
+  WEB_CHECK_FILE_NAME,
 } from "@t3tools/shared/lazosControl";
 import { parseRunsFile, RUNS_FILE_NAME } from "@t3tools/shared/lazosRuns";
 import { pendingProposals } from "@t3tools/shared/lazosToday";
@@ -201,6 +203,7 @@ export function useLazosHome() {
   const gatesText = useLazosFile(environmentId, file(GATES_FILE_NAME));
   const approvalsText = useLazosFile(environmentId, file(APPROVALS_FILE_NAME));
   const launchesText = useLazosFile(environmentId, file(LAUNCHES_FILE_NAME));
+  const webCheckText = useLazosFile(environmentId, file(WEB_CHECK_FILE_NAME));
   const boardText = useLazosFile(environmentId, server === null ? null : boardPath(server));
   const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const target = environmentId === null ? null : { environmentId, input: {} };
@@ -227,6 +230,7 @@ export function useLazosHome() {
     todayProposals: today.data === null ? null : pendingProposals(today.data),
     ask: ask.data,
     projects: projects.data,
+    webCheck: typeof webCheckText === "string" ? parseWebCheckFile(webCheckText) : null,
   };
   return {
     server,

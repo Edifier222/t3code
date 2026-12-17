@@ -11865,6 +11865,7 @@
   "0f0be0bf7f198c6a": [["name"], " respondió a tu encargo"],
   "75b18404095ea869": [["count"], " respuestas listas"],
   "6930849f9c7cbcdc": "El evaluador de objetivos no puede ejecutarse",
+  "e33c2d21ec76d3e1": "La comprobación web no funciona: la navegación está bloqueada hasta que se arregle",
   "ff19469baf56a0ac": "Los agentes alcanzaron un límite del plan",
   "3b67c3edcd748508": [["count"], " hilos esperan a que se restablezca el límite"],
   "8ba65ed6b6068fb4": "No se pudo guardar la revisión. Inténtalo de nuevo.",

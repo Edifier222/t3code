@@ -1,8 +1,19 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The wrapper test runs the hook through a real shell, as Claude Code does.
 import { DEFAULT_GATES } from "@t3tools/shared/lazosControl";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { askRoots, LAZOS_AGENT_ROLES, lazosAgentSettings } from "./agentWorkspaces.ts";
-import { URL_CHECK_CORE } from "./urlCheck.ts";
+import {
+  buildUrlCheckScript,
+  URL_CHECK_BLOCKED_COMMAND,
+  URL_CHECK_CORE,
+  URL_CHECK_PROBES,
+  urlCheckHookCommand,
+} from "./urlCheck.ts";
 
 type Seen = { readonly data: string; readonly urls: ReadonlySet<string> };
 const { checkRequest, seenText } = new Function(
@@ -110,11 +121,13 @@ it("refuses emails, opaque blobs and copied passages, and says why", () => {
   ).toMatch(/word for word/);
 });
 
-it("gives browsing roles the web and the browser behind the hook, and no one else", () => {
+it("gives every reading role the web and the browser behind the hook, and none to senders", () => {
   const command = "lazos-url-check";
   for (const role of LAZOS_AGENT_ROLES) {
     const settings = lazosAgentSettings(role, DEFAULT_GATES, askRoots("/home/me"), command);
-    const browses = ["chief", "ask", "meeting-prep"].includes(role);
+    const browses = !["send", "errand-send", "slack-send", "slack-draft", "board-judge"].includes(
+      role,
+    );
     const { allow, deny } = settings.permissions;
     expect(allow.includes("WebFetch"), role).toBe(browses);
     expect(allow.includes("mcp__t3-code__preview_navigate"), role).toBe(browses);
@@ -126,4 +139,26 @@ it("gives browsing roles the web and the browser behind the hook, and no one els
   }
   // Without the hook's command, nobody browses.
   expect(lazosAgentSettings("chief").permissions.deny).toContain("WebFetch");
+});
+
+it("fails closed: a crash or a missing Node refuses the call, and the probes get the right answers", () => {
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "lazos-url-check-"));
+  try {
+    const script = NodePath.join(dir, "check.mjs");
+    NodeFS.writeFileSync(script, buildUrlCheckScript());
+    const crash = NodePath.join(dir, "crash.mjs");
+    NodeFS.writeFileSync(crash, "throw new Error('boom');");
+    const exitOf = (command: string, stdin: string) =>
+      NodeChildProcess.spawnSync("/bin/sh", ["-c", command], { input: stdin }).status;
+    for (const probe of URL_CHECK_PROBES)
+      expect(exitOf(urlCheckHookCommand(process.execPath, script), probe.stdin)).toBe(
+        probe.exitCode,
+      );
+    const allowed = URL_CHECK_PROBES[1].stdin;
+    expect(exitOf(urlCheckHookCommand(process.execPath, crash), allowed)).toBe(2);
+    expect(exitOf(urlCheckHookCommand(NodePath.join(dir, "no-node"), script), allowed)).toBe(2);
+    expect(exitOf(URL_CHECK_BLOCKED_COMMAND, allowed)).toBe(2);
+  } finally {
+    NodeFS.rmSync(dir, { recursive: true, force: true });
+  }
 });

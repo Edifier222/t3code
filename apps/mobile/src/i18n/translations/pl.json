@@ -12869,6 +12869,7 @@
   "0f0be0bf7f198c6a": [["name"], " odpowiada na Twoje zlecenie"],
   "75b18404095ea869": ["Gotowe odpowiedzi: ", ["count"]],
   "6930849f9c7cbcdc": "Sędzia celów nie może działać",
+  "e33c2d21ec76d3e1": "Kontrola sieci nie działa: przeglądanie jest zablokowane do czasu naprawy",
   "ff19469baf56a0ac": "Agenci osiągnęli limit planu",
   "3b67c3edcd748508": ["Wątki czekające na reset limitu: ", ["count"]],
   "8ba65ed6b6068fb4": "Nie udało się zapisać przeglądu. Spróbuj ponownie.",

@@ -13495,7 +13495,7 @@
   "53b4eb0ad90c99d2": "Autonomia: age dentro do LazOS e pergunta antes de qualquer coisa fora dele",
   "5a42061e28d937d6": "Por conta própria, os agentes leem e pesquisam (web, navegador, e-mail, Slack, Jira, código), salvam notas de preparação, adicionam tarefas, acompanhamentos e cartões do quadro, iniciam investigações e atualizam as linhas de status dos projetos. Cada ação aparece no Início com Desfazer.",
   "c7023af38d2d0d4e": "Aguardando você: envios de e-mail e Slack, publicações, comentários no Jira e em PRs, transições no Jira, convites de calendário, pushes e edições em documentos externos, conforme definido abaixo.",
-  "a5295e330430fb29": "O chefe de gabinete, o Ask e a preparação de reuniões podem navegar. Uma verificação recusa qualquer requisição que contenha um endereço de e-mail, um código longo ou um trecho copiado do que leram.",
+  "4f62554ecd451b0e": "Todo agente que lê ou pesquisa pode navegar. Uma verificação recusa qualquer requisição que contenha um endereço de e-mail, um código longo ou um trecho copiado do que leu.",
   "89f59ecc9026ac66": "Executar: sem perguntar. Aprovar: você aprova cada uma. Somente rascunho: os agentes só podem prepará-la. O LazOS grava isso nas regras do Claude de cada pasta de agente, então o Claude as aplica.",
   "19fa453d5608e2e2": "Não é possível ler gates.json; os padrões valem até que seja corrigido.",
   "a80266311af3aabe": "Chega a uma pessoa: sempre precisa da sua aprovação.",
@@ -13643,6 +13643,8 @@
     ]
   ],
   "e46bf23de9774b1b": "Juiz de objetivo indisponível",
+  "ee4d104c54e60bd3": "Agentes",
+  "e33c2d21ec76d3e1": "A verificação web não está funcionando: a navegação fica bloqueada até ser corrigida",
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13700,6 +13702,7 @@
   "df91c0394c6d91d3": "Abrir tarefas agendadas",
   "e39a57514be028e9": "Revisar",
   "be3090b1bdfa96e8": "O juiz não pôde ser executado, então as etapas concluídas avançaram sem verificação.",
+  "bfedbc10b80c30ff": "Os agentes não podem pesquisar na web nem navegar até a verificação funcionar. Reinicie o LazOS depois de corrigi-la.",
   "ed9036bba5a2e75b": "Abrir uso",
   "2803195059fa2d83": "Tarefa",
   "55c16b90d148827c": "Execuções",
@@ -14156,7 +14159,6 @@
   "c3d8d2c3bec5635f": "Configurar",
   "5efc72c86adec3f5": "Esta conexão não pode controlar terminais.",
   "441292fac46ad155": "Esta conexão não pode gerenciar agentes.",
-  "ee4d104c54e60bd3": "Agentes",
   "179565d65b7426ab": "Adicionar mais agentes",
   "df94c015517e1027": "Configurar um agente",
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",

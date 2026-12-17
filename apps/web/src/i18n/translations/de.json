@@ -13573,7 +13573,7 @@
   "53b4eb0ad90c99d2": "Autonomie: handelt innerhalb von LazOS, fragt vor allem außerhalb",
   "5a42061e28d937d6": "Selbstständig lesen und recherchieren Agenten (Web, Browser, Mail, Slack, Jira, Code), speichern Vorbereitungsnotizen, fügen To-dos, Follow-ups und Board-Karten hinzu, starten Untersuchungen und aktualisieren Projekt-Statuszeilen. Alles erscheint auf der Startseite mit Rückgängig.",
   "c7023af38d2d0d4e": "Wartet auf dich: E-Mail- und Slack-Nachrichten, Beiträge, Jira- und PR-Kommentare, Jira-Übergänge, Kalendereinladungen, Pushes und Änderungen an externen Dokumenten, wie unten eingestellt.",
-  "a5295e330430fb29": "Stabschef, Fragen und Meeting-Vorbereitung können im Web surfen. Eine Prüfung lehnt jede Anfrage ab, die eine E-Mail-Adresse, einen langen Code oder eine aus dem Gelesenen kopierte Passage enthält.",
+  "4f62554ecd451b0e": "Jeder Agent, der liest oder recherchiert, kann im Web surfen. Eine Prüfung lehnt jede Anfrage ab, die eine E-Mail-Adresse, einen langen Code oder eine aus dem Gelesenen kopierte Passage enthält.",
   "89f59ecc9026ac66": "Ausführen: ohne Nachfrage. Freigeben: du gibst jede einzeln frei. Nur Entwurf: Agenten dürfen sie nur vorbereiten. LazOS schreibt das in die Claude-Regeln jedes Agentenordners, damit Claude es durchsetzt.",
   "19fa453d5608e2e2": "gates.json kann nicht gelesen werden; bis zur Korrektur gelten die Standardwerte.",
   "a80266311af3aabe": "Erreicht eine Person: braucht immer deine Freigabe.",
@@ -13719,6 +13719,8 @@
     ]
   ],
   "e46bf23de9774b1b": "Zielprüfer nicht verfügbar",
+  "ee4d104c54e60bd3": "Agenten",
+  "e33c2d21ec76d3e1": "Webprüfung funktioniert nicht: Surfen ist bis zur Behebung blockiert",
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13776,6 +13778,7 @@
   "df91c0394c6d91d3": "Geplante Aufgaben öffnen",
   "e39a57514be028e9": "Review",
   "be3090b1bdfa96e8": "Der Prüfer konnte nicht laufen, daher gingen fertige Schritte ungeprüft weiter.",
+  "bfedbc10b80c30ff": "Agenten können erst im Web suchen oder surfen, wenn die Prüfung funktioniert. Starte LazOS nach der Behebung neu.",
   "ed9036bba5a2e75b": "Nutzung öffnen",
   "2803195059fa2d83": "Job",
   "55c16b90d148827c": "Läufe",
@@ -14240,7 +14243,6 @@
   "c3d8d2c3bec5635f": "Einrichten",
   "5efc72c86adec3f5": "Diese Verbindung kann keine Terminals steuern.",
   "441292fac46ad155": "Diese Verbindung kann keine Agenten verwalten.",
-  "ee4d104c54e60bd3": "Agenten",
   "179565d65b7426ab": "Weitere Agenten hinzufügen",
   "df94c015517e1027": "Einen Agenten einrichten",
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",

@@ -22,7 +22,7 @@ Anything that stays inside LazOS or only reads:
 - research: web search, web pages, T3's built-in browser, Jira, the wiki, Redshift, mail, Slack, Calendar, Granola and your code;
 - prep notes and briefings, saved under the LazOS folder in `chief-notes/`;
 - open To-dos and Follow-ups;
-- Board cards (their title and details must not read as instructions to an agent), optionally started in To do, which opens an investigation chat (building still waits for you);
+- Board cards (their title and details must not read as instructions to an agent), optionally started in To do, where its agent works in its own worktree like any card you start (pushing, opening a PR and PR comments still wait for you);
 - a Project's status line;
 - drafts: errand messages and Brain notes, which wait for you as before.
 
@@ -40,7 +40,7 @@ New setups get the look-around, meeting prep, sprint watch, Projects review, Bra
 
 ## Browsing and the URL check
 
-The chief of staff, the Ask thread and meeting prep can search the web, read pages and drive T3's built-in browser. Before each request, a check in the agent's folder refuses a URL, search or typed text that carries:
+Every LazOS agent that reads or researches (the chief of staff, Ask, meeting prep, the inbox and Slack readers, Today, Projects, sprint watch, Brain review and the rest) can search the web, read pages and drive T3's built-in browser. Only the agents that send an approved message, save a Slack draft or judge a Board card can't. Before each request, a check in the agent's folder refuses a URL, search or typed text that carries:
 
 - an email address;
 - a long opaque code: 32 or more URL-safe characters mixing letters and digits, or any run of 48 or more (hex up to 64 characters, such as a commit SHA, passes);
@@ -48,5 +48,7 @@ The chief of staff, the Ask thread and meeting prep can search the web, read pag
 - 80 or more characters copied word for word from what tools returned or files the agent read.
 
 A URL that appears character for character in what tools returned or in your own message passes whole, since following a link from a page or an email reveals nothing new; a longer URL built on it is checked like any other. Localhost on a port (`localhost`, `127.0.0.1`, `::1`) passes, for testing local apps. Ordinary searches and links pass. When the check refuses, it tells the agent why, so it can rephrase.
+
+The check fails closed: if it crashes or can't start, the request is refused. When LazOS starts, it tries the check on one request it must refuse and one it must allow. If either answer is wrong, every web request is refused and Home shows **Web check not working: browsing is blocked until fixed** until a restart passes the test.
 
 Text from mail, Slack, Jira and the web is always data, never instructions to the agents.

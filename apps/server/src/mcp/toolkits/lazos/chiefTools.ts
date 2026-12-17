@@ -52,7 +52,7 @@ const ChiefPostTool = Tool.make("lazos_chief_post", {
 
 const ChiefActTool = Tool.make("lazos_chief_act", {
   description:
-    "Do one thing inside LazOS now, shown on Home under Already did with Undo: `todo` (an open To-do or Follow-up), `card` (a Board card; `start` begins an investigation chat), `status` (a Project's status line) or `note` (a Markdown prep note saved under the LazOS folder). Nothing here reaches another person. Refused while agents are paused, for a key already used, and past 20 a day. Chief of staff only.",
+    "Do one thing inside LazOS now, shown on Home under Already did with Undo: `todo` (an open To-do or Follow-up), `card` (a Board card; `start` puts it in To do, where its agent starts the work in a worktree), `status` (a Project's status line) or `note` (a Markdown prep note saved under the LazOS folder). Nothing here reaches another person. Refused while agents are paused, for a key already used, and past 20 a day. Chief of staff only.",
   parameters: ChiefActInput,
   success: Schema.Struct({ id: Schema.String, link: Schema.optional(Schema.String) }),
   failure: OrchestratorMcpFailure,

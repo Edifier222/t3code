@@ -116,6 +116,12 @@ export function needsYouText(item: NeedsYouItem, gt: GT): NeedsYouText {
       };
     case "judge-unavailable":
       return { source: gt`Board`, title: gt`The goal judge can't run`, detail: item.reason };
+    case "web-check":
+      return {
+        source: gt`Agents`,
+        title: gt`Web check not working: browsing is blocked until fixed`,
+        detail: item.reason,
+      };
     case "usage-limit":
       return {
         source: gt`Usage`,

@@ -13248,7 +13248,7 @@
   "53b4eb0ad90c99d2": "Autonomy: acts inside LazOS, asks before anything outside",
   "5a42061e28d937d6": "On their own, agents read and research (web, browser, mail, Slack, Jira, code), save prep notes, add To-dos, Follow-ups and Board cards, start investigations and update Project status lines. Each shows on Home with Undo.",
   "c7023af38d2d0d4e": "Waiting for you: email and Slack sends, posts, Jira and PR comments, Jira transitions, calendar invites, pushes and edits to outside docs, as set below.",
-  "a5295e330430fb29": "The chief of staff, Ask and meeting prep can browse. A check refuses any request that carries an email address, a long code or a passage copied from what they read.",
+  "4f62554ecd451b0e": "Every agent that reads or researches can browse. A check refuses any request that carries an email address, a long code or a passage copied from what they read.",
   "89f59ecc9026ac66": "Run: no prompt. Approve: you approve each one. Draft only: agents may only prepare it. LazOS writes these into each agent folder's Claude rules, so Claude enforces them.",
   "19fa453d5608e2e2": "gates.json can't be read, so the defaults apply until it is fixed.",
   "a80266311af3aabe": "Reaches a person: always needs your approval.",
@@ -13395,6 +13395,8 @@
     ]
   ],
   "e46bf23de9774b1b": "Goal judge unavailable",
+  "ee4d104c54e60bd3": "Agents",
+  "e33c2d21ec76d3e1": "Web check not working: browsing is blocked until fixed",
   "73ed5bc2101d3130": [
     [
       "count",
@@ -13452,6 +13454,7 @@
   "df91c0394c6d91d3": "Open scheduled tasks",
   "e39a57514be028e9": "Review",
   "be3090b1bdfa96e8": "The judge couldn't run, so finished steps moved on unchecked.",
+  "bfedbc10b80c30ff": "Agents can't search the web or browse until the check works. Restart LazOS after fixing it.",
   "ed9036bba5a2e75b": "Open Usage",
   "2803195059fa2d83": "Job",
   "55c16b90d148827c": "Runs",
@@ -13893,7 +13896,6 @@
   "c3d8d2c3bec5635f": "Set up",
   "5efc72c86adec3f5": "This connection cannot control terminals.",
   "441292fac46ad155": "This connection cannot manage agents.",
-  "ee4d104c54e60bd3": "Agents",
   "179565d65b7426ab": "Add more agents",
   "df94c015517e1027": "Set up an agent",
   "1f8486f9b5a75976": "Could not save usage access",
