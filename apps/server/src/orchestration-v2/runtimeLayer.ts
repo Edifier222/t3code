@@ -1,3 +1,4 @@
+import * as BoardWorkspaceSeed from "../lazos/BoardWorkspaceSeed.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -283,6 +284,8 @@ const layerManagedProjectFoldersProvided = ManagedProjectFolders.layer.pipe(
   Layer.provide(layerProjectService),
 );
 const layerThreadLaunchProvided = ThreadLaunchService.layer.pipe(
+  // LazOS: Board card worktrees get their agent settings before the agent starts.
+  Layer.provide(BoardWorkspaceSeed.layer),
   Layer.provide(
     Layer.mergeAll(
       layerProjectSetupScriptRunner,

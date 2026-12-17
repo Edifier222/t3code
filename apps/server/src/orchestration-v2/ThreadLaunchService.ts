@@ -1,3 +1,4 @@
+import { ThreadWorkspaceSeed } from "./ThreadWorkspaceSeed.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
@@ -338,6 +339,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const workspaceSeed = yield* ThreadWorkspaceSeed;
   // A project-folder launch that names no branch records the folder's checkout, as the composer does.
   const launchBranch = (strategy: ThreadLaunchWorkspaceStrategy, workspaceRoot: string) =>
     strategy.type === "root" && strategy.branch === undefined
@@ -1001,6 +1003,8 @@ const make = Effect.gen(function* () {
           ? setupTracker.stageStatus(threadId, "checkout", "done")
           : setupTracker.stageStatus(threadId, "checkout", "warning", leftOutDetail);
       }
+
+      if (worktreePath !== null) yield* workspaceSeed.seed({ threadId, worktreePath });
 
       // Do not rewrite reused worktrees; that could undo the original branch rename.
       if (reused === undefined) {
