@@ -472,7 +472,11 @@ export function BoardCardDialog(props: {
                           onValueChange={(next) => {
                             if (next === null) return;
                             const [instanceId = "", model = ""] = next.split(SEP);
-                            const { [step]: _previous, ...others } = draft.stepAgents ?? {};
+                            const others = Object.fromEntries(
+                              Object.entries(draft.stepAgents ?? {}).filter(
+                                ([key]) => key !== step,
+                              ),
+                            );
                             set({
                               stepAgents:
                                 next === ""
