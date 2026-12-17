@@ -213,6 +213,8 @@ const make = Effect.gen(function* () {
   /** Paused, nothing runs; a job missed while the Mac slept runs at the next tick. */
   const tick = Effect.gen(function* () {
     const file = yield* sync;
+    // Agent folders made since the last change still get the rules.
+    yield* writeRules(file);
     if (yield* control.paused) return;
     const day = yield* today;
     if (jobDue(file.tidy, "tidy", day)) yield* runTidy;
