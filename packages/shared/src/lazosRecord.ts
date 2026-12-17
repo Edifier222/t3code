@@ -312,6 +312,12 @@ const KIND_LABEL: Readonly<Record<RecordKind, string>> = {
   answer: "Answer",
 };
 
+/** Text from outside the report can't open a link, tag, heading, list or quote in it. */
+export const mdEscape = (text: string) =>
+  oneLine(text)
+    .replace(/[\\[\]()<>]/g, "\\$&")
+    .replace(/^([#>-])/, "\\$1");
+
 const countLine = (kind: RecordKind, n: number) => `${n} ${KIND_NOUN[kind][n === 1 ? 0 : 1]}`;
 
 /**
@@ -332,7 +338,7 @@ export function buildReport(
     to: request.to,
   });
   const hatLabel = (id: string | undefined) =>
-    id === undefined ? "No Hat" : (hats.find((hat) => hat.id === id)?.label ?? id);
+    id === undefined ? "No Hat" : mdEscape(hats.find((hat) => hat.id === id)?.label ?? id);
   const kinds = request.kinds ?? [];
   const lines: string[] = [
     `# Record: ${request.from} to ${request.to}`,
@@ -356,7 +362,7 @@ export function buildReport(
     (item) => (item.kind === "project" || item.kind === "problem") && named(item),
   );
   const line = (item: RecordItem, withKind: boolean) =>
-    `- ${withKind ? `${KIND_LABEL[item.kind]}: ` : ""}${item.title} (${item.day}, ${hatLabel(item.hat)})${item.impact === undefined ? "" : `. Impact: ${item.impact.text}`}`;
+    `- ${withKind ? `${KIND_LABEL[item.kind]}: ` : ""}${mdEscape(item.title)} (${item.day}, ${hatLabel(item.hat)})${item.impact === undefined ? "" : `. Impact: ${mdEscape(item.impact.text)}`}`;
   if (featured.length > 0) {
     lines.push("", "## Projects and Problems", "");
     for (const item of featured) lines.push(line(item, true));
@@ -494,9 +500,15 @@ export function resolveRecord(
     { readonly action: "impact" | "accept" | "dismiss" | "restore" }
   >,
   now: string,
+  /** The keys of the Record's items; a line can only be set on one of them. */
+  known: ReadonlySet<string>,
 ): RecordFile | string {
   const { key } = resolution;
   if (!isItemKey(key)) return `No finished item with key ${key}.`;
+  const sets =
+    (resolution.action === "impact" && oneLine(resolution.text) !== "") ||
+    resolution.action === "accept";
+  if (sets && !known.has(key)) return `No finished item with key ${key}.`;
   switch (resolution.action) {
     case "impact": {
       if (oneLine(resolution.text) === "")
@@ -516,6 +528,11 @@ export function resolveRecord(
     case "accept": {
       const proposal = own(file.proposals, key);
       if (proposal?.state !== "proposed") return "That proposal isn't waiting.";
+      if (
+        own(file.impacts, key) === undefined &&
+        Object.keys(file.impacts).length >= RECORD_LIMITS.impacts
+      )
+        return `At most ${RECORD_LIMITS.impacts} impact lines.`;
       const line: ImpactLine = { text: proposal.text, by: proposal.proposedBy, at: now };
       return {
         ...file,

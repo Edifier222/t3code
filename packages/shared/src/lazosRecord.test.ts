@@ -24,6 +24,7 @@ import {
 } from "./lazosRecord.ts";
 
 const now = "2026-12-16T09:00:00.000Z";
+const known = new Set(["todo:t1", "project:x"]);
 const noon = (day: string) => `${day}T12:00:00.000Z`;
 
 const todo = (id: string, patch: Partial<TodayItem> = {}): TodayItem => ({
@@ -185,7 +186,6 @@ describe("filter and group", () => {
 });
 
 describe("impact lines", () => {
-  const known = new Set(["todo:t1", "project:x"]);
   const input = {
     itemKey: "todo:t1",
     text: "Refunds ran 2 days faster",
@@ -197,16 +197,18 @@ describe("impact lines", () => {
       emptyRecord(),
       { action: "impact", key: "todo:t1", text: "  Saved\n 3 hours " },
       now,
+      known,
     );
     if (typeof set === "string") throw new Error(set);
     expect(set.impacts["todo:t1"]).toEqual({ text: "Saved 3 hours", by: "me", at: now });
-    const cleared = resolveRecord(set, { action: "impact", key: "todo:t1", text: "" }, now);
+    const cleared = resolveRecord(set, { action: "impact", key: "todo:t1", text: "" }, now, known);
     expect(typeof cleared === "string" ? cleared : cleared.impacts).toEqual({});
     expect(
       resolveRecord(
         emptyRecord(),
         { action: "impact", key: "todo:t1", text: "x".repeat(201) },
         now,
+        known,
       ),
     ).toMatch(/over 200/);
   });
@@ -216,21 +218,31 @@ describe("impact lines", () => {
     if (typeof proposed === "string") throw new Error(proposed);
     const view = withImpacts(collectRecord({ ...empty, todos: [todo("t1")] }), proposed.file);
     expect(view[0]?.proposal?.text).toBe(input.text);
-    const accepted = resolveRecord(proposed.file, { action: "accept", key: "todo:t1" }, now);
+    const accepted = resolveRecord(proposed.file, { action: "accept", key: "todo:t1" }, now, known);
     if (typeof accepted === "string") throw new Error(accepted);
     expect(accepted.impacts["todo:t1"]).toMatchObject({ text: input.text, by: "thread-1" });
-    const cleared = resolveRecord(accepted, { action: "impact", key: "todo:t1", text: "" }, now);
+    const cleared = resolveRecord(
+      accepted,
+      { action: "impact", key: "todo:t1", text: "" },
+      now,
+      known,
+    );
     expect(typeof cleared === "string" ? cleared : cleared.impacts).toEqual({});
   });
 
   it("never repeats a dismissed proposal, and restores it on request", () => {
     const proposed = proposeImpact(emptyRecord(), input, now, "t", "a", known);
     if (typeof proposed === "string") throw new Error(proposed);
-    const dismissed = resolveRecord(proposed.file, { action: "dismiss", key: "todo:t1" }, now);
+    const dismissed = resolveRecord(
+      proposed.file,
+      { action: "dismiss", key: "todo:t1" },
+      now,
+      known,
+    );
     if (typeof dismissed === "string") throw new Error(dismissed);
     const again = proposeImpact(dismissed, { ...input, text: "Another" }, now, "t", "a", known);
     expect(typeof again === "string" ? again : again.proposal.state).toBe("dismissed");
-    const restored = resolveRecord(dismissed, { action: "restore", key: "todo:t1" }, now);
+    const restored = resolveRecord(dismissed, { action: "restore", key: "todo:t1" }, now, known);
     expect(typeof restored === "string" ? restored : restored.proposals["todo:t1"]?.state).toBe(
       "proposed",
     );
@@ -267,11 +279,32 @@ describe("impact lines", () => {
     expect(refuse({}, full)).toMatch(/already made/);
   });
 
+  it("sets a line only on a real item, and holds the line limit when accepting", () => {
+    expect(
+      resolveRecord(emptyRecord(), { action: "impact", key: "todo:nope", text: "x" }, now, known),
+    ).toMatch(/No finished item/);
+    const proposed = proposeImpact(emptyRecord(), input, now, "t", "a", known);
+    if (typeof proposed === "string") throw new Error(proposed);
+    const full = {
+      ...proposed.file,
+      impacts: Object.fromEntries(
+        Array.from({ length: RECORD_LIMITS.impacts }, (_, n) => [
+          `todo:k${n}`,
+          { text: "t", by: "me", at: now },
+        ]),
+      ),
+    };
+    expect(resolveRecord(full, { action: "accept", key: "todo:t1" }, now, known)).toMatch(
+      /At most/,
+    );
+  });
+
   it("round-trips the file and refuses one that isn't a Record file", () => {
     const file = resolveRecord(
       emptyRecord(),
       { action: "impact", key: "todo:t1", text: "ok" },
       now,
+      known,
     );
     if (typeof file === "string") throw new Error(file);
     expect(parseRecordFile(serializeRecordFile(file))).toEqual(file);
@@ -336,6 +369,29 @@ describe("reports", () => {
     expect(markdown).not.toContain("Case 12");
     expect(markdown).not.toContain("Secret detail");
     expect(markdown).toContain("1 answer built on SOPs is counted above and not named.");
+  });
+
+  it("escapes Markdown in titles, impact lines and Hat labels", () => {
+    const evil = withImpacts(
+      collectRecord({
+        ...empty,
+        projects: [
+          {
+            id: "project:y",
+            title: "# [x](http://e.com) <b>",
+            kind: "project",
+            hat: "h",
+            at: noon("2026-12-10"),
+          },
+        ],
+      }),
+      { ...emptyRecord(), impacts: { "project:y": { text: "- [a](b)", by: "me", at: now } } },
+    );
+    const { markdown } = buildReport(evil, request, [{ id: "h", label: "[Hat]" }], "2026-12-16");
+    expect(markdown).toContain(
+      "Project: \\# \\[x\\]\\(http://e.com\\) \\<b\\> (2026-12-10, \\[Hat\\]). Impact: \\- \\[a\\]\\(b\\)",
+    );
+    expect(buildReport(evil, request, [], "2026-12-16").markdown).toContain(", h)");
   });
 
   it("narrows by Hat and kind and says so when empty", () => {

@@ -342,8 +342,9 @@ const make = Effect.gen(function* () {
           yield* deleteReport(resolution.name);
           return yield* view;
         default: {
+          const known = new Set((yield* collect).items.map((item) => item.key));
           const file = yield* updateFile((current, now) =>
-            refused(resolveRecord(current, resolution, now)).pipe(
+            refused(resolveRecord(current, resolution, now, known)).pipe(
               Effect.map((next) => [next, next] as const),
             ),
           );

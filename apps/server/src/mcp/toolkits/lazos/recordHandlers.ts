@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { addressesAgent } from "@t3tools/shared/lazosBrain";
 import { addDays } from "@t3tools/shared/lazosRecord";
 import * as Effect from "effect/Effect";
 
@@ -45,7 +46,8 @@ const handlers = {
           .map((item) => ({
             key: item.key,
             kind: item.kind,
-            title: item.title,
+            // Titles come from inbound text, so one that reads as an order is withheld.
+            title: addressesAgent(item.title) ? "[title withheld]" : item.title,
             day: item.day,
             ...(item.hat === undefined ? {} : { hat: item.hat }),
             ...(item.impact === undefined ? {} : { impact: item.impact.text }),
