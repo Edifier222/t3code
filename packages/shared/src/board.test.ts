@@ -265,6 +265,9 @@ describe("clicking a card", () => {
   it("opens a finished investigation, where the agent waits for a reply", () => {
     const investigating = card({ column: "todo", runs: [investigation] });
     expect(threadToOpen(investigating, thread("completed"))?.threadId).toBe("t0");
+    const sentOn = card({ column: "in_progress", runs: [investigation] });
+    expect(threadToOpen(sentOn, thread("completed"))).toBeNull();
+    expect(threadToOpen({ ...sentOn, column: "done" }, thread("completed"))).toBeNull();
   });
 
   it("opens the step that stopped a blocked card", () => {

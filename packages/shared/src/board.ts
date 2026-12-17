@@ -374,6 +374,15 @@ export function atBuildLimit(card: BoardCard, activity: CardActivity): boolean {
   );
 }
 
+/** A finished investigation on a card not yet sent on: the agent waits for the person's reply. */
+export function awaitsReply(card: BoardCard, activity: CardActivity): boolean {
+  return (
+    activity.kind === "finished" &&
+    activity.role === "investigate" &&
+    (card.column === "backlog" || card.column === "todo")
+  );
+}
+
 /**
  * The step thread a click on the card opens, when the card waits on the person there: a thread
  * waiting on them, a stopped step, a finished investigation, or the step that blocked the card.
@@ -389,7 +398,7 @@ export function threadToOpen(
   if (atBuildLimit(card, activity)) return null;
   if (card.column === "blocked") return run;
   if (activity.kind === "needs-you" || activity.kind === "stopped") return run;
-  return activity.kind === "finished" && run.role === "investigate" ? run : null;
+  return awaitsReply(card, activity) ? run : null;
 }
 
 /** Steps whose finished turns the goal judge checks. Investigation is a talk with the person. */

@@ -35,6 +35,7 @@ import {
   type BoardCard,
   type BoardColumnId,
   autoStart,
+  awaitsReply,
   awaitsVerdict,
   type BoardRun,
   type BoardThreadState,
@@ -473,7 +474,7 @@ function BoardCardView({
                   }
                 : activity.kind === "needs-you"
                   ? { text: gt`Waiting on you`, tone: "warning" }
-                  : activity.kind === "finished" && activity.role === "investigate"
+                  : awaitsReply(card, activity)
                     ? { text: gt`Waiting on you`, tone: "warning" }
                     : activity.kind === "finished"
                       ? {
