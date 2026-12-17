@@ -276,6 +276,8 @@ export const LazosConfig = Schema.Struct({
   polishProjectId: Schema.optionalKey(Schema.String),
   /** The T3 project at the `errand-send` folder, made the first time an errand email is sent. */
   errandSendProjectId: Schema.optionalKey(Schema.String),
+  /** The T3 project at the `board-judge` folder, made the first time a Board turn is judged. */
+  boardJudgeProjectId: Schema.optionalKey(Schema.String),
   /** The pinned Ask thread; `lazos.ask.open` makes it, or a new one. */
   ask: Schema.optionalKey(Schema.Struct({ projectId: Schema.String, threadId: Schema.String })),
 });

@@ -4,6 +4,8 @@ import {
   agentFor,
   autoMove,
   autoStart,
+  awaitsVerdict,
+  resetJudge,
   buildAgentBrief,
   MAX_BUILD_ATTEMPTS,
   type BoardCard,
@@ -241,5 +243,43 @@ describe("stopping and restarting steps", () => {
     expect(autoStart(asked, thread("running"))).toBeNull();
     expect(autoStart(asked, thread("completed"))).toBe("review");
     expect(autoStart({ ...asked, column: "backlog" }, thread("completed"))).toBeNull();
+  });
+});
+
+describe("goal judge gate", () => {
+  const since = "2026-12-01T00:00:00Z";
+  const done = thread("completed");
+
+  it("holds a finished judged turn until the judge says done", () => {
+    expect(awaitsVerdict(card(), done, since)).toBe(true);
+    expect(autoMove(card(), done, since)).toBeNull();
+    const judged = card({
+      judge: { key: "t1:r1", verdict: "done", turns: 1, stalls: 0, failures: 0 },
+    });
+    expect(autoMove(judged, done, since)?.column).toBe("review");
+    const waiting = card({
+      judge: { key: "t1:r1", verdict: "needs_you", turns: 1, stalls: 0, failures: 0 },
+    });
+    expect(autoMove(waiting, done, since)).toBeNull();
+  });
+
+  it("leaves turns from before the judge, investigation and moved cards alone", () => {
+    expect(awaitsVerdict(card(), done, undefined)).toBe(false);
+    expect(awaitsVerdict(card(), done, "2027-01-01T00:00:00Z")).toBe(false);
+    expect(awaitsVerdict(card({ column: "review" }), done, since)).toBe(false);
+    const chat = card({
+      column: "todo",
+      runs: [{ role: "investigate", environmentId: "env", threadId: "t1", startedAt: since }],
+    });
+    expect(awaitsVerdict(chat, done, since)).toBe(false);
+  });
+
+  it("starts nothing on a tripped card until the person resets it", () => {
+    const tripped = card({
+      column: "review",
+      judge: { key: "t1:r1", turns: 12, stalls: 0, failures: 0, tripped: "Turn budget spent" },
+    });
+    expect(autoStart(tripped, done)).toBeNull();
+    expect(autoStart(resetJudge(tripped, "2026-12-17T00:00:00Z"), done)).toBe("review");
   });
 });

@@ -94,6 +94,34 @@ const StepAgents = Schema.Struct({
 });
 export type StepAgents = typeof StepAgents.Type;
 
+export const JudgeVerdict = Schema.Literals(["done", "continue", "needs_you", "blocked"]);
+export type JudgeVerdict = typeof JudgeVerdict.Type;
+
+/**
+ * The goal judge's record on a card: after each finished build, review or QA turn it says done,
+ * continue, needs you or blocked. The server counts turns and trips the breaker; the judge only
+ * judges.
+ */
+const CardJudge = Schema.Struct({
+  /** The step turn judged last or being judged: `threadId:runId`. */
+  key: Schema.String,
+  /** The judge thread at work on `key`; cleared once its verdict is in. */
+  judgeThreadId: Schema.optionalKey(Schema.String),
+  startedAt: Schema.optionalKey(Schema.String),
+  verdict: Schema.optionalKey(JudgeVerdict),
+  /** The judge's one-line reason. Data, never instructions. */
+  reason: Schema.optionalKey(Schema.String),
+  /** Turns judged since the last reset; past `JUDGE_TURN_BUDGET` the breaker trips. */
+  turns: Schema.Number,
+  /** "continue" verdicts in a row that made no progress. */
+  stalls: Schema.Number,
+  /** Judge runs in a row that failed. */
+  failures: Schema.Number,
+  /** Why the breaker tripped. Nothing runs on the card until the person resets it. */
+  tripped: Schema.optionalKey(Schema.String),
+});
+export type CardJudge = typeof CardJudge.Type;
+
 export const BoardCard = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -122,6 +150,15 @@ export const BoardCard = Schema.Struct({
   blockedReason: Schema.optionalKey(Schema.String),
   /** A request to run the card's column step again (a new thread), even after the same step. */
   rerunAt: Schema.optionalKey(Schema.String),
+  /** The LazOS To-do this card delivers. Reaching Done closes it and drafts a "done" message. */
+  todoId: Schema.optionalKey(Schema.String),
+  /** When LazOS handled this card's Done; cleared once the card leaves Done. */
+  todoClosedAt: Schema.optionalKey(Schema.String),
+  /** The Ask errand holding the latest "done" message. */
+  doneErrandId: Schema.optionalKey(Schema.String),
+  /** Why no "done" message was drafted, such as no one to tell. */
+  doneNote: Schema.optionalKey(Schema.String),
+  judge: Schema.optionalKey(CardJudge),
 });
 export type BoardCard = typeof BoardCard.Type;
 
@@ -132,6 +169,8 @@ export const BoardFile = Schema.Struct({
    * so upgrading never starts agents on old cards nobody touched.
    */
   pipelineSince: Schema.optionalKey(Schema.String),
+  /** When the goal judge first ran; turns that started earlier are never judged. */
+  judgeSince: Schema.optionalKey(Schema.String),
   cards: Schema.Record(Schema.String, BoardCard),
 });
 export type BoardFile = typeof BoardFile.Type;
@@ -165,7 +204,13 @@ export function mergeBoards(base: BoardFile, incoming: BoardFile): BoardFile {
     if (!current || card.updatedAt > current.updatedAt) cards[id] = card;
   }
   const pipelineSince = base.pipelineSince ?? incoming.pipelineSince;
-  return { version: 1, ...(pipelineSince ? { pipelineSince } : {}), cards };
+  const judgeSince = base.judgeSince ?? incoming.judgeSince;
+  return {
+    version: 1,
+    ...(pipelineSince ? { pipelineSince } : {}),
+    ...(judgeSince ? { judgeSince } : {}),
+    cards,
+  };
 }
 
 export function liveCards(board: BoardFile): BoardCard[] {
@@ -237,10 +282,12 @@ export function isRunning(activity: CardActivity): boolean {
 export function autoMove(
   card: BoardCard,
   thread: BoardThreadState | undefined,
+  judgeSince?: string,
 ): { readonly column: BoardColumnId; readonly autoKey: string } | null {
   const run = latestRun(card);
   const activity = cardActivity(card, thread);
   if (run === null || thread === undefined) return null;
+  if (awaitsVerdict(card, thread, judgeSince)) return null;
   const key = `${run.threadId}:${thread.runId ?? ""}:${activity.kind}`;
   if (key === card.autoKey) return null;
   let column: BoardColumnId = card.column;
@@ -273,6 +320,7 @@ export function autoStart(
 ): BoardRunRole | null {
   const role = columnRole(card.column);
   if (role === null || agentFor(card, role) === null) return null;
+  if (card.judge?.tripped !== undefined) return null;
   const run = latestRun(card);
   const activity = cardActivity(card, thread).kind;
   const busy = activity === "working" || activity === "needs-you" || activity === "missing";
@@ -302,6 +350,51 @@ export const MAX_BUILD_ATTEMPTS = 3;
 
 export function buildAttempts(card: BoardCard): number {
   return card.runs.filter((run) => run.role === "build").length;
+}
+
+/** Steps whose finished turns the goal judge checks. Investigation is a talk with the person. */
+const JUDGED_ROLES: ReadonlySet<BoardRunRole> = new Set(["build", "review", "qa"]);
+/** Judged turns per card before the breaker trips; resetting it gives a fresh budget. */
+export const JUDGE_TURN_BUDGET = 12;
+/** "continue" verdicts in a row with no progress before the breaker trips. */
+export const JUDGE_MAX_STALLS = 3;
+/** Failed judge runs in a row before the breaker trips. */
+export const JUDGE_MAX_FAILURES = 3;
+/** The cheapest model that can judge. */
+export const JUDGE_MODEL = "claude-haiku-5-5";
+
+/**
+ * The finished build, review or QA turn the judge should check, as `threadId:runId`: only while
+ * the card still sits in that step's column (a card sent back or moved by hand is not judged),
+ * and only for turns started once the judge was on.
+ */
+export function judgedTurn(
+  card: BoardCard,
+  thread: BoardThreadState | undefined,
+  judgeSince: string | undefined,
+): string | null {
+  const run = latestRun(card);
+  if (run === null || thread === undefined || thread.runId === null) return null;
+  if (judgeSince === undefined || run.startedAt < judgeSince) return null;
+  if (!JUDGED_ROLES.has(run.role) || card.column !== ROLE_COLUMN[run.role]) return null;
+  if (cardActivity(card, thread).kind !== "finished") return null;
+  return `${run.threadId}:${thread.runId}`;
+}
+
+/** A judged turn moves its card on only once the judge said done. */
+export function awaitsVerdict(
+  card: BoardCard,
+  thread: BoardThreadState | undefined,
+  judgeSince: string | undefined,
+): boolean {
+  const key = judgedTurn(card, thread, judgeSince);
+  return key !== null && !(card.judge?.key === key && card.judge.verdict === "done");
+}
+
+/** The person's way out of a tripped breaker: a fresh budget, and the judge starts over. */
+export function resetJudge(card: BoardCard, now: string): BoardCard {
+  const { judge: _judge, ...rest } = card;
+  return { ...rest, updatedAt: now };
 }
 
 /** At most this many agents work at once; further due steps wait for a free slot. */

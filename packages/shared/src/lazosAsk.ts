@@ -213,6 +213,7 @@ export function createErrand(
   replies: RepliesFile | null,
   now: string,
   id: string,
+  why: ReadonlyArray<string> = ["Your errand in Ask"],
 ): { readonly file: AskFile; readonly errand: Errand; readonly reply: Reply } | string {
   const refusal = errandRefusal(file, input, threadId, replies, now);
   if (refusal !== null) return refusal;
@@ -244,7 +245,7 @@ export function createErrand(
     wants: ask,
     body: ask,
     draft: input.message,
-    why: ["Your errand in Ask"],
+    why: [...why],
     remindIfNoReply: false,
     status: "open",
     errandId: id,

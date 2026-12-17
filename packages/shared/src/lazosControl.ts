@@ -158,7 +158,15 @@ export const LaunchEntry = Schema.Struct({
   threadId: Schema.String,
   at: Schema.String,
   /** What started the thread. */
-  cause: Schema.Literals(["reply-send", "slack-draft", "polish", "scheduled", "catch-up", "retry"]),
+  cause: Schema.Literals([
+    "reply-send",
+    "slack-draft",
+    "polish",
+    "scheduled",
+    "catch-up",
+    "retry",
+    "board-judge",
+  ]),
   /** The gate the action passed, and its level then. */
   gate: Schema.optionalKey(Schema.String),
   level: Schema.optionalKey(Schema.String),
