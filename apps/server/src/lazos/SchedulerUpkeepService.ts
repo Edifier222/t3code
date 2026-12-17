@@ -21,6 +21,7 @@ import {
   serializeRunEntry,
   trimRunsFile,
 } from "@t3tools/shared/lazosRuns";
+import { BOARD_FILE_NAME } from "@t3tools/shared/board";
 import { PAUSED_FILE_NAME } from "@t3tools/shared/lazosControl";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
@@ -49,6 +50,8 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import { forkParked } from "../serverActivation.ts";
 import { LAZOS_AGENTS_DIR, type LazosAgentRole } from "./agentWorkspaces.ts";
 import * as LazosControlService from "./LazosControlService.ts";
+import { buildChiefPrecheckScript, CHIEF_PRECHECK_FILE_NAME } from "./chiefPrompts.ts";
+import { nodeScriptCommand } from "./urlCheck.ts";
 import {
   buildGateScript,
   gateCommand,
@@ -78,8 +81,10 @@ export const JOB_ROLE: Record<LazosJob, LazosAgentRole> = {
   "sprint-watch": "sprint-watch",
   "projects-review": "projects",
   "brain-review": "brain-review",
+  chief: "chief",
 };
 const JOB_PRECHECK: Partial<Record<LazosJob, string>> = { "github-prs": GITHUB_PRS_PRECHECK };
+const hasPrecheck = (job: LazosJob) => job === "chief" || JOB_PRECHECK[job] !== undefined;
 
 const decodeJob = Schema.decodeUnknownOption(LazosJob);
 
@@ -94,6 +99,7 @@ export function jobsByTask(config: LazosConfig | null): Map<string, LazosJob> {
     [config?.projects?.watchTaskId, "sprint-watch"],
     [config?.projects?.reviewTaskId, "projects-review"],
     [config?.learning?.reviewTaskId, "brain-review"],
+    [config?.chief?.taskId, "chief"],
     ...Object.entries(config?.today?.templateTaskIds ?? {}).flatMap(([job, id]) => {
       const known = decodeJob(job);
       return Option.isSome(known) ? [[id, known.value] as [string, LazosJob]] : [];
@@ -163,13 +169,28 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  /** The chief's precheck is a Node script run with the server's own Node; no model wakes for it. */
+  const installChiefPrecheck = Effect.gen(function* () {
+    const scriptPath = path.join(upkeepDir, CHIEF_PRECHECK_FILE_NAME);
+    yield* writeFileStringAtomically({
+      filePath: scriptPath,
+      contents: buildChiefPrecheckScript(),
+    }).pipe(Effect.provide(context));
+    return nodeScriptCommand(
+      process.execPath,
+      scriptPath,
+      config.lazosDir,
+      path.join(config.boardDir, BOARD_FILE_NAME),
+    );
+  });
+
   const installGate: SchedulerUpkeepService["Service"]["installGate"] = Effect.fn(
     "SchedulerUpkeepService.installGate",
   )(function* (job) {
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(path.join(upkeepDir, "gates"), { recursive: true });
       yield* fs.makeDirectory(path.join(upkeepDir, "holds"), { recursive: true });
-      const precheck = JOB_PRECHECK[job];
+      const precheck = job === "chief" ? yield* installChiefPrecheck : JOB_PRECHECK[job];
       if (precheck !== undefined) yield* fs.makeDirectory(roleDir(job), { recursive: true });
       yield* writeFileStringAtomically({
         filePath: gatePath(job),
@@ -192,7 +213,7 @@ const make = Effect.gen(function* () {
   /** The acknowledged precheck input moves on only when a run used it successfully. */
   const promotePrecheck = Effect.fn("SchedulerUpkeepService.promotePrecheck")(
     function* (job: LazosJob) {
-      if (JOB_PRECHECK[job] === undefined) return;
+      if (!hasPrecheck(job)) return;
       const dir = roleDir(job);
       const pending = yield* readIfPresent(path.join(dir, PRECHECK_PENDING));
       if (pending === null) return;

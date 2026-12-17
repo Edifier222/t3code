@@ -5,6 +5,8 @@ import {
   type LazosGateKind,
 } from "@t3tools/shared/lazosControl";
 
+import { URL_CHECK_TOOLS } from "./urlCheck.ts";
+
 /**
  * The folders LazOS's mail and Slack agents run in. All read untrusted messages, so each folder's
  * Claude project settings allow only the tools its role needs and deny the dangerous rest; anything
@@ -27,7 +29,8 @@ export type LazosAgentRole =
   | "sprint-watch"
   | "projects"
   | "board-judge"
-  | "brain-review";
+  | "brain-review"
+  | "chief";
 
 export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "inbox",
@@ -46,6 +49,7 @@ export const LAZOS_AGENT_ROLES: ReadonlyArray<LazosAgentRole> = [
   "projects",
   "board-judge",
   "brain-review",
+  "chief",
 ];
 export const LAZOS_AGENTS_DIR = "agents";
 
@@ -269,6 +273,9 @@ export const T3_MCP_TOOLS: ReadonlyArray<string> = [
   "lazos_watch_report",
   "lazos_record_list",
   "lazos_record_impact_propose",
+  "lazos_chief_feed",
+  "lazos_chief_post",
+  "lazos_chief_act",
   "link_pull_request",
   "link_pull_requests",
   "unlink_pull_request",
@@ -518,6 +525,8 @@ const ROLE_TOOLS: Record<
     readonly executes?: ReadonlyArray<LazosGateKind>;
     /** Every connector tool besides `others` is denied, not asked. */
     readonly closed?: true;
+    /** Web search, web pages and T3's browser, each request checked by the URL check hook. */
+    readonly browses?: true;
   }
 > = {
   inbox: {
@@ -582,6 +591,7 @@ const ROLE_TOOLS: Record<
     connector: null,
     allowed: [],
     t3: [],
+    browses: true,
     others: [
       "mcp__claude_ai_Google_Calendar__get_event",
       "mcp__claude_ai_Google_Calendar__list_events",
@@ -633,6 +643,7 @@ const ROLE_TOOLS: Record<
     ],
     others: ASK_READS,
     closed: true,
+    browses: true,
   },
   // Reads the watched sprints in Jira and reports them; it can change nothing anywhere.
   "sprint-watch": {
@@ -674,17 +685,64 @@ const ROLE_TOOLS: Record<
     ],
     closed: true,
   },
+  // The always-on chief of staff: reads everything the person's work touches, browses, and acts
+  // only inside LazOS (its own tools, each with an Undo). Every gated action is denied: it drafts
+  // errands instead, which the person sends from Replies.
+  chief: {
+    connector: null,
+    allowed: [],
+    t3: [
+      "lazos_chief_feed",
+      "lazos_chief_post",
+      "lazos_chief_act",
+      "lazos_errand_create",
+      "lazos_errands_list",
+      "lazos_replies_list",
+      "lazos_today_list",
+      "lazos_today_meetings",
+      "lazos_projects_list",
+      "lazos_record_list",
+      "lazos_brain_search",
+      "lazos_brain_get",
+      "lazos_brain_propose",
+      "t3_board_list",
+      "t3_project_list",
+      "pull_request_list",
+      "pull_request_read",
+    ],
+    others: [
+      ...["search_threads", "get_thread", "get_message"].map(gmail),
+      ...[
+        "slack_search_public_and_private",
+        "slack_read_channel",
+        "slack_read_thread",
+        "slack_read_user_profile",
+        "slack_search_users",
+      ].map(slack),
+      ...TODAY_READS,
+      ...ASK_READS,
+    ],
+    closed: true,
+    browses: true,
+  },
 };
 
-const BUILTIN_DENIED = [
-  "Bash",
-  "Write",
-  "Edit",
-  "NotebookEdit",
-  "WebFetch",
-  "WebSearch",
-  "Task",
-  "Agent",
+const BUILTIN_DENIED = ["Bash", "Write", "Edit", "NotebookEdit", "Task", "Agent"];
+
+/** Web search and page reading: denied unless a role browses, behind the URL check hook. */
+const WEB_TOOLS = ["WebFetch", "WebSearch"];
+
+/**
+ * T3's built-in browser, for roles that browse. `preview_evaluate` runs arbitrary page script,
+ * which the URL check can't see into, so it stays denied.
+ */
+const BROWSER_TOOLS = [
+  "preview_status",
+  "preview_open",
+  "preview_navigate",
+  "preview_snapshot",
+  "preview_act",
+  "preview_wait_for",
 ];
 
 const atlassian = (tool: string) => `mcp__claude_ai_Atlassian_MCP__${tool}`;
@@ -731,6 +789,12 @@ export interface LazosAgentSettings {
     readonly deny: ReadonlyArray<string>;
     readonly ask: ReadonlyArray<string>;
     readonly disableBypassPermissionsMode: "disable";
+  };
+  readonly hooks?: {
+    readonly PreToolUse: ReadonlyArray<{
+      readonly matcher: string;
+      readonly hooks: ReadonlyArray<{ readonly type: "command"; readonly command: string }>;
+    }>;
   };
 }
 
@@ -784,25 +848,31 @@ export function lazosAgentSettings(
   role: LazosAgentRole,
   rules: GateRules = DEFAULT_GATES,
   roots?: AskRoots,
+  /** The URL check hook's command. Without it no role gets the web or the browser. */
+  urlCheckCommand?: string,
 ): LazosAgentSettings {
-  const { connector, allowed, t3: t3Allowed, others = [], closed } = ROLE_TOOLS[role];
-  const [tools, name, otherServers] =
-    connector === "gmail"
-      ? ([GMAIL_TOOLS, gmail, [SLACK_SERVER]] as const)
-      : connector === "slack"
-        ? ([SLACK_TOOLS, slack, [GMAIL_SERVER]] as const)
-        : ([[], slack, [GMAIL_SERVER, SLACK_SERVER]] as const);
+  const { connector, allowed, t3: t3Allowed, others = [], closed, browses } = ROLE_TOOLS[role];
+  const name = connector === "gmail" ? gmail : slack;
+  const browser = browses === true && urlCheckCommand !== undefined ? BROWSER_TOOLS : [];
+  const t3Tools = [...t3Allowed, ...browser];
+  const reads = [...allowed.map(name), ...others];
+  // A connector the role reads from loses only its other tools; one it never reads is denied whole.
+  const connectorDeny = (server: string, tools: ReadonlyArray<string>) =>
+    reads.some((tool) => tool.startsWith(`${server}__`))
+      ? tools.map((tool) => `${server}__${tool}`).filter((tool) => !reads.includes(tool))
+      : [server];
   const { allow, deny, ask } = applyGates(role, rules, {
-    allow: [...allowed.map(name), ...others, ...t3Allowed.map(t3)],
+    allow: [...reads, ...(browser.length > 0 ? WEB_TOOLS : []), ...t3Tools.map(t3)],
     deny: [
       ...BUILTIN_DENIED,
-      ...tools.filter((tool) => !allowed.includes(tool)).map(name),
-      ...otherServers,
+      ...(browser.length > 0 ? [] : WEB_TOOLS),
+      ...connectorDeny(GMAIL_SERVER, GMAIL_TOOLS),
+      ...connectorDeny(SLACK_SERVER, SLACK_TOOLS),
       ...CALENDAR_GRANOLA_TOOLS.filter((tool) => !others.includes(tool)),
-      ...T3_MCP_TOOLS.filter((tool) => !t3Allowed.includes(tool)).map(t3),
+      ...T3_MCP_TOOLS.filter((tool) => !t3Tools.includes(tool)).map(t3),
     ],
   });
-  if (role === "ask" && roots !== undefined) {
+  if ((role === "ask" || role === "chief") && roots !== undefined) {
     allow.push(readRule(roots.codeRoot));
     // SOPs only through lazos_sop_*, which marks the thread so it can't start errands.
     deny.push(
@@ -823,6 +893,18 @@ export function lazosAgentSettings(
       // Even if the person switches a thread here to Full access, nothing skips these rules.
       disableBypassPermissionsMode: "disable",
     },
+    ...(browser.length > 0 && urlCheckCommand !== undefined
+      ? {
+          hooks: {
+            PreToolUse: [
+              {
+                matcher: URL_CHECK_TOOLS.join("|"),
+                hooks: [{ type: "command" as const, command: urlCheckCommand }],
+              },
+            ],
+          },
+        }
+      : {}),
   };
 }
 

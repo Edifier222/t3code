@@ -7,6 +7,7 @@ import {
   LazosTodayError,
   LazosProjectsError,
   LazosRecordError,
+  LazosChiefError,
   LazosAskError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import * as LearningService from "./lazos/LearningService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as ProjectsService from "./lazos/ProjectsService.ts";
 import * as RecordService from "./lazos/RecordService.ts";
+import * as ChiefService from "./lazos/ChiefService.ts";
 import * as AskService from "./lazos/AskService.ts";
 import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -2101,6 +2103,9 @@ export const layerWsRpc = (
       const recordService = yield* RecordService.RecordService;
       const toRecordError = (error: { readonly message: string }) =>
         new LazosRecordError({ message: error.message });
+      const chiefService = yield* ChiefService.ChiefService;
+      const toChiefError = (error: { readonly message: string }) =>
+        new LazosChiefError({ message: error.message });
       const askService = yield* AskService.AskService;
       const toAskError = (error: { readonly message: string }) =>
         new LazosAskError({ message: error.message });
@@ -3296,6 +3301,9 @@ export const layerWsRpc = (
           recordService.resolve(resolution).pipe(Effect.mapError(toRecordError)),
         [WS_METHODS.lazosRecordReport]: (query) =>
           recordService.report(query).pipe(Effect.mapError(toRecordError)),
+        [WS_METHODS.lazosChiefGet]: () => chiefService.feed.pipe(Effect.mapError(toChiefError)),
+        [WS_METHODS.lazosChiefResolve]: (resolution) =>
+          chiefService.resolve(resolution).pipe(Effect.mapError(toChiefError)),
         [WS_METHODS.lazosAskGet]: () => askService.read.pipe(Effect.mapError(toAskError)),
         [WS_METHODS.lazosAskResolve]: (resolution) =>
           askService.resolve(resolution).pipe(Effect.mapError(toAskError)),

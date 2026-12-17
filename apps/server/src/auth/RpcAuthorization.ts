@@ -154,6 +154,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.lazosProjectsTrail]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosRecordGet]: AuthOrchestrationReadScope,
   [WS_METHODS.lazosRecordReport]: AuthOrchestrationReadScope,
+  [WS_METHODS.lazosChiefGet]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGet]: AuthOrchestrationReadScope,

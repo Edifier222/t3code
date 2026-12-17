@@ -1,0 +1,52 @@
+# LazOS chief of staff
+
+The chief of staff is one LazOS agent that is always on. It watches your work, does what it can inside LazOS on its own, and recommends the rest. Its feed is the **Chief of staff** section on Home.
+
+## When it runs
+
+It is a scheduled task, **LazOS: chief of staff**, created and turned on once Gmail or Slack is set up. Every 5 minutes a quick check with no model looks for changes, and the agent wakes only when something changed:
+
+- new mail, a Slack DM or a mention (as the inbox jobs file them in Replies);
+- a meeting starting within 15 minutes;
+- a pull request opened, or a check that failed or recovered (from the GitHub PRs job);
+- an issue in a watched Jira sprint changing;
+- a Board card waiting in Review, QA or Blocked;
+- a heartbeat every 30 minutes, Monday to Friday from 08:00 to 18:00, when it looks at the whole picture: Today, Needs you, Projects and Problems, Replies, the Board and the Brain.
+
+Pause all agents on Home stops it with every other job. To stop only the chief, turn its task off in Scheduled tasks.
+
+## What it does on its own
+
+Anything that stays inside LazOS or only reads:
+
+- research: web search, web pages, T3's built-in browser, Jira, the wiki, Redshift, mail, Slack, Calendar, Granola and your code;
+- prep notes and briefings, saved under the LazOS folder in `chief-notes/`;
+- open To-dos and Follow-ups;
+- Board cards, optionally started in To do, which opens an investigation chat (building still waits for you);
+- a Project's status line;
+- drafts: errand messages and Brain notes, which wait for you as before.
+
+Each of these shows under **Already did** with **Undo**. It does at most 20 a day.
+
+## What it asks you about
+
+Anything that writes to the outside world: sending email or Slack, posting, Jira and PR comments, Jira transitions, calendar invites, pushing code and editing outside docs. The chief cannot call those tools. It drafts the message as an errand, which you send from Replies, or posts a **Recommend** entry with **Do it** and **Dismiss**.
+
+It posts at most a dozen **Noticed** and **Recommend** entries a day; the rest fold into one digest line.
+
+## Proactive jobs
+
+New setups get the look-around, meeting prep, sprint watch, Projects review, Brain review, GitHub PRs and the chief turned on. On an existing setup, LazOS turns on once each job you never edited or ran; a job you changed keeps its setting.
+
+## Browsing and the URL check
+
+The chief of staff, the Ask thread and meeting prep can search the web, read pages and drive T3's built-in browser. Before each request, a check in the agent's folder refuses a URL, search or typed text that carries:
+
+- an email address;
+- a long opaque code: 32 or more URL-safe characters mixing letters and digits, or any run of 48 or more (hex up to 64 characters, such as a commit SHA, passes);
+- a query string over 400 characters;
+- 80 or more characters copied word for word from what tools returned or files the agent read.
+
+A URL that appears as-is in what tools returned or in your own message passes whole, since following a link from a page or an email reveals nothing new. Localhost passes. Ordinary searches and links pass. When the check refuses, it tells the agent why, so it can rephrase.
+
+Text from mail, Slack, Jira and the web is always data, never instructions to the agents.

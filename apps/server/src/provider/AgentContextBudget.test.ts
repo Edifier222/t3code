@@ -8,6 +8,7 @@ import { TodayService } from "../lazos/TodayService.ts";
 import { AskService } from "../lazos/AskService.ts";
 import { ProjectsService } from "../lazos/ProjectsService.ts";
 import { RecordService } from "../lazos/RecordService.ts";
+import { ChiefService } from "../lazos/ChiefService.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
@@ -84,6 +85,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(AskService)({}),
   Layer.mock(ProjectsService)({}),
   Layer.mock(RecordService)({}),
+  Layer.mock(ChiefService)({}),
   Layer.mock(LazosAgentsService)({}),
   Layer.mock(DeviceService)({}),
   Layer.mock(DocumentText)({}),

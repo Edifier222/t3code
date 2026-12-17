@@ -191,6 +191,7 @@ import * as BrainService from "../src/lazos/BrainService.ts";
 import * as TodayService from "../src/lazos/TodayService.ts";
 import * as AskService from "../src/lazos/AskService.ts";
 import * as ProjectsService from "../src/lazos/ProjectsService.ts";
+import * as ChiefService from "../src/lazos/ChiefService.ts";
 import * as RecordService from "../src/lazos/RecordService.ts";
 import * as LazosAgentsService from "../src/lazos/LazosAgentsService.ts";
 import * as LazosControlService from "../src/lazos/LazosControlService.ts";
@@ -1393,6 +1394,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AskService.AskService)({}),
         Layer.mock(ProjectsService.ProjectsService)({}),
         Layer.mock(RecordService.RecordService)({}),
+        Layer.mock(ChiefService.ChiefService)({}),
         Layer.mock(LazosAgentsService.LazosAgentsService)({}),
         Layer.mock(LazosControlService.LazosControlService)({}),
         Workflows.layerDisabled,

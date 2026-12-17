@@ -1,10 +1,11 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, ThreadId } from "@t3tools/contracts";
 import { errandStatus } from "@t3tools/shared/lazosAsk";
 import * as Effect from "effect/Effect";
 
 import * as AskService from "../../../lazos/AskService.ts";
 import * as LazosAgentsService from "../../../lazos/LazosAgentsService.ts";
 import * as RepliesService from "../../../lazos/RepliesService.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
@@ -38,6 +39,22 @@ const requireAskThread = Effect.gen(function* () {
   return { ask, threadId: threadId as string };
 });
 
+/** Errands may also come from the chief of staff; they wait in Replies for the person's Send. */
+const requireErrandThread = Effect.gen(function* () {
+  const ask = yield* requireAsk;
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  const agents = yield* LazosAgentsService.LazosAgentsService;
+  const threadId = scope.thread?.threadId;
+  const chiefProject = yield* agents.chiefProjectId;
+  if (threadId !== undefined && chiefProject !== null) {
+    const shell = yield* (yield* ThreadManagementService.ThreadManagementService)
+      .getThreadShell(ThreadId.make(threadId))
+      .pipe(Effect.orElseSucceed(() => null));
+    if (shell?.projectId === chiefProject) return { ask, threadId: threadId as string };
+  }
+  return yield* requireAskThread;
+});
+
 const toFailure = (error: AskService.AskFileError | AskService.AskRequestError) =>
   error._tag === "AskRequestError"
     ? new OrchestratorMcpFailure({ code: "invalid_request", message: error.detail })
@@ -46,7 +63,7 @@ const toFailure = (error: AskService.AskFileError | AskService.AskRequestError) 
 const handlers = {
   lazos_errand_create: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { ask, threadId } = yield* requireAskThread;
+      const { ask, threadId } = yield* requireErrandThread;
       const { errand, reply } = yield* ask
         .createErrand(input, threadId)
         .pipe(Effect.mapError(toFailure));

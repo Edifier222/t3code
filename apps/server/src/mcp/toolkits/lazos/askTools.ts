@@ -25,7 +25,7 @@ const dependencies = [
 
 const ErrandCreateTool = Tool.make("lazos_errand_create", {
   description:
-    "Ask thread only. Draft a message to someone for the person's errand: a Slack DM (or a post in `where`, optionally in `threadTs`) or a new email. It waits in Replies until the person approves it; LazOS then sends it as them and, with `notify`, tells them here when the answer arrives.",
+    "Ask thread and chief of staff only. Draft a message to someone for the person's errand: a Slack DM (or a post in `where`, optionally in `threadTs`) or a new email. It waits in Replies until the person approves it; LazOS then sends it as them and, with `notify`, tells them here when the answer arrives.",
   parameters: ErrandInput,
   success: Schema.Struct({ errandId: Schema.String, replyId: Schema.String }),
   failure: OrchestratorMcpFailure,

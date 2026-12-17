@@ -38,6 +38,7 @@ export function buildAskInstructions(input: {
     "- Redshift: the Outdoorsy Internal `redshift_schema` and `redshift_query` tools (and the Roamly ones). Read-only queries only.",
     "- Jira: the Atlassian read tools (`searchJiraIssuesUsingJql`, `getJiraIssue`).",
     "- The wiki: the Outdoorsy Internal `wiki_search` and `wiki_read` tools.",
+    "- The web: `WebSearch`, `WebFetch` and T3's built-in browser (`preview_open`, `preview_navigate`, `preview_snapshot`). A check refuses any URL, search or typed text carrying an email address, a long code or a passage copied from what you read; it says why, so rephrase. Never put SOP content into a web request.",
     `- SOPs: only through \`lazos_sop_search\` and \`lazos_sop_read\` (files under ${input.sopRoot}). They hold customer data: never put SOP content in a message, and once this thread reads an SOP it can no longer start errands. If the person then wants to message someone, tell them to start a new Ask thread.`,
     "",
     "Confidence: `high` when a primary source shows it directly (the code, a query result); `medium` when it rests on one secondary source (a wiki page, a Jira ticket, a past answer) or needs a small inference; `low` when sources disagree, are missing or are old. Say what would raise it.",

@@ -150,6 +150,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.lazosRecordGet]: "lazos",
   [WS_METHODS.lazosRecordResolve]: "lazos",
   [WS_METHODS.lazosRecordReport]: "lazos",
+  [WS_METHODS.lazosChiefGet]: "lazos",
+  [WS_METHODS.lazosChiefResolve]: "lazos",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",
   [WS_METHODS.scheduledTasksDelete]: "scheduledTasks",
   [WS_METHODS.scheduledTasksRunNow]: "scheduledTasks",

@@ -95,8 +95,11 @@ import {
   type Meeting,
   MEETING_PREP_TASK_TITLE,
   nextMeetingPrep,
+  UPKEEP_DIR,
 } from "./schedulerUpkeep.ts";
 import * as SchedulerUpkeepService from "./SchedulerUpkeepService.ts";
+import { buildChiefPrompt, CHIEF_INTERVAL_MS, CHIEF_TASK_TITLE } from "./chiefPrompts.ts";
+import { buildUrlCheckScript, nodeScriptCommand, URL_CHECK_FILE_NAME } from "./urlCheck.ts";
 import {
   buildProjectsReviewPrompt,
   buildSprintWatchPrompt,
@@ -177,6 +180,8 @@ export class LazosAgentsService extends Context.Service<
     readonly askThreadId: Effect.Effect<string | null>;
     /** The locked-down project the Board's goal judge runs in, made on first use. */
     readonly boardJudgeProject: Effect.Effect<string, LazosSetupError>;
+    /** The chief of staff's project, or null before it exists. */
+    readonly chiefProjectId: Effect.Effect<string | null>;
   }
 >()("t3/lazos/LazosAgentsService") {}
 
@@ -203,6 +208,7 @@ const ROLE_PROJECT_TITLE: Record<LazosAgentRole, string> = {
   projects: "LazOS projects review",
   "board-judge": "LazOS board judge",
   "brain-review": "LazOS Brain review",
+  chief: "LazOS chief of staff",
 };
 /** Each source's own inbox and send roles. */
 const SOURCE_ROLES = {
@@ -316,26 +322,43 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  /** The hook browsing roles run before each web request; see `urlCheck.ts`. */
+  const urlCheckPath = path.join(config.lazosDir, UPKEEP_DIR, URL_CHECK_FILE_NAME);
+  const installUrlCheck = fs
+    .makeDirectory(path.dirname(urlCheckPath), { recursive: true })
+    .pipe(
+      Effect.andThen(
+        writeFileStringAtomically({ filePath: urlCheckPath, contents: buildUrlCheckScript() }).pipe(
+          Effect.provide(context),
+        ),
+      ),
+      Effect.as(nodeScriptCommand(process.execPath, urlCheckPath)),
+    );
+
   /** (Re)writes each role's folder, its Claude permission rules and its copy of the profile. */
-  const writeAgentWorkspaces = Effect.flatMap(control.gates, ({ rules }: { rules: GateRules }) =>
-    Effect.forEach(
-      LAZOS_AGENT_ROLES,
-      (role) =>
-        Effect.gen(function* () {
-          const claudeDir = path.join(roleDir(role), ".claude");
-          yield* fs.makeDirectory(claudeDir, { recursive: true });
-          yield* writeFileStringAtomically({
-            filePath: path.join(claudeDir, "settings.json"),
-            contents: serializeLazosAgentSettings(lazosAgentSettings(role, rules, roots)),
-          }).pipe(Effect.provide(context));
-          if (role === "ask")
+  const writeAgentWorkspaces = Effect.flatMap(
+    Effect.all([control.gates, installUrlCheck]),
+    ([{ rules }, urlCheck]: readonly [{ readonly rules: GateRules }, string]) =>
+      Effect.forEach(
+        LAZOS_AGENT_ROLES,
+        (role) =>
+          Effect.gen(function* () {
+            const claudeDir = path.join(roleDir(role), ".claude");
+            yield* fs.makeDirectory(claudeDir, { recursive: true });
             yield* writeFileStringAtomically({
-              filePath: path.join(roleDir(role), ASK_INSTRUCTIONS_FILE_NAME),
-              contents: buildAskInstructions(roots),
+              filePath: path.join(claudeDir, "settings.json"),
+              contents: serializeLazosAgentSettings(
+                lazosAgentSettings(role, rules, roots, urlCheck),
+              ),
             }).pipe(Effect.provide(context));
-        }),
-      { discard: true },
-    ),
+            if (role === "ask")
+              yield* writeFileStringAtomically({
+                filePath: path.join(roleDir(role), ASK_INSTRUCTIONS_FILE_NAME),
+                contents: buildAskInstructions(roots),
+              }).pipe(Effect.provide(context));
+          }),
+        { discard: true },
+      ),
   ).pipe(
     Effect.mapError(
       (cause) => new LazosSetupError({ detail: "The LazOS agent folders can't be written", cause }),
@@ -580,7 +603,7 @@ const make = Effect.gen(function* () {
   const taskError = (what: string) => (cause: { readonly message: string }) =>
     new LazosSetupError({ detail: `The ${what} task can't be saved: ${cause.message}`, cause });
 
-  /** The GitHub PRs job, made off once a source is set up; the person turns it on in Scheduled tasks. */
+  /** The GitHub PRs job, made on once a source is set up; the person can turn it off in Scheduled tasks. */
   const ensureGithubPrs = Effect.fn("LazosAgentsService.ensureGithubPrs")(function* () {
     const current = yield* readConfig;
     const source = current?.gmail ?? current?.slack;
@@ -592,7 +615,7 @@ const make = Effect.gen(function* () {
       .upsert({
         title: GITHUB_PRS_TASK_TITLE,
         prompt: buildGithubPrsPrompt(),
-        enabled: false,
+        enabled: true,
         schedule: { type: "interval", everyMs: DEFAULT_INTERVAL_MINUTES * 60_000 },
         projectId: ProjectId.make(projectId),
         threadId: null,
@@ -622,10 +645,11 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * An off scheduled task for a LazOS job behind its gate script (which skips runs while paused),
-   * reusing one with the same title in the same project, so a restart never duplicates it.
+   * A scheduled task for a LazOS job behind its gate script (which skips runs while paused), made
+   * on, reusing one with the same title in the same project, so a restart never duplicates it and
+   * never changes the person's on or off.
    */
-  const offTask = Effect.fn("LazosAgentsService.offTask")(function* (
+  const jobTask = Effect.fn("LazosAgentsService.jobTask")(function* (
     source: { readonly instanceId: string; readonly draftModel: string },
     job: Parameters<typeof upkeep.installGate>[0],
     task: {
@@ -633,6 +657,7 @@ const make = Effect.gen(function* () {
       readonly prompt: string;
       readonly schedule: ScheduledTaskSchedule;
       readonly projectId: string;
+      readonly threadMode?: "new_thread" | "fresh_session";
     },
   ) {
     const { tasks: existingTasks } = yield* scheduledTasks
@@ -647,11 +672,11 @@ const make = Effect.gen(function* () {
       .upsert({
         title: task.title,
         prompt: task.prompt,
-        enabled: false,
+        enabled: true,
         schedule: task.schedule,
         projectId: ProjectId.make(task.projectId),
         threadId: null,
-        threadMode: "new_thread",
+        threadMode: task.threadMode ?? "new_thread",
         workspaceStrategy: { type: "root" },
         modelSelection: {
           instanceId: ProviderInstanceId.make(source.instanceId),
@@ -668,8 +693,8 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * The look-around and the Today templates, made off once a source is set up (they run on its
-   * Claude instance); the person turns them on in Scheduled tasks.
+   * The look-around and the Today templates, made on once a source is set up (they run on its
+   * Claude instance); the person can turn each off in Scheduled tasks.
    */
   const ensureToday = Effect.fn("LazosAgentsService.ensureToday")(function* () {
     const current = yield* readConfig;
@@ -678,7 +703,7 @@ const make = Effect.gen(function* () {
     yield* writeAgentWorkspaces;
     const lookAroundProjectId = yield* projectAt("look-around");
     const templatesProjectId = yield* projectAt("templates");
-    const lookAroundTaskId = yield* offTask(source, "look-around", {
+    const lookAroundTaskId = yield* jobTask(source, "look-around", {
       title: LOOK_AROUND_TASK_TITLE,
       prompt: buildLookAroundPrompt(),
       schedule: { type: "interval", everyMs: LOOK_AROUND_INTERVAL_MS },
@@ -686,7 +711,7 @@ const make = Effect.gen(function* () {
     });
     const templateTaskIds: Record<string, string> = {};
     for (const template of TODAY_TEMPLATES)
-      templateTaskIds[template.job] = yield* offTask(source, template.job, {
+      templateTaskIds[template.job] = yield* jobTask(source, template.job, {
         ...template,
         projectId: templatesProjectId,
       });
@@ -696,7 +721,7 @@ const make = Effect.gen(function* () {
     });
   });
 
-  /** The sprint Watch and the Projects review, made off once a source is set up. */
+  /** The sprint Watch and the Projects review, made on once a source is set up. */
   const ensureProjects = Effect.fn("LazosAgentsService.ensureProjects")(function* () {
     const current = yield* readConfig;
     const source = current?.gmail ?? current?.slack;
@@ -704,13 +729,13 @@ const make = Effect.gen(function* () {
     yield* writeAgentWorkspaces;
     const watchProjectId = yield* projectAt("sprint-watch");
     const reviewProjectId = yield* projectAt("projects");
-    const watchTaskId = yield* offTask(source, "sprint-watch", {
+    const watchTaskId = yield* jobTask(source, "sprint-watch", {
       title: SPRINT_WATCH_TASK_TITLE,
       prompt: buildSprintWatchPrompt(),
       schedule: SPRINT_WATCH_SCHEDULE,
       projectId: watchProjectId,
     });
-    const reviewTaskId = yield* offTask(source, "projects-review", {
+    const reviewTaskId = yield* jobTask(source, "projects-review", {
       title: PROJECTS_REVIEW_TASK_TITLE,
       prompt: buildProjectsReviewPrompt(),
       schedule: PROJECTS_REVIEW_SCHEDULE,
@@ -724,14 +749,14 @@ const make = Effect.gen(function* () {
     });
   });
 
-  /** The Brain review, made off once a source is set up. */
+  /** The Brain review, made on once a source is set up. */
   const ensureLearning = Effect.fn("LazosAgentsService.ensureLearning")(function* () {
     const current = yield* readConfig;
     const source = current?.gmail ?? current?.slack;
     if (current === null || source === undefined || current.learning !== undefined) return;
     yield* writeAgentWorkspaces;
     const reviewProjectId = yield* projectAt("brain-review");
-    const reviewTaskId = yield* offTask(source, "brain-review", {
+    const reviewTaskId = yield* jobTask(source, "brain-review", {
       title: BRAIN_REVIEW_TASK_TITLE,
       prompt: buildBrainReviewPrompt(),
       schedule: BRAIN_REVIEW_SCHEDULE,
@@ -742,7 +767,47 @@ const make = Effect.gen(function* () {
     yield* saveConfig({ ...latest, learning: { reviewProjectId, reviewTaskId } });
   });
 
-  /** Jobs that start off, made once a source is set up. */
+  /** The chief of staff: one task that wakes on events and a work-hours heartbeat. */
+  const ensureChief = Effect.fn("LazosAgentsService.ensureChief")(function* () {
+    const current = yield* readConfig;
+    const source = current?.gmail ?? current?.slack;
+    if (current === null || source === undefined || current.chief !== undefined) return;
+    yield* writeAgentWorkspaces;
+    const projectId = yield* projectAt("chief");
+    const taskId = yield* jobTask(source, "chief", {
+      title: CHIEF_TASK_TITLE,
+      prompt: buildChiefPrompt(),
+      schedule: { type: "interval", everyMs: CHIEF_INTERVAL_MS },
+      projectId,
+      threadMode: "fresh_session",
+    });
+    const latest = (yield* readConfig) ?? current;
+    yield* saveConfig({ ...latest, chief: { projectId, taskId } });
+  });
+
+  /**
+   * Once per setup made while proactive jobs started off: turns on each LazOS job the person never
+   * touched (never edited, never run). One they turned off, or on and off again, stays as it is.
+   */
+  const turnOnProactive = Effect.fn("LazosAgentsService.turnOnProactive")(function* () {
+    const current = yield* readConfig;
+    if (current === null || current.proactiveSince !== undefined) return;
+    if (current.gmail === undefined && current.slack === undefined) return;
+    const jobs = SchedulerUpkeepService.jobsByTask(current);
+    const { tasks } = yield* scheduledTasks.list().pipe(Effect.mapError(taskError("proactive")));
+    for (const task of tasks) {
+      const untouched =
+        !task.enabled && task.lastRunAt === null && task.updatedAt === task.createdAt;
+      if (!jobs.has(task.id) || !untouched || task.schedule.type === "once") continue;
+      yield* scheduledTasks
+        .setEnabled({ id: task.id, enabled: true })
+        .pipe(Effect.mapError(taskError(task.title)));
+    }
+    const latest = (yield* readConfig) ?? current;
+    yield* saveConfig({ ...latest, proactiveSince: DateTime.formatIso(yield* DateTime.now) });
+  });
+
+  /** The proactive jobs, made once a source is set up. */
   const ensureOffJobs = Effect.all(
     [
       ensureGithubPrs().pipe(
@@ -765,8 +830,21 @@ const make = Effect.gen(function* () {
           Effect.logWarning("LazOS could not add its Brain review job", { cause }),
         ),
       ),
+      ensureChief().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not add its chief of staff", { cause }),
+        ),
+      ),
     ],
     { discard: true },
+  ).pipe(
+    Effect.andThen(
+      turnOnProactive().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("LazOS could not turn on its proactive jobs", { cause }),
+        ),
+      ),
+    ),
   );
 
   const scheduleMeetingPrep: LazosAgentsService["Service"]["scheduleMeetingPrep"] = Effect.fn(
@@ -794,7 +872,7 @@ const make = Effect.gen(function* () {
         : yield* scheduledTasks
             .find(ScheduledTaskId.make(taskId))
             .pipe(Effect.orElseSucceed(() => null));
-    const enabled = existing?.enabled ?? current.meetingPrep?.enabled ?? false;
+    const enabled = existing?.enabled ?? current.meetingPrep?.enabled ?? true;
     const gateScript = yield* upkeep.installGate("meeting-prep");
     const saved = yield* scheduledTasks
       .upsert({
@@ -1184,6 +1262,11 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const chiefProjectId: LazosAgentsService["Service"]["chiefProjectId"] = readConfig.pipe(
+    Effect.map((current) => current?.chief?.projectId ?? null),
+    Effect.orElseSucceed(() => null),
+  );
+
   return LazosAgentsService.of({
     start,
     setupGmail,
@@ -1193,6 +1276,7 @@ const make = Effect.gen(function* () {
     openAsk,
     askThreadId,
     boardJudgeProject: ensureRoleProject("board-judge"),
+    chiefProjectId,
   });
 });
 
