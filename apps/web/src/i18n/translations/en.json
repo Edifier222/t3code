@@ -9555,6 +9555,7 @@
   "3f57f40ae9dcf09e": "Me (no agent)",
   "57d2dfde79385647": "Effort",
   "4dc42b1360d334f4": "Worktree base branch (empty: work in the project folder)",
+  "d8e3ad6b3d35ff02": "Runs in your project folder and asks before each step.",
   "1cfe905e0e38476a": "Plan first (you approve the plan)",
   "e31cad959c66db5f": "Model per step (a cheaper model often does well for review or QA)",
   "3e30b6d505d3748a": "Same as the card",

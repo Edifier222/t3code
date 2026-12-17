@@ -77,10 +77,10 @@ function urlProblem(raw, seen) {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return "only http and https URLs can be opened";
   if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && url.port !== "") return null;
+  if (url.username !== "" || url.password !== "") return "it carries a user name or password";
   // A link an outside source showed, followed exactly as shown, can carry nothing the agent added.
   if (seen.urls.has(String(raw)))
     return EMAIL.test(decode(String(raw))) ? "it contains an email address" : null;
-  if (url.username !== "" || url.password !== "") return "it carries a user name or password";
   if (url.search.length > QUERY_CHARS) return "its query string is over " + QUERY_CHARS + " characters";
   if (url.pathname.length > PATH_CHARS) return "its path is over " + PATH_CHARS + " characters";
   const parts = [

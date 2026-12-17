@@ -24,7 +24,7 @@ Anything that stays inside LazOS or only reads:
 - research: web search, web pages, T3's built-in browser, Jira, the wiki, Redshift, mail, Slack, Calendar, Granola and your code;
 - prep notes and briefings, saved under the LazOS folder in `chief-notes/`;
 - open To-dos and Follow-ups;
-- Board cards (their title and details must not read as instructions to an agent), optionally started in To do (at most 5 a day), where its agent starts work in its own worktree. As for every Board card with a worktree, LazOS puts a git-excluded `.claude/settings.local.json` there (merged with yours) that lets the agent edit, build, test and commit; pushes, PRs and anything sent to people still ask you first;
+- Board cards (their title and details must not read as instructions to an agent), optionally started in To do (at most 5 a day), where its agent starts work in its own worktree. As for every Board card with a worktree, LazOS puts a git-excluded `.claude/settings.local.json` there (merged with yours) that lets the agent edit, build, test and commit; pushes, PRs and anything sent to people still ask you first. Cards you file start from the project's default branch the same way; clear the base branch to work in your project folder, where the agent gets no such file and asks before each step;
 - a Project's status line (Undo puts the old line back only while the line still says what the chief wrote);
 - drafts: errand messages and Brain notes, which wait for you as before.
 

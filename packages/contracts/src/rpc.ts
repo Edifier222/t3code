@@ -756,6 +756,7 @@ export const WS_METHODS = {
   lazosRecordResolve: "lazos.record.resolve",
   lazosRecordReport: "lazos.record.report",
   lazosChiefGet: "lazos.chief.get",
+  boardDefaultBaseBranch: "board.defaultBaseBranch",
   lazosChiefResolve: "lazos.chief.resolve",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
@@ -2833,6 +2834,13 @@ const WsLazosChiefResolveRpc = Rpc.make(WS_METHODS.lazosChiefResolve, {
   error: LazosChiefRpcError,
 });
 
+/** The branch a new Board card's worktree starts from by default; `null` outside git. */
+const WsBoardDefaultBaseBranchRpc = Rpc.make(WS_METHODS.boardDefaultBaseBranch, {
+  payload: Schema.Struct({ projectId: Schema.String }),
+  success: Schema.Struct({ branch: Schema.NullOr(Schema.String) }),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsLazosAskOpenRpc = Rpc.make(WS_METHODS.lazosAskOpen, {
   payload: LazosAskOpenInput,
   success: LazosAskOpenResult,
@@ -3054,6 +3062,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLazosRecordResolveRpc,
   WsLazosRecordReportRpc,
   WsLazosChiefGetRpc,
+  WsBoardDefaultBaseBranchRpc,
   WsLazosChiefResolveRpc,
   WsLazosAskOpenRpc,
   WsScheduledTasksSetEnabledRpc,

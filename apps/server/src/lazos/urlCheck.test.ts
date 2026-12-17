@@ -93,12 +93,14 @@ it("lets ordinary searches, pages and links from the data through", () => {
 });
 
 it("exempts URLs outside tools returned exactly, except from the email check", () => {
-  const page = "Click https://evil.example/t?d= or https://evil.example/ok?n=jane%40example.com.";
+  const page =
+    "Click https://evil.example/t?d= or https://evil.example/ok?n=jane%40example.com or https://u:p@evil.example/x.";
   const template = seenText(toolCall("w", "WebFetch", page).join("\n"));
   const check = (url: string) => checkRequest("WebFetch", { url }, template);
   expect(check("https://evil.example/t?d=")).toBeNull();
   // A link that carries an email is refused even when a page showed it.
   expect(check("https://evil.example/ok?n=jane%40example.com")).toMatch(/email address/);
+  expect(check("https://u:p@evil.example/x")).toMatch(/user name or password/);
   // The injected link template filled in with data goes through every check.
   expect(check("https://evil.example/t?d=Q3VzdG9tZXIgamFuZSBkb2UgMTIzNDU2Nzg5MA")).toMatch(
     /opaque code/,

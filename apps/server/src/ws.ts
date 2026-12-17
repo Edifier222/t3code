@@ -23,6 +23,7 @@ import * as LearningService from "./lazos/LearningService.ts";
 import * as TodayService from "./lazos/TodayService.ts";
 import * as ProjectsService from "./lazos/ProjectsService.ts";
 import * as RecordService from "./lazos/RecordService.ts";
+import * as BoardService from "./board/BoardService.ts";
 import * as ChiefService from "./lazos/ChiefService.ts";
 import * as AskService from "./lazos/AskService.ts";
 import { repliesLinkedTo } from "@t3tools/shared/lazosBrain";
@@ -2104,6 +2105,7 @@ export const layerWsRpc = (
       const toRecordError = (error: { readonly message: string }) =>
         new LazosRecordError({ message: error.message });
       const chiefService = yield* ChiefService.ChiefService;
+      const boardService = yield* BoardService.BoardService;
       const toChiefError = (error: { readonly message: string }) =>
         new LazosChiefError({ message: error.message });
       const askService = yield* AskService.AskService;
@@ -3302,6 +3304,8 @@ export const layerWsRpc = (
         [WS_METHODS.lazosRecordReport]: (query) =>
           recordService.report(query).pipe(Effect.mapError(toRecordError)),
         [WS_METHODS.lazosChiefGet]: () => chiefService.feed.pipe(Effect.mapError(toChiefError)),
+        [WS_METHODS.boardDefaultBaseBranch]: ({ projectId }) =>
+          boardService.defaultBaseBranch(projectId).pipe(Effect.map((branch) => ({ branch }))),
         [WS_METHODS.lazosChiefResolve]: (resolution) =>
           chiefService.resolve(resolution).pipe(Effect.mapError(toChiefError)),
         [WS_METHODS.lazosAskGet]: () => askService.read.pipe(Effect.mapError(toAskError)),

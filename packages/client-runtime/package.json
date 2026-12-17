@@ -473,6 +473,10 @@
       "types": "./src/state/lazosChief.ts",
       "default": "./src/state/lazosChief.ts"
     },
+    "./state/board": {
+      "types": "./src/state/board.ts",
+      "default": "./src/state/board.ts"
+    },
     "./state/lazosToday": {
       "types": "./src/state/lazosToday.ts",
       "default": "./src/state/lazosToday.ts"

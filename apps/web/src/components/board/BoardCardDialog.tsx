@@ -3,6 +3,8 @@ import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
 
+import { boardAtoms } from "~/state/board";
+import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -171,6 +173,18 @@ export function BoardCardDialog(props: {
       runtimeMode: "auto",
     };
   });
+  // A new card starts from the project's default branch, so it gets its own worktree, until the
+  // person edits the field; clearing it is the explicit choice to work in the project folder.
+  const [baseTouched, setBaseTouched] = useState(card !== null);
+  const defaultBase = useEnvironmentQuery(
+    baseTouched || draft.projectId === "" || draft.environmentId === ""
+      ? null
+      : boardAtoms.defaultBaseBranch({
+          environmentId: draft.environmentId as EnvironmentId,
+          input: { projectId: draft.projectId },
+        }),
+  );
+  const baseBranch = baseTouched ? draft.baseBranch : (defaultBase.data?.branch ?? "");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (patch: Partial<CardDraft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -202,7 +216,7 @@ export function BoardCardDialog(props: {
   const save = async (start: boolean) => {
     if (draft.title.trim() === "") return;
     setBusy(true);
-    await props.onSave({ ...draft, title: draft.title.trim() }, start);
+    await props.onSave({ ...draft, baseBranch, title: draft.title.trim() }, start);
     setBusy(false);
   };
 
@@ -445,9 +459,17 @@ export function BoardCardDialog(props: {
                 <Field label={<T>Worktree base branch (empty: work in the project folder)</T>}>
                   <Input
                     placeholder="staging"
-                    value={draft.baseBranch}
-                    onChange={(event) => set({ baseBranch: event.target.value })}
+                    value={baseBranch}
+                    onChange={(event) => {
+                      setBaseTouched(true);
+                      set({ baseBranch: event.target.value });
+                    }}
                   />
+                  {baseBranch.trim() === "" ? (
+                    <span className="text-xs text-muted-foreground">
+                      <T>Runs in your project folder and asks before each step.</T>
+                    </span>
+                  ) : null}
                 </Field>
                 <label className="flex items-center gap-2 pb-2 text-sm">
                   <Checkbox
