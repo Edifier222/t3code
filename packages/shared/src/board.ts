@@ -365,6 +365,33 @@ export function buildAttempts(card: BoardCard): number {
   return card.runs.filter((run) => run.role === "build").length;
 }
 
+/** A card whose builds ran out: the person decides where it goes next. */
+export function atBuildLimit(card: BoardCard, activity: CardActivity): boolean {
+  return (
+    (card.column === "in_progress" || card.column === "blocked") &&
+    activity.kind !== "working" &&
+    buildAttempts(card) >= MAX_BUILD_ATTEMPTS
+  );
+}
+
+/**
+ * The step thread a click on the card opens, when the card waits on the person there: a thread
+ * waiting on them, a stopped step, a finished investigation, or the step that blocked the card.
+ * Null opens the card editor.
+ */
+export function threadToOpen(
+  card: BoardCard,
+  thread: BoardThreadState | undefined,
+): BoardRun | null {
+  const run = latestRun(card);
+  const activity = cardActivity(card, thread);
+  if (run === null || activity.kind === "none" || activity.kind === "missing") return null;
+  if (atBuildLimit(card, activity)) return null;
+  if (card.column === "blocked") return run;
+  if (activity.kind === "needs-you" || activity.kind === "stopped") return run;
+  return activity.kind === "finished" && run.role === "investigate" ? run : null;
+}
+
 /** Steps whose finished turns the goal judge checks. Investigation is a talk with the person. */
 const JUDGED_ROLES: ReadonlySet<BoardRunRole> = new Set(["build", "review", "qa"]);
 /** Judged turns per card before the breaker trips; resetting it gives a fresh budget. */
