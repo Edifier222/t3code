@@ -184,6 +184,14 @@ export interface Preferences {
   readonly boringSidebarEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
+  /** LazOS phone alerts for Needs you items a day; 0 turns them off. */
+  readonly lazosAlertsPerDay?: number;
+  /** What this device already alerted from LazOS's Needs you, and today's count. */
+  readonly lazosAlertLedger?: {
+    readonly day: string;
+    readonly sent: number;
+    readonly seen: ReadonlyArray<string>;
+  };
   readonly useLastProjectForNewThreads?: boolean;
   readonly lastThreadProject?: typeof ThreadProject.Type;
   readonly modelFavorites?: ReadonlyArray<{
@@ -290,6 +298,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workflowQuestionKind?: string;
+    lazosAlertsPerDay?: number;
+    lazosAlertLedger?: Preferences["lazosAlertLedger"];
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
     modelFavorites?: Preferences["modelFavorites"];
@@ -478,6 +488,23 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;
+  }
+  if (typeof parsed.lazosAlertsPerDay === "number" && Number.isFinite(parsed.lazosAlertsPerDay)) {
+    preferences.lazosAlertsPerDay = parsed.lazosAlertsPerDay;
+  }
+  const ledger = parsed.lazosAlertLedger;
+  if (
+    typeof ledger === "object" &&
+    ledger !== null &&
+    typeof ledger.day === "string" &&
+    typeof ledger.sent === "number" &&
+    Array.isArray(ledger.seen)
+  ) {
+    preferences.lazosAlertLedger = {
+      day: ledger.day,
+      sent: ledger.sent,
+      seen: ledger.seen.filter((key: unknown): key is string => typeof key === "string"),
+    };
   }
   if (typeof parsed.useLastProjectForNewThreads === "boolean") {
     preferences.useLastProjectForNewThreads = parsed.useLastProjectForNewThreads;

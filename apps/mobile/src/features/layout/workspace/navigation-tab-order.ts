@@ -1,6 +1,12 @@
 import { msg, type Msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
+export const NAVIGATION_TAB_ORDER = [
+  "lazos",
+  "threads",
+  "pullRequests",
+  "issues",
+  "usage",
+] as const;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
@@ -47,7 +53,15 @@ export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
   workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
   usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
+  lazos: msg({
+    context: "navigation tab, LazOS: what needs the user and their LazOS pages",
+  })`LazOS`,
 };
+
+/** Tabs that are one page, with no list and detail column. */
+export function isPageTab(tab: string): tab is "usage" | "workflows" | "lazos" {
+  return tab === "usage" || tab === "workflows" || tab === "lazos";
+}
 
 function isNavigationTab(value: unknown): value is NavigationTab {
   return NAVIGATION_TAB_ORDER.some((tab) => tab === value);

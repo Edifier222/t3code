@@ -151,6 +151,12 @@ import { SettingsProjectOverviewRouteScreen } from "./features/settings/Settings
 import { UsageLimitAccountScreen } from "./features/usage/UsageLimitsPooled";
 import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
+import { LazosBrainScreen } from "./features/lazos/LazosBrainScreen";
+import { LazosProjectsScreen } from "./features/lazos/LazosProjectsScreen";
+import { LazosRecordScreen } from "./features/lazos/LazosRecordScreen";
+import { LazosRepliesScreen } from "./features/lazos/LazosRepliesScreen";
+import { LazosReplyScreen } from "./features/lazos/LazosReplyScreen";
+import { LazosTodayScreen } from "./features/lazos/LazosTodayScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
@@ -226,6 +232,12 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
+  LazosReplies: msg({ context: "page title for LazOS email and Slack replies" })`Replies`,
+  LazosReply: msg({ context: "page title for one LazOS reply draft" })`Reply`,
+  LazosToday: msg({ context: "page title for the LazOS day plan" })`Today`,
+  LazosBrain: msg({ context: "page title for the LazOS knowledge base" })`Brain`,
+  LazosProjects: msg({ context: "page title for LazOS projects" })`Projects`,
+  LazosRecord: msg({ context: "page title for the LazOS record of finished work" })`Record`,
   SettingsLegal: msg("Legal"),
   ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
   Connections: msg("Environments"),
@@ -813,6 +825,36 @@ const RootStackConfig = createWorkspaceStackNavigator({
     WorkflowRun: createNativeStackScreen({
       screen: WorkflowRunRouteScreen,
       linking: { path: "workflows/:environmentId/:runId" },
+      options: pageRoute(),
+    }),
+    LazosReplies: createNativeStackScreen({
+      screen: LazosRepliesScreen,
+      linking: { path: "lazos/replies" },
+      options: pageRoute(),
+    }),
+    LazosReply: createNativeStackScreen({
+      screen: LazosReplyScreen,
+      linking: { path: "lazos/replies/:id" },
+      options: pageRoute(),
+    }),
+    LazosToday: createNativeStackScreen({
+      screen: LazosTodayScreen,
+      linking: { path: "lazos/today" },
+      options: pageRoute(),
+    }),
+    LazosBrain: createNativeStackScreen({
+      screen: LazosBrainScreen,
+      linking: { path: "lazos/brain" },
+      options: pageRoute(),
+    }),
+    LazosProjects: createNativeStackScreen({
+      screen: LazosProjectsScreen,
+      linking: { path: "lazos/projects" },
+      options: pageRoute(),
+    }),
+    LazosRecord: createNativeStackScreen({
+      screen: LazosRecordScreen,
+      linking: { path: "lazos/record" },
       options: pageRoute(),
     }),
     WorkflowStep: createNativeStackScreen({
