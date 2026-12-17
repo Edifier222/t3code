@@ -8,6 +8,7 @@ import {
   MessageId,
   type ModelSelection,
   type OrchestrationV2ThreadShell,
+  OrchestratorMcpFailure,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
@@ -117,6 +118,22 @@ interface Claim {
   readonly earlierThreads: ReadonlyArray<{ role: BoardRunRole; title: string }>;
 }
 
+/**
+ * Refuses a thread an MCP caller starts in a LazOS agent folder: its tools and rules are for the
+ * threads LazOS starts there. Read from the request's services so the core tools need no Board.
+ */
+export const refuseAgentFolderThread = Effect.fn("BoardService.refuseAgentFolderThread")(function* (
+  projectId: string,
+) {
+  const board = yield* Effect.serviceOption(BoardService);
+  if (Option.isSome(board) && (yield* board.value.inAgentFolder(projectId)))
+    return yield* new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message:
+        "Threads can't start in a LazOS agent folder: its tools and rules are for the threads LazOS starts there.",
+    });
+});
+
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
@@ -139,7 +156,8 @@ const make = Effect.gen(function* () {
       const relative = path.relative(agents, root);
       return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
     },
-    Effect.orElseSucceed(() => false),
+    // Unsure counts as inside: callers then take the careful path.
+    Effect.orElseSucceed(() => true),
   );
 
   const defaultBaseBranch = Effect.fn("BoardService.defaultBaseBranch")(

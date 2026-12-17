@@ -62,10 +62,20 @@ const handlers = {
       if (projectId === undefined)
         return yield* invalid("Pass `projectId`: there is no calling thread.");
       // A LazOS agent reads outside text, so its cards wait in Backlog for the person to start.
-      const fromAgent = caller !== null && (yield* board.inAgentFolder(caller.projectId));
+      // A calling thread that can't be looked up counts as one.
+      const fromAgent =
+        callerId !== undefined &&
+        (caller === null || (yield* board.inAgentFolder(caller.projectId)));
       if (fromAgent && (yield* board.inAgentFolder(projectId)))
         return yield* invalid(
           "Cards can't run in a LazOS agent folder. Pass the `projectId` of the project the work belongs to (`t3_project_list`).",
+        );
+      // Its own worktree, never the person's checkout, as the chief's cards get.
+      const baseBranch =
+        input.baseBranch ?? (fromAgent ? yield* board.defaultBaseBranch(projectId) : "");
+      if (baseBranch === null)
+        return yield* invalid(
+          "That project isn't a git repository with a branch to start from, so the card can't get its own worktree.",
         );
       const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
       const now = yield* DateTime.now;
@@ -85,7 +95,7 @@ const handlers = {
           : null,
         effort: "medium",
         plan: false,
-        baseBranch: input.baseBranch ?? "",
+        baseBranch,
         runtimeMode: fromAgent ? "approval-required" : "auto",
         runs: [],
         autoKey: "",
