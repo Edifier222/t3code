@@ -27,6 +27,7 @@ import {
   promotionSuggestions,
 } from "@t3tools/shared/lazosControl";
 import type { BrainProposal } from "@t3tools/shared/lazosBrain";
+import type { LazosLearningView, LearningRule } from "@t3tools/shared/lazosLearning";
 import type { TodayItem } from "@t3tools/shared/lazosToday";
 import {
   flagKey,
@@ -143,6 +144,19 @@ export type NeedsYouItem =
       readonly proposals: ReadonlyArray<BrainProposal>;
     }
   | {
+      readonly kind: "rule-proposals";
+      readonly key: string;
+      readonly at: string;
+      /** Oldest first, the order they wait in. */
+      readonly rules: ReadonlyArray<LearningRule>;
+    }
+  | {
+      readonly kind: "recall-drop";
+      readonly key: string;
+      readonly at: string;
+      readonly drop: NonNullable<LazosLearningView["recallDrop"]>;
+    }
+  | {
       readonly kind: "today-proposals";
       readonly key: string;
       readonly at: string;
@@ -210,7 +224,8 @@ export function needsAnswer(item: NeedsYouItem): boolean {
     item.kind !== "job-failing" &&
     item.kind !== "judge-unavailable" &&
     item.kind !== "project-late" &&
-    item.kind !== "watch-flags"
+    item.kind !== "watch-flags" &&
+    item.kind !== "recall-drop"
   );
 }
 
@@ -229,9 +244,11 @@ function urgency(item: NeedsYouItem): number {
     case "errand-replied":
     case "project-late":
     case "watch-flags":
+    case "recall-drop":
       return 1;
     case "drafts":
     case "brain-proposals":
+    case "rule-proposals":
     case "today-proposals":
     case "project-proposals":
     case "answers":
@@ -276,6 +293,8 @@ export interface HomeSources {
   readonly launches: ReadonlyArray<LaunchEntry> | null;
   /** Brain changes agents proposed, waiting in `_inbox/`; `null` while loading. */
   readonly brainProposals?: ReadonlyArray<BrainProposal> | null;
+  /** Style rules and recall scores; `null` while loading. */
+  readonly learning?: LazosLearningView | null;
   /** To-dos and Follow-ups agents proposed, waiting for the person; `null` while loading. */
   readonly todayProposals?: ReadonlyArray<TodayItem> | null;
   /** Errands and research answers from the Ask thread; `null` while loading. */
@@ -466,6 +485,27 @@ export function needsYouItems(sources: HomeSources, done: ReadonlySet<string>): 
       proposals,
     });
 
+  // A style rule shapes drafts only once the person approves it.
+  const learning = sources.learning ?? null;
+  const proposedRules = (learning?.file.rules ?? [])
+    .filter((rule) => rule.status === "proposed")
+    .sort((a, b) => instant(a.proposedAt) - instant(b.proposedAt));
+  if (proposedRules.length > 0)
+    items.push({
+      kind: "rule-proposals",
+      key: "rule-proposals",
+      at: proposedRules[proposedRules.length - 1]!.proposedAt,
+      rules: proposedRules,
+    });
+  // The Brain answered fewer recall questions after its tidy than the time before.
+  if (learning?.recallDrop != null)
+    items.push({
+      kind: "recall-drop",
+      key: `recall-drop:${learning.recallDrop.to.day}`,
+      at: `${learning.recallDrop.to.day}T00:00:00.000Z`,
+      drop: learning.recallDrop,
+    });
+
   // An agent's To-do or Follow-up reaches the person's list only when they accept it.
   const todayProposals = sources.todayProposals ?? [];
   if (todayProposals.length > 0)
@@ -564,7 +604,9 @@ export function needsYouCount(items: ReadonlyArray<NeedsYouItem>): number {
           ? item.proposals.length
           : item.kind === "answers"
             ? item.answers.length
-            : 1),
+            : item.kind === "rule-proposals"
+              ? item.rules.length
+              : 1),
     0,
   );
 }

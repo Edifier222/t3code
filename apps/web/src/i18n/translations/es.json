@@ -9788,12 +9788,25 @@
   "88a51167a0522a33": "Buscar en el Brain",
   "d813e71f55fbfa8f": "Filtrar por tipo",
   "47370a660d15ee4d": "Entradas del Brain",
+  "8b0efbf43d7a72a9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 regla espera tu revisión",
+        "other": [["count"], " reglas esperan tu revisión"]
+      }
+    ]
+  ],
+  "ab6b36d6ae4020a5": [["share"], " de los borradores enviados sin editar"],
+  "22a87c69e7bc5e2a": "Reglas a partir de tus ediciones de borradores",
   "65bb94fb08f3dcdd": ["Propuesto por ", ["by"], " ", ["age"], ""],
   "5a4151ce22d40fed": "El cambio, en JSON",
   "6dd604f9e1101570": "Brain",
   "3cf4bbf3e982400f": "Llenar desde about-me",
   "f9a8b1bf30faadad": "El Brain vive en tu Mac",
   "0ce4ddc67deb7372": "Conéctate al entorno principal para buscar y revisar.",
+  "fe0d5f861ecf3dcf": "Reglas y aprendizaje",
   "c75a5651befacad4": [
     "Esperando tu revisión (",
     {
@@ -9843,6 +9856,114 @@
   "fea38bf1df9d2d73": "Cancelar edición",
   "b8cdfff5c128f754": "Rechazar",
   "2124921b6f998846": "Nada de lo que propone un agente cambia el Brain hasta que lo apruebes. Las propuestas rechazadas se guardan en la carpeta _rejected del Brain.",
+  "13c12ed480598726": [
+    "Enviados ",
+    ["sent"],
+    " · enviados editados ",
+    ["edited"],
+    " · descartados ",
+    ["dismissed"],
+    " · no enviados ",
+    ["notSent"]
+  ],
+  "8d42991f7ded7660": [
+    "Última limpieza ",
+    ["day"],
+    ": fusionados ",
+    ["merged"],
+    ", propuestos ",
+    ["proposed"],
+    ", apartados ",
+    ["setAside"],
+    ", marcados como obsoletos ",
+    ["staled"],
+    "."
+  ],
+  "6619ef611450a2de": "Texto de la regla",
+  "3a26c013cdd85fe9": "Aprendizaje",
+  "ca4664ba10fd5292": "Ningún borrador enviado ni descartado en los últimos 30 días.",
+  "c83205f653db83c4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de los borradores se enviaron sin editar en los últimos 30 días."
+  ],
+  "8be16e2433cab733": "Una edición vista en 3 borradores en 3 días distintos se convierte en una regla propuesta. Los borradores que respondiste en otro lugar nunca cuentan en su contra. Las reglas aprobadas solo definen cómo se leen los borradores.",
+  "7631fb44421e51a8": "Reglas propuestas",
+  "aa9cafebf512325b": "Nada que revisar.",
+  "db92aef006152362": "Reglas en vigor",
+  "0076999129898827": "Aún no hay reglas.",
+  "359d40aeef163a91": "Reglas obsoletas",
+  "11e62cd448428c35": "Ningún borrador las usó en 4 semanas, así que ya no influyen en los borradores.",
+  "adc6d70a3f7fcbd1": "Reactivar",
+  "17f40157870aaccc": "Rechazadas y eliminadas",
+  "ab71a2cdf6a5c423": "Mantenimiento del Brain",
+  "9402c0398427584c": "Limpieza nocturna",
+  "18da58a6a22205fc": "Fusiona entradas que comparten un correo u otra clave, propone parecidas para revisión, aparta propuestas duplicadas o de hace un mes y marca hilos antiguos como obsoletos. Sin IA. Después ejecuta la prueba de recall.",
+  "6b04644a82f86e41": "Curador semanal",
+  "01cdac53363d3a5e": "Marca como obsoletas las reglas que ningún borrador usó en 4 semanas.",
+  "889eb07c62fecf54": "La revisión del Brain, que lee la actividad reciente y propone notas para revisar, está en Tareas programadas. Empieza desactivada.",
+  "a6cee973559bab29": [
+    "Tus palabras: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21ecc2c1becc053d": "Nunca se ejecutó.",
+  "231f3d4a5fbb98d3": [
+    "Última ejecución ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3fe420ed9b5bdb75": "Ejecutar ahora",
+  "a6096fe257dd77a3": "Aún no hay puntuación de recall. Pon tus preguntas en brain/recall.eval.json y la limpieza las puntúa.",
+  "fd5c1ff8097a83bc": [
+    "Recall ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " preguntas (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ")."
+  ],
+  "e1707dd074cacb5b": [
+    "El recall bajó de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " en ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " preguntas (",
+    {
+      "i": 4,
+      "v": "v"
+    },
+    ")."
+  ],
   "21f49a72dcc0ba5d": "Persona",
   "6ba55917851a7e87": "Conversación",
   "fbc55888464890ff": "Ticket",
@@ -11017,7 +11138,6 @@
   "768f1e16f55ea307": "en pausa",
   "ac242b57dbfa5259": "Gestionar tareas programadas",
   "d93c0db04f4c8e46": "Editar automatización",
-  "3fe420ed9b5bdb75": "Ejecutar ahora",
   "8fb82cd39825c13e": [
     "No se pudieron cargar las automatizaciones: ",
     {
@@ -13382,6 +13502,23 @@
       }
     ]
   ],
+  "f60866bed527f560": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 regla de estilo de tus ediciones espera tu revisión",
+        "other": [["count"], " reglas de estilo de tus ediciones esperan tu revisión"]
+      }
+    ]
+  ],
+  "d2a3aa99cbb3c4df": [
+    "El recall del Brain bajó de ",
+    ["from"],
+    " a ",
+    ["to"],
+    " tras la limpieza nocturna"
+  ],
   "449d7c48b8113f6a": "Hoy",
   "c8ff368b923fe867": [
     [
@@ -13491,6 +13628,7 @@
   "c51612a8ee71ab24": "Semana de PM",
   "170bd742e061f26d": "Seguimiento del sprint",
   "ca63ac252c9e47f6": "Revisión de proyectos",
+  "9409ace2b62b67d5": "Revisión del Brain",
   "ca749b12449e9284": "Inicio",
   "9444b2efa9a71ae8": "Pausar todos los agentes",
   "98ade6583d2a4337": "Reanudar agentes",

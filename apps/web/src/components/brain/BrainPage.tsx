@@ -15,7 +15,7 @@ import {
 import type { Reply } from "@t3tools/shared/replies";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { BrainIcon } from "lucide-react";
 import { type ReactNode, useDeferredValue, useState } from "react";
 
@@ -39,6 +39,7 @@ import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { ChangeSummary, KIND_FILTER_LABELS, KIND_LABELS } from "./brainLabels";
+import { LearningPane } from "./LearningPane";
 
 const KIND_FILTERS = ["all", ...BRAIN_KINDS] as const;
 const BROWSE_LIMIT = 100;
@@ -78,6 +79,13 @@ export function BrainPage() {
   const inbox = useEnvironmentQuery(
     connectedId === null ? null : lazosBrain.inbox({ environmentId: connectedId, input: {} }),
   );
+  const learning = useEnvironmentQuery(
+    connectedId === null ? null : lazosBrain.learning({ environmentId: connectedId, input: {} }),
+  );
+  const proposedRules = (learning.data?.file.rules ?? []).filter(
+    (rule) => rule.status === "proposed",
+  ).length;
+  const unedited = learning.data?.metric.uneditedShare ?? null;
   const reviewCommand = useAtomCommand(lazosBrain.review, { reportFailure: false });
   const seedCommand = useAtomCommand(lazosBrain.seed, { reportFailure: false });
   const canReview = useAtomValue(
@@ -87,14 +95,15 @@ export function BrainPage() {
 
   const proposals = inbox.data?.proposals ?? [];
   const hits = results.data?.hits ?? [];
+  const showLearning = selection.learning === true;
   const selectedProposal =
-    selection.proposal === undefined
+    showLearning || selection.proposal === undefined
       ? null
       : (proposals.find((proposal) => proposal.id === selection.proposal) ?? null);
   const selectedEntityId =
-    selectedProposal === null ? (selection.entity ?? hits[0]?.id ?? null) : null;
+    selectedProposal === null && !showLearning ? (selection.entity ?? hits[0]?.id ?? null) : null;
 
-  const select = (next: { entity?: string; proposal?: string }) =>
+  const select = (next: { entity?: string; proposal?: string; learning?: true }) =>
     void navigate({ to: "/brain", search: next, replace: true });
 
   const review = async (
@@ -218,6 +227,25 @@ export function BrainPage() {
                 aria-label={gt`Brain entities`}
                 className="flex w-80 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-1.5"
               >
+                <button
+                  type="button"
+                  onClick={() => select({ learning: true })}
+                  className={cn(
+                    "mb-1 flex flex-col gap-0.5 rounded-md border-b px-3 py-2 text-left hover:bg-accent",
+                    showLearning && "bg-accent",
+                  )}
+                >
+                  <span className="text-sm font-medium">
+                    <T>Rules and learning</T>
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {proposedRules > 0
+                      ? gt`${plural({ count: proposedRules }, { one: "1 rule waits for your review", other: part`${{ count: proposedRules }} rules wait for your review` })}`
+                      : unedited !== null
+                        ? gt`${{ share: `${Math.round(unedited * 100)}%` }} of drafts sent unedited`
+                        : gt`Rules from your edits to drafts`}
+                  </span>
+                </button>
                 {proposals.length > 0 || (inbox.data?.unreadable.length ?? 0) > 0 ? (
                   <div className="mb-1 flex flex-col gap-0.5 border-b pb-1.5">
                     <h2 className="px-3 pt-1 text-xs font-medium text-muted-foreground">
@@ -280,7 +308,9 @@ export function BrainPage() {
                 ))}
               </section>
               <main className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-                {selectedProposal !== null ? (
+                {showLearning && connectedId !== null ? (
+                  <LearningPane environmentId={connectedId} />
+                ) : selectedProposal !== null ? (
                   <ProposalPane
                     key={selectedProposal.id}
                     proposal={selectedProposal}

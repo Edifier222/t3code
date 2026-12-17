@@ -9840,12 +9840,25 @@
   "88a51167a0522a33": "Rechercher dans le Brain",
   "d813e71f55fbfa8f": "Filtrer par type",
   "47370a660d15ee4d": "Entrées du Brain",
+  "8b0efbf43d7a72a9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 règle attend votre validation",
+        "other": [["count"], " règles attendent votre validation"]
+      }
+    ]
+  ],
+  "ab6b36d6ae4020a5": [["share"], " des brouillons envoyés sans modification"],
+  "22a87c69e7bc5e2a": "Règles issues de vos modifications de brouillons",
   "65bb94fb08f3dcdd": ["Proposé par ", ["by"], " ", ["age"], ""],
   "5a4151ce22d40fed": "La modification, en JSON",
   "6dd604f9e1101570": "Brain",
   "3cf4bbf3e982400f": "Alimenter depuis about-me",
   "f9a8b1bf30faadad": "Le Brain se trouve sur votre Mac",
   "0ce4ddc67deb7372": "Connectez-vous à l’environnement principal pour le parcourir et le vérifier.",
+  "fe0d5f861ecf3dcf": "Règles et apprentissage",
   "c75a5651befacad4": [
     "En attente de votre revue (",
     {
@@ -9895,6 +9908,114 @@
   "fea38bf1df9d2d73": "Annuler la modification",
   "b8cdfff5c128f754": "Refuser",
   "2124921b6f998846": "Rien de ce que propose un agent ne modifie le Brain avant votre approbation. Les propositions rejetées restent dans le dossier _rejected du Brain.",
+  "13c12ed480598726": [
+    "Envoyés ",
+    ["sent"],
+    " · envoyés modifiés ",
+    ["edited"],
+    " · écartés ",
+    ["dismissed"],
+    " · non envoyés ",
+    ["notSent"]
+  ],
+  "8d42991f7ded7660": [
+    "Dernier rangement ",
+    ["day"],
+    " : fusionnés ",
+    ["merged"],
+    ", proposés ",
+    ["proposed"],
+    ", mis de côté ",
+    ["setAside"],
+    ", marqués obsolètes ",
+    ["staled"],
+    "."
+  ],
+  "6619ef611450a2de": "Texte de la règle",
+  "3a26c013cdd85fe9": "Apprentissage",
+  "ca4664ba10fd5292": "Aucun brouillon envoyé ou écarté ces 30 derniers jours.",
+  "c83205f653db83c4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " des brouillons envoyés sans modification ces 30 derniers jours."
+  ],
+  "8be16e2433cab733": "Une modification vue sur 3 brouillons sur 3 jours différents devient une règle proposée. Les brouillons auxquels vous avez répondu ailleurs ne comptent jamais contre eux. Les règles approuvées ne déterminent que la façon dont les brouillons se lisent.",
+  "7631fb44421e51a8": "Règles proposées",
+  "aa9cafebf512325b": "Rien à valider.",
+  "db92aef006152362": "Règles en vigueur",
+  "0076999129898827": "Aucune règle pour l'instant.",
+  "359d40aeef163a91": "Règles obsolètes",
+  "11e62cd448428c35": "Aucun brouillon ne les a utilisées depuis 4 semaines, elles n'influencent donc plus les brouillons.",
+  "adc6d70a3f7fcbd1": "Réactiver",
+  "17f40157870aaccc": "Rejetées et supprimées",
+  "ab71a2cdf6a5c423": "Entretien du Brain",
+  "9402c0398427584c": "Rangement nocturne",
+  "18da58a6a22205fc": "Fusionne les entrées qui partagent un e-mail ou une autre clé, propose les doublons probables à valider, met de côté les propositions en double ou vieilles d'un mois et marque les vieux fils comme obsolètes. Sans IA. Lance ensuite le test de rappel.",
+  "6b04644a82f86e41": "Curateur hebdomadaire",
+  "01cdac53363d3a5e": "Marque comme obsolètes les règles qu'aucun brouillon n'a utilisées depuis 4 semaines.",
+  "889eb07c62fecf54": "La revue du Brain, qui lit l'activité récente et propose des notes à valider, se trouve dans Tâches planifiées. Elle est désactivée au départ.",
+  "a6cee973559bab29": [
+    "Vos mots : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21ecc2c1becc053d": "Jamais exécuté.",
+  "231f3d4a5fbb98d3": [
+    "Dernière exécution le ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3fe420ed9b5bdb75": "Exécuter maintenant",
+  "a6096fe257dd77a3": "Pas encore de score de rappel. Mettez vos questions dans brain/recall.eval.json et le rangement les évalue.",
+  "fd5c1ff8097a83bc": [
+    "Rappel ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sur ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " questions (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ")."
+  ],
+  "e1707dd074cacb5b": [
+    "Le rappel est passé de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " à",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " sur ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " questions (",
+    {
+      "i": 4,
+      "v": "v"
+    },
+    ")."
+  ],
   "21f49a72dcc0ba5d": "Personne",
   "6ba55917851a7e87": "Conversation",
   "fbc55888464890ff": "Ticket",
@@ -11084,7 +11205,6 @@
   "768f1e16f55ea307": "en pause",
   "ac242b57dbfa5259": "Gérer les tâches planifiées",
   "d93c0db04f4c8e46": "Modifier l’automatisation",
-  "3fe420ed9b5bdb75": "Exécuter maintenant",
   "8fb82cd39825c13e": [
     "Impossible de charger les automatisations : ",
     {
@@ -13455,6 +13575,26 @@
       }
     ]
   ],
+  "f60866bed527f560": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 règle de style issue de vos modifications attend votre validation",
+        "other": [
+          ["count"],
+          " règles de style issues de vos modifications attendent votre validation"
+        ]
+      }
+    ]
+  ],
+  "d2a3aa99cbb3c4df": [
+    "Le rappel du Brain est passé de ",
+    ["from"],
+    " à ",
+    ["to"],
+    " après le rangement nocturne"
+  ],
   "449d7c48b8113f6a": "Aujourd’hui",
   "c8ff368b923fe867": [
     [
@@ -13564,6 +13704,7 @@
   "c51612a8ee71ab24": "Semaine PM",
   "170bd742e061f26d": "Veille de sprint",
   "ca63ac252c9e47f6": "Revue des projets",
+  "9409ace2b62b67d5": "Revue du Brain",
   "ca749b12449e9284": "Accueil",
   "9444b2efa9a71ae8": "Mettre tous les agents en pause",
   "98ade6583d2a4337": "Reprendre les agents",

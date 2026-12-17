@@ -9736,12 +9736,25 @@
   "88a51167a0522a33": "Sök i Brain",
   "d813e71f55fbfa8f": "Filtrera efter typ",
   "47370a660d15ee4d": "Poster i Brain",
+  "8b0efbf43d7a72a9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 regel väntar på din granskning",
+        "other": [["count"], " regler väntar på din granskning"]
+      }
+    ]
+  ],
+  "ab6b36d6ae4020a5": [["share"], " av utkasten skickade oredigerade"],
+  "22a87c69e7bc5e2a": "Regler från dina ändringar i utkast",
   "65bb94fb08f3dcdd": ["Föreslaget av ", ["by"], " ", ["age"], ""],
   "5a4151ce22d40fed": "Ändringen som JSON",
   "6dd604f9e1101570": "Brain",
   "3cf4bbf3e982400f": "Fyll från about-me",
   "f9a8b1bf30faadad": "Brain finns på din Mac",
   "0ce4ddc67deb7372": "Anslut till den primära miljön för att söka och granska.",
+  "fe0d5f861ecf3dcf": "Regler och lärande",
   "c75a5651befacad4": [
     "Väntar på din granskning (",
     {
@@ -9791,6 +9804,114 @@
   "fea38bf1df9d2d73": "Avbryt redigering",
   "b8cdfff5c128f754": "Avvisa",
   "2124921b6f998846": "Inget en agent föreslår ändrar Brain förrän du godkänner det. Avvisade förslag sparas i Brains mapp _rejected.",
+  "13c12ed480598726": [
+    "Skickade ",
+    ["sent"],
+    " · skickade redigerade ",
+    ["edited"],
+    " · avfärdade ",
+    ["dismissed"],
+    " · inte skickade ",
+    ["notSent"]
+  ],
+  "8d42991f7ded7660": [
+    "Senaste städning ",
+    ["day"],
+    ": sammanslagna ",
+    ["merged"],
+    ", föreslagna ",
+    ["proposed"],
+    ", undanlagda ",
+    ["setAside"],
+    ", markerade inaktuella ",
+    ["staled"],
+    "."
+  ],
+  "6619ef611450a2de": "Regeltext",
+  "3a26c013cdd85fe9": "Lärande",
+  "ca4664ba10fd5292": "Inga utkast skickade eller avfärdade de senaste 30 dagarna.",
+  "c83205f653db83c4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " av utkasten skickades oredigerade de senaste 30 dagarna."
+  ],
+  "8be16e2433cab733": "En ändring som syns i 3 utkast på 3 olika dagar blir en föreslagen regel. Utkast du besvarade någon annanstans räknas aldrig emot dem. Godkända regler styr bara hur utkast låter.",
+  "7631fb44421e51a8": "Föreslagna regler",
+  "aa9cafebf512325b": "Inget att granska.",
+  "db92aef006152362": "Gällande regler",
+  "0076999129898827": "Inga regler än.",
+  "359d40aeef163a91": "Inaktuella regler",
+  "11e62cd448428c35": "Inget utkast har använt dessa på 4 veckor, så de formar inte längre utkast.",
+  "adc6d70a3f7fcbd1": "Återuppliva",
+  "17f40157870aaccc": "Avvisade och borttagna",
+  "ab71a2cdf6a5c423": "Underhåll av Brain",
+  "9402c0398427584c": "Nattlig städning",
+  "18da58a6a22205fc": "Slår ihop poster som delar e-post eller annan nyckel, föreslår liknande för granskning, lägger undan dubbla eller månadsgamla förslag och markerar gamla trådar som inaktuella. Ingen AI. Kör sedan recall-testet.",
+  "6b04644a82f86e41": "Veckovis kurator",
+  "01cdac53363d3a5e": "Markerar regler som inget utkast använt på 4 veckor som inaktuella.",
+  "889eb07c62fecf54": "Brain-granskningen, som läser senaste aktiviteten och föreslår anteckningar för granskning, finns under Schemalagda uppgifter. Den är avstängd från början.",
+  "a6cee973559bab29": [
+    "Dina ord: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21ecc2c1becc053d": "Har aldrig körts.",
+  "231f3d4a5fbb98d3": [
+    "Kördes senast ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3fe420ed9b5bdb75": "Kör nu",
+  "a6096fe257dd77a3": "Inget recall-värde än. Lägg dina frågor i brain/recall.eval.json så poängsätter städningen dem.",
+  "fd5c1ff8097a83bc": [
+    "Recall ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " på ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " frågor (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ")."
+  ],
+  "e1707dd074cacb5b": [
+    "Recall föll från ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " till",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " på ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " frågor (",
+    {
+      "i": 4,
+      "v": "v"
+    },
+    ")."
+  ],
   "21f49a72dcc0ba5d": "Person",
   "6ba55917851a7e87": "Tråd",
   "fbc55888464890ff": "Ärende",
@@ -10974,7 +11095,6 @@
   "768f1e16f55ea307": "pausad",
   "ac242b57dbfa5259": "Hantera schemalagda uppgifter",
   "d93c0db04f4c8e46": "Redigera automatisering",
-  "3fe420ed9b5bdb75": "Kör nu",
   "8fb82cd39825c13e": [
     "Kunde inte läsa in automatiseringar: ",
     {
@@ -13328,6 +13448,23 @@
       }
     ]
   ],
+  "f60866bed527f560": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 stilregel från dina ändringar väntar på din granskning",
+        "other": [["count"], " stilregler från dina ändringar väntar på din granskning"]
+      }
+    ]
+  ],
+  "d2a3aa99cbb3c4df": [
+    "Brains recall föll från ",
+    ["from"],
+    " till ",
+    ["to"],
+    " efter den nattliga städningen"
+  ],
   "449d7c48b8113f6a": "I dag",
   "c8ff368b923fe867": [
     [
@@ -13436,6 +13573,7 @@
   "c51612a8ee71ab24": "PM-vecka",
   "170bd742e061f26d": "Sprintbevakning",
   "ca63ac252c9e47f6": "Projektgenomgång",
+  "9409ace2b62b67d5": "Brain-granskning",
   "ca749b12449e9284": "Hem",
   "9444b2efa9a71ae8": "Pausa alla agenter",
   "98ade6583d2a4337": "Återuppta agenter",

@@ -9855,12 +9855,25 @@
   "88a51167a0522a33": "Brain durchsuchen",
   "d813e71f55fbfa8f": "Nach Art filtern",
   "47370a660d15ee4d": "Brain-Einträge",
+  "8b0efbf43d7a72a9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Regel wartet auf deine Prüfung",
+        "other": [["count"], " Regeln warten auf deine Prüfung"]
+      }
+    ]
+  ],
+  "ab6b36d6ae4020a5": [["share"], " der Entwürfe unverändert gesendet"],
+  "22a87c69e7bc5e2a": "Regeln aus deinen Änderungen an Entwürfen",
   "65bb94fb08f3dcdd": ["Vorgeschlagen von ", ["by"], " ", ["age"], ""],
   "5a4151ce22d40fed": "Die Änderung als JSON",
   "6dd604f9e1101570": "Brain",
   "3cf4bbf3e982400f": "Aus about-me befüllen",
   "f9a8b1bf30faadad": "Der Brain liegt auf deinem Mac",
   "0ce4ddc67deb7372": "Verbinde dich mit der primären Umgebung, um ihn zu durchsuchen und zu prüfen.",
+  "fe0d5f861ecf3dcf": "Regeln und Lernen",
   "c75a5651befacad4": [
     "Wartet auf deine Prüfung (",
     {
@@ -9910,6 +9923,114 @@
   "fea38bf1df9d2d73": "Bearbeiten abbrechen",
   "b8cdfff5c128f754": "Ablehnen",
   "2124921b6f998846": "Was ein Agent vorschlägt, ändert den Brain erst, wenn du es genehmigst. Abgelehnte Vorschläge bleiben im Ordner _rejected des Brain.",
+  "13c12ed480598726": [
+    "Gesendet ",
+    ["sent"],
+    " · bearbeitet gesendet ",
+    ["edited"],
+    " · verworfen ",
+    ["dismissed"],
+    " · nicht gesendet ",
+    ["notSent"]
+  ],
+  "8d42991f7ded7660": [
+    "Letztes Aufräumen ",
+    ["day"],
+    ": zusammengeführt ",
+    ["merged"],
+    ", vorgeschlagen ",
+    ["proposed"],
+    ", beiseitegelegt ",
+    ["setAside"],
+    ", als veraltet markiert ",
+    ["staled"],
+    "."
+  ],
+  "6619ef611450a2de": "Regeltext",
+  "3a26c013cdd85fe9": "Lernen",
+  "ca4664ba10fd5292": "In den letzten 30 Tagen wurden keine Entwürfe gesendet oder verworfen.",
+  "c83205f653db83c4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " der Entwürfe wurden in den letzten 30 Tagen unverändert gesendet."
+  ],
+  "8be16e2433cab733": "Eine Änderung, die an 3 verschiedenen Tagen in 3 Entwürfen vorkommt, wird zur vorgeschlagenen Regel. Entwürfe, die du anderswo beantwortet hast, zählen nie gegen sie. Freigegebene Regeln bestimmen nur, wie Entwürfe klingen.",
+  "7631fb44421e51a8": "Vorgeschlagene Regeln",
+  "aa9cafebf512325b": "Nichts zu prüfen.",
+  "db92aef006152362": "Aktive Regeln",
+  "0076999129898827": "Noch keine Regeln.",
+  "359d40aeef163a91": "Veraltete Regeln",
+  "11e62cd448428c35": "Kein Entwurf hat diese seit 4 Wochen genutzt, daher prägen sie keine Entwürfe mehr.",
+  "adc6d70a3f7fcbd1": "Wiederbeleben",
+  "17f40157870aaccc": "Abgelehnt und gelöscht",
+  "ab71a2cdf6a5c423": "Brain-Pflege",
+  "9402c0398427584c": "Nächtliches Aufräumen",
+  "18da58a6a22205fc": "Führt Einträge mit gleicher E-Mail oder anderem Schlüssel zusammen, schlägt ähnliche zur Prüfung vor, legt doppelte oder einen Monat alte Vorschläge beiseite und markiert alte Threads als veraltet. Ohne KI. Danach läuft der Recall-Test.",
+  "6b04644a82f86e41": "Wöchentliche Kuratierung",
+  "01cdac53363d3a5e": "Markiert Regeln, die seit 4 Wochen kein Entwurf genutzt hat, als veraltet.",
+  "889eb07c62fecf54": "Die Brain-Durchsicht, die die letzten Aktivitäten liest und Notizen zur Prüfung vorschlägt, findest du unter Geplante Aufgaben. Sie ist anfangs aus.",
+  "a6cee973559bab29": [
+    "Deine Worte: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21ecc2c1becc053d": "Nie gelaufen.",
+  "231f3d4a5fbb98d3": [
+    "Zuletzt gelaufen am ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3fe420ed9b5bdb75": "Jetzt ausführen",
+  "a6096fe257dd77a3": "Noch kein Recall-Wert. Lege deine Fragen in brain/recall.eval.json ab, dann bewertet das Aufräumen sie.",
+  "fd5c1ff8097a83bc": [
+    "Recall ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bei ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " Fragen (",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    ")."
+  ],
+  "e1707dd074cacb5b": [
+    "Recall fiel von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " auf",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " bei ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " Fragen (",
+    {
+      "i": 4,
+      "v": "v"
+    },
+    ")."
+  ],
   "21f49a72dcc0ba5d": "Person",
   "6ba55917851a7e87": "Verlauf",
   "fbc55888464890ff": "Ticket",
@@ -11106,7 +11227,6 @@
   "768f1e16f55ea307": "pausiert",
   "ac242b57dbfa5259": "Geplante Aufgaben verwalten",
   "d93c0db04f4c8e46": "Automatisierung bearbeiten",
-  "3fe420ed9b5bdb75": "Jetzt ausführen",
   "8fb82cd39825c13e": [
     "Automatisierungen konnten nicht geladen werden: ",
     {
@@ -13494,6 +13614,22 @@
       }
     ]
   ],
+  "f60866bed527f560": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Stilregel aus deinen Änderungen wartet auf deine Prüfung",
+        "other": [["count"], " Stilregeln aus deinen Änderungen warten auf deine Prüfung"]
+      }
+    ]
+  ],
+  "d2a3aa99cbb3c4df": [
+    "Brain-Recall fiel nach dem nächtlichen Aufräumen von ",
+    ["from"],
+    " auf ",
+    ["to"]
+  ],
   "449d7c48b8113f6a": "Heute",
   "c8ff368b923fe867": [
     [
@@ -13602,6 +13738,7 @@
   "c51612a8ee71ab24": "PM-Woche",
   "170bd742e061f26d": "Sprint-Beobachtung",
   "ca63ac252c9e47f6": "Projekt-Review",
+  "9409ace2b62b67d5": "Brain-Durchsicht",
   "ca749b12449e9284": "Start",
   "9444b2efa9a71ae8": "Alle Agenten pausieren",
   "98ade6583d2a4337": "Agenten fortsetzen",

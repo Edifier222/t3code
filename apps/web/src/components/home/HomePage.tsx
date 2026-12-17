@@ -629,6 +629,52 @@ function NeedsYouRow({
         </Row>
       );
     }
+    case "rule-proposals": {
+      const count = item.rules.length;
+      return (
+        <Row
+          source={gt`Brain`}
+          title={gt`${plural({ count }, { one: "1 style rule from your edits waits for your review", other: part`${{ count }} style rules from your edits wait for your review` })}`}
+          age={age}
+          actions={
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => void navigate({ to: "/brain", search: { learning: true } })}
+            >
+              <T>Review</T>
+            </Button>
+          }
+        >
+          <ul className="flex flex-col">
+            {item.rules.slice(0, TOP_DRAFTS).map((rule) => (
+              <li key={rule.id} className="truncate px-1 py-0.5 text-xs">
+                {rule.text}
+              </li>
+            ))}
+          </ul>
+        </Row>
+      );
+    }
+    case "recall-drop": {
+      const percent = (value: number) => `${Math.round(value * 100)}%`;
+      return (
+        <Row
+          source={gt`Brain`}
+          title={gt`Brain recall fell from ${{ from: percent(item.drop.from.recall) }} to ${{ to: percent(item.drop.to.recall) }} after the nightly tidy`}
+          age={age}
+          actions={
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => void navigate({ to: "/brain", search: { learning: true } })}
+            >
+              <T>Open</T>
+            </Button>
+          }
+        />
+      );
+    }
     case "today-proposals": {
       const count = item.proposals.length;
       return (
@@ -872,6 +918,8 @@ function jobLabel(job: string, gt: ReturnType<typeof useGT>) {
       return gt`Sprint watch`;
     case "projects-review":
       return gt`Projects review`;
+    case "brain-review":
+      return gt`Brain review`;
     default:
       return job;
   }

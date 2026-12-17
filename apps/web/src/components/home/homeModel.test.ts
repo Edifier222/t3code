@@ -241,6 +241,39 @@ describe("needsYouItems", () => {
     expect(needsYouItems(sources({ brainProposals: [] }), new Set())).toEqual([]);
   });
 
+  it("holds proposed style rules for review and shows a recall drop until marked done", () => {
+    const rule = (id: string, status: "proposed" | "approved") => ({
+      id,
+      source: "gmail" as const,
+      tag: "shorter" as const,
+      text: "Keep drafts shorter.",
+      status,
+      proposedAt: NOW,
+      examples: [],
+      words: [],
+    });
+    const learning = {
+      file: {
+        version: 1 as const,
+        rules: [rule("gmail:shorter", "proposed"), rule("slack:shorter", "approved")],
+        tidy: { enabled: true },
+        curator: { enabled: false },
+        recall: [],
+      },
+      metric: { sent: 0, sentEdited: 0, dismissed: 0, notSent: 0, uneditedShare: null },
+      recallDrop: {
+        from: { day: "2026-12-15", recall: 1, cases: 20 },
+        to: { day: "2026-12-16", recall: 0.9, cases: 20 },
+      },
+    };
+    const items = needsYouItems(sources({ learning }), new Set(["recall-drop:2026-12-16"]));
+    expect(items.map((item) => item.kind)).toEqual(["rule-proposals"]);
+    expect(needsYouCount(items)).toBe(1);
+    expect(needsYouItems(sources({ learning }), new Set()).map((item) => item.kind)).toContain(
+      "recall-drop",
+    );
+  });
+
   it("holds proposed To-dos and Follow-ups until the person accepts or dismisses them", () => {
     const proposed = (id: string, createdAt: string) => ({
       id,

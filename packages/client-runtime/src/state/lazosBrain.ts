@@ -30,6 +30,17 @@ export function createLazosBrainAtoms<R, E>(runtime: Atom.AtomRuntime<Environmen
       label: "environment-data:lazos:brain-review",
       tag: WS_METHODS.lazosBrainReview,
     }),
+    /** Draft outcomes and style rules; new rules come from sends, so the read refreshes. */
+    learning: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:lazos:learning-get",
+      tag: WS_METHODS.lazosLearningGet,
+      staleTimeMs: 0,
+      refreshIntervalMs: INBOX_REFRESH_MS,
+    }),
+    learningUpdate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:lazos:learning-update",
+      tag: WS_METHODS.lazosLearningUpdate,
+    }),
     seed: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:lazos:brain-seed",
       tag: WS_METHODS.lazosBrainSeed,

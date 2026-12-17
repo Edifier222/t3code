@@ -68,6 +68,9 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
   const brainInbox = useEnvironmentQuery(
     connected && environmentId !== null ? lazosBrain.inbox({ environmentId, input: {} }) : null,
   );
+  const learning = useEnvironmentQuery(
+    connected && environmentId !== null ? lazosBrain.learning({ environmentId, input: {} }) : null,
+  );
   const today = useEnvironmentQuery(
     connected && environmentId !== null ? lazosToday.get({ environmentId, input: {} }) : null,
   );
@@ -91,6 +94,7 @@ export function useHomeSources({ withTasks }: { readonly withTasks: boolean }) {
     approvals: typeof approvalsText === "string" ? parseApprovalsFile(approvalsText) : null,
     launches: typeof launchesText === "string" ? parseLaunchesFile(launchesText) : null,
     brainProposals: brainInbox.data?.proposals ?? null,
+    learning: learning.data,
     todayProposals: today.data === null ? null : pendingProposals(today.data),
     ask: ask.data,
     projects: projects.data,
