@@ -4,10 +4,9 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import {
   LAZOS_CONFIG_FILE_NAME,
   type LazosSetupRun,
-  missingSources,
   parseLazosConfig,
   type ReplySource,
-  setupRunning,
+  setupView,
 } from "@t3tools/shared/replies";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, PlugIcon, XIcon } from "lucide-react";
@@ -50,9 +49,7 @@ function useLazosSetup(environmentId: EnvironmentId | null) {
   };
 
   return {
-    /** `null` until the config is read, or when it doesn't parse. */
-    missing: config === null ? null : missingSources(config),
-    run: config?.setupRun,
+    config,
     available: permitted && configPath !== null,
     start,
   };
@@ -71,16 +68,15 @@ export function SetupCard({
   const messages = useMessages();
   const setup = useLazosSetup(environmentId);
   const [starting, setStarting] = useState(false);
-  const running = setupRunning(setup.run, nowMs);
-  if (setup.missing === null || (setup.missing.length === 0 && !running)) return null;
+  const view = setupView(setup.config, nowMs);
+  if (view === null) return null;
+  const { missing, run, running, unfinished } = view;
 
   const name = (source: ReplySource) => (source === "gmail" ? gt`Gmail` : gt`Slack`);
   const title =
-    setup.missing.length === 1 && setup.missing[0] !== undefined
-      ? gt`Set up ${{ source: name(setup.missing[0]) }}`
+    missing.length === 1 && missing[0] !== undefined
+      ? gt`Set up ${{ source: name(missing[0]) }}`
       : gt`Set up Gmail and Slack`;
-  const run = setup.run;
-  const unfinished = run !== undefined && run.finishedAt === undefined && !running;
 
   const start = async () => {
     setStarting(true);

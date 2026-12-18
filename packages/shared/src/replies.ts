@@ -577,11 +577,9 @@ export function serializeLazosConfig(config: LazosConfig): string {
 /** How long a Home setup agent has to report before LazOS stops waiting for it. */
 export const SETUP_WAIT_MS = 10 * 60_000;
 
-const REPLY_SOURCES = ["gmail", "slack"] as const satisfies ReadonlyArray<ReplySource>;
-
 /** The sources a one-click setup still has to do. One set up but switched off counts as done. */
 export const missingSources = (config: LazosConfig | null): ReadonlyArray<ReplySource> =>
-  REPLY_SOURCES.filter((source) => config !== null && config[source] === undefined);
+  ReplySource.literals.filter((source) => config !== null && config[source] === undefined);
 
 /**
  * Whether a Home setup is still under way. A server restart can leave one unfinished for good, so
@@ -591,6 +589,17 @@ export const setupRunning = (run: LazosSetupRun | undefined, nowMs: number) =>
   run !== undefined &&
   run.finishedAt === undefined &&
   Date.parse(run.startedAt) + SETUP_WAIT_MS > nowMs;
+
+/** What Home's setup card shows; `null` hides it (config unread, or nothing left to set up). */
+export function setupView(config: LazosConfig | null, nowMs: number) {
+  if (config === null) return null;
+  const run = config.setupRun;
+  const running = setupRunning(run, nowMs);
+  const missing = missingSources(config);
+  if (missing.length === 0 && !running) return null;
+  const unfinished = run !== undefined && run.finishedAt === undefined && !running;
+  return { missing, run, running, unfinished };
+}
 
 /** A source's replies are sent only while its setup is enabled. */
 export const sendingReady = (config: LazosConfig | null, source: ReplySource) =>

@@ -1506,8 +1506,7 @@ const make = Effect.gen(function* () {
       sources,
     };
     // Saved first, so a report that comes back at once finds its run.
-    const latest = (yield* readConfig) ?? current;
-    yield* saveConfig({ ...latest, setupRun: run });
+    yield* saveConfig({ ...current, setupRun: run });
     yield* launcher
       .launch({
         commandId: CommandId.make(`lazos:setup:${threadId}`),
@@ -1529,7 +1528,7 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.catchCause((cause) =>
-          saveConfig({ ...latest, setupRun: { ...run, finishedAt: run.startedAt } }).pipe(
+          saveConfig({ ...current, setupRun: { ...run, finishedAt: run.startedAt } }).pipe(
             Effect.ignore,
             Effect.andThen(
               Effect.fail(
@@ -1591,7 +1590,9 @@ const make = Effect.gen(function* () {
     const checks = yield* Effect.forEach(run.sources, (source) =>
       setupChecked(source, run, report).pipe(Effect.map((check) => [source, check] as const)),
     );
-    const finished = yield* finishSetupRun(threadId, Object.fromEntries(checks));
+    const finished = yield* finishSetupRun(threadId, Object.fromEntries(checks)).pipe(
+      Effect.ensuring(Effect.sync(() => reporting.delete(threadId))),
+    );
     return finished ?? run;
   });
 

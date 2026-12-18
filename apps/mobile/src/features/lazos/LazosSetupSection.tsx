@@ -3,10 +3,9 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { ThreadId } from "@t3tools/contracts";
 import {
   LAZOS_CONFIG_FILE_NAME,
-  missingSources,
   parseLazosConfig,
   type ReplySource,
-  setupRunning,
+  setupView,
 } from "@t3tools/shared/replies";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
@@ -47,11 +46,9 @@ export function LazosSetupSection({
   );
   const [starting, setStarting] = useState(false);
 
-  const run = config?.setupRun;
-  const running = setupRunning(run, nowMs);
-  const missing = config === null ? null : missingSources(config);
-  if (missing === null || (missing.length === 0 && !running)) return null;
-  const unfinished = run !== undefined && run.finishedAt === undefined && !running;
+  const view = setupView(config, nowMs);
+  if (view === null) return null;
+  const { missing, run, running, unfinished } = view;
   const name = (source: ReplySource) => (source === "gmail" ? gt`Gmail` : gt`Slack`);
   const title =
     missing.length === 1 && missing[0] !== undefined
