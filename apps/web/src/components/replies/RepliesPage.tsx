@@ -618,8 +618,8 @@ function SendingRow({
       : sendingReady[reply.source]
         ? sendingLabel
         : reply.source === "slack"
-          ? gt`Slack sending isn't set up. Ask an agent to run lazos_slack_setup.`
-          : gt`Gmail sending isn't set up. Ask an agent to run lazos_gmail_setup.`;
+          ? gt`Slack sending isn't set up. Set it up from Home.`
+          : gt`Gmail sending isn't set up. Set it up from Home.`;
   return (
     <div className="flex flex-col gap-1 rounded-md px-3 py-2">
       <span className="truncate text-sm font-medium">{reply.from.name}</span>
