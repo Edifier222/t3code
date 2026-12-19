@@ -68,6 +68,7 @@ import {
 } from "@t3tools/client-runtime/lazos-home";
 import { ChiefFeed } from "./ChiefFeed";
 import { GatesPanel, gateKindLabel, gateLevelLabel } from "./GatesPanel";
+import { SetupCard } from "./SetupCard";
 import { useHomeSources } from "./useHome";
 import { useLazosControl } from "./useLazosControl";
 
@@ -209,6 +210,7 @@ export function HomePage() {
         ) : null}
         <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6">
+            <SetupCard environmentId={environmentId} nowMs={nowMs} onOpenThread={openThread} />
             <Section
               title={gt`Needs you now`}
               count={home.needsYou.length}

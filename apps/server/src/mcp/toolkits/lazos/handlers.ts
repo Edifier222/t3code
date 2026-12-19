@@ -85,6 +85,17 @@ const handlers = {
       return yield* agents.setupSlack(input).pipe(Effect.mapError(toSetupFailure));
     }),
   ),
+  // Bound to the one thread `startSetup` launched, so it needs no Full access.
+  lazos_setup_report: McpToolAccess.actsAsCaller((report) =>
+    Effect.gen(function* () {
+      yield* requireReplies;
+      const agents = yield* LazosAgentsService.LazosAgentsService;
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      return yield* agents
+        .reportSetup(scope.thread?.threadId ?? "", report)
+        .pipe(Effect.mapError(toSetupFailure));
+    }),
+  ),
   lazos_meeting_prep_schedule: McpToolAccess.writesOwnerWork(
     "schedule LazOS meeting prep",
     (input) =>

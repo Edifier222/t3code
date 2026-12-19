@@ -37,6 +37,7 @@ import {
   roleColumn,
   serializeBoardFile,
   sortCards,
+  stampBlockedTurn,
   usesProjectFolder,
   withoutBlockedReason,
 } from "@t3tools/shared/board";
@@ -288,11 +289,12 @@ const make = Effect.gen(function* () {
       const move = autoMove(card, stateOf(card), judgeSince);
       if (move)
         cards[card.id] = {
-          ...card,
+          ...(move.column === "blocked" ? card : withoutBlockedReason(card)),
           column: move.column,
           autoKey: move.autoKey,
           updatedAt: stamp,
         };
+      else cards[card.id] = stampBlockedTurn(card, stateOf(card));
       const run = latestRun(card);
       if (
         run &&

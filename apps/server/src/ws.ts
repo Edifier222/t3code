@@ -3265,6 +3265,10 @@ export const layerWsRpc = (
           lazosAgents
             .polish(id, request)
             .pipe(Effect.mapError((error) => new LazosRepliesError({ message: error.message }))),
+        [WS_METHODS.lazosSetupStart]: () =>
+          lazosAgents
+            .startSetup()
+            .pipe(Effect.mapError((error) => new LazosRepliesError({ message: error.message }))),
         [WS_METHODS.lazosControl]: (input) =>
           lazosControl
             .control(input)

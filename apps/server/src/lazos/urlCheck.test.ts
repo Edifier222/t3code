@@ -183,9 +183,14 @@ it("gives every reading role the web and the browser behind the hook, and none t
   const command = "lazos-url-check";
   for (const role of LAZOS_AGENT_ROLES) {
     const settings = lazosAgentSettings(role, DEFAULT_GATES, askRoots("/home/me"), command);
-    const browses = !["send", "errand-send", "slack-send", "slack-draft", "board-judge"].includes(
-      role,
-    );
+    const browses = ![
+      "send",
+      "errand-send",
+      "slack-send",
+      "slack-draft",
+      "board-judge",
+      "setup",
+    ].includes(role);
     const { allow, deny } = settings.permissions;
     expect(allow.includes("WebFetch"), role).toBe(browses);
     expect(allow.includes("mcp__t3-code__preview_navigate"), role).toBe(browses);

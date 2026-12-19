@@ -6,6 +6,7 @@
 import { Option, Schema } from "effect";
 import {
   LazosConfig,
+  type LazosSetupRun,
   RepliesFile,
   Reply,
   ReplyInput,
@@ -36,6 +37,8 @@ export {
   LazosGmailConfig,
   LazosSlackConfig,
   LazosConfig,
+  LazosSetupCheck,
+  LazosSetupRun,
 } from "@t3tools/contracts";
 
 /** What a send (or a resolution) replaces; a reply's own content stays. */
@@ -569,6 +572,33 @@ export function parseLazosConfig(contents: string): LazosConfig | null {
 
 export function serializeLazosConfig(config: LazosConfig): string {
   return `${JSON.stringify(config, null, 2)}\n`;
+}
+
+/** How long a Home setup agent has to report before LazOS stops waiting for it. */
+export const SETUP_WAIT_MS = 10 * 60_000;
+
+/** The sources a one-click setup still has to do. One set up but switched off counts as done. */
+export const missingSources = (config: LazosConfig | null): ReadonlyArray<ReplySource> =>
+  ReplySource.literals.filter((source) => config !== null && config[source] === undefined);
+
+/**
+ * Whether a Home setup is still under way. A server restart can leave one unfinished for good, so
+ * it counts as over once its wait is up.
+ */
+export const setupRunning = (run: LazosSetupRun | undefined, nowMs: number) =>
+  run !== undefined &&
+  run.finishedAt === undefined &&
+  Date.parse(run.startedAt) + SETUP_WAIT_MS > nowMs;
+
+/** What Home's setup card shows; `null` hides it (config unread, or nothing left to set up). */
+export function setupView(config: LazosConfig | null, nowMs: number) {
+  if (config === null) return null;
+  const run = config.setupRun;
+  const running = setupRunning(run, nowMs);
+  const missing = missingSources(config);
+  if (missing.length === 0 && !running) return null;
+  const unfinished = run !== undefined && run.finishedAt === undefined && !running;
+  return { missing, run, running, unfinished };
 }
 
 /** Nothing is sent through a source that was never set up: its drafts stay drafts. */

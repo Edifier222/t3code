@@ -20,6 +20,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
 import { LazosChiefSection } from "./LazosChiefSection";
+import { LazosSetupSection } from "./LazosSetupSection";
 import { useLazosHome } from "./lazosState";
 import { needsYouText } from "./needsYouText";
 import { useOpenLazosAsk } from "./useOpenLazosAsk";
@@ -110,6 +111,8 @@ export function LazosHomeScreen() {
           <T>Couldn't read Replies on the LazOS machine.</T>
         </Text>
       ) : null}
+
+      <LazosSetupSection server={server} nowMs={Date.parse(sources.now)} />
 
       <ListSection title={gt({ context: "LazOS queue of things waiting on the user" })`Needs you`}>
         {needsYou.length === 0 ? (

@@ -115,8 +115,8 @@ export function LazosRepliesScreen() {
                             ? gt`Saving to your Slack drafts…`
                             : gt`Sending…`
                           : reply.source === "slack"
-                            ? gt`Slack sending isn't set up. Ask an agent to run lazos_slack_setup.`
-                            : gt`Gmail sending isn't set up. Ask an agent to run lazos_gmail_setup.`}
+                            ? gt`Slack sending isn't set up. Set it up from Home.`
+                            : gt`Gmail sending isn't set up. Set it up from Home.`}
                     </Text>
                     {failed && reply.maybeSent === true ? (
                       <Text className="text-sm text-warning-foreground">

@@ -241,6 +241,30 @@ export const LazosSlackConfig = Schema.Struct({
 });
 export type LazosSlackConfig = typeof LazosSlackConfig.Type;
 
+/** One source's result in a Home setup: proven and set up, or why not. */
+export const LazosSetupCheck = Schema.Struct({
+  ok: Schema.Boolean,
+  detail: Schema.optionalKey(Schema.String),
+});
+export type LazosSetupCheck = typeof LazosSetupCheck.Type;
+
+/**
+ * The latest Home setup: a short agent proves each missing source works on `instanceId` and finds
+ * the person's Slack user id, then the server sets up what passed. Running until `finishedAt`.
+ */
+export const LazosSetupRun = Schema.Struct({
+  threadId: Schema.String,
+  projectId: Schema.String,
+  startedAt: Schema.String,
+  instanceId: Schema.String,
+  model: Schema.String,
+  sources: Schema.Array(ReplySource),
+  finishedAt: Schema.optionalKey(Schema.String),
+  gmail: Schema.optionalKey(LazosSetupCheck),
+  slack: Schema.optionalKey(LazosSetupCheck),
+});
+export type LazosSetupRun = typeof LazosSetupRun.Type;
+
 /** An event-trigger job (GitHub PRs, meeting prep): off until the person turns its task on. */
 export const LazosTriggerJobConfig = Schema.Struct({
   /** The T3 project at the job's folder in `<lazosDir>/agents`. */
@@ -296,6 +320,8 @@ export const LazosConfig = Schema.Struct({
   chiefChat: Schema.optionalKey(
     Schema.Struct({ projectId: Schema.String, threadId: Schema.String }),
   ),
+  /** The latest one-click setup from Home; `lazos.setup.start` starts one. */
+  setupRun: Schema.optionalKey(LazosSetupRun),
   /**
    * When LazOS turned its proactive jobs on for a setup made while they started off. Jobs the
    * person had changed by then kept their setting.

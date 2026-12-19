@@ -1,6 +1,8 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import {
   LazosGmailConfig,
+  LazosSetupCheck,
+  LazosSetupRun,
   LazosSlackConfig,
   Reply,
   ReplyInput,
@@ -153,6 +155,26 @@ const SlackSetupTool = Tool.make("lazos_slack_setup", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const SetupReportTool = Tool.make("lazos_setup_report", {
+  description:
+    "Report what LazOS's setup check found: for each source checked, `ok` and, when it failed, a one-line `detail`; `slackUserId` is the person's own Slack user id when Slack worked. Only for the setup this thread was started for; LazOS then sets up each source that worked.",
+  parameters: Schema.Struct({
+    gmail: Schema.optional(LazosSetupCheck),
+    slack: Schema.optional(LazosSetupCheck),
+    slackUserId: Schema.optional(Schema.String),
+  }),
+  success: LazosSetupRun,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Report LazOS setup")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 const MeetingPrepScheduleTool = Tool.make("lazos_meeting_prep_schedule", {
   description:
     "Place LazOS's meeting-prep run before the next of these meetings (default 15 minutes before). Pass today's meetings from Calendar. The task stays on or off as the person set it in Scheduled tasks; it starts off. Returns null when no meeting is far enough ahead.",
@@ -186,5 +208,6 @@ export const LazosRepliesToolkit = Toolkit.make(
   ReplyDraftUpdateTool,
   GmailSetupTool,
   SlackSetupTool,
+  SetupReportTool,
   MeetingPrepScheduleTool,
 );

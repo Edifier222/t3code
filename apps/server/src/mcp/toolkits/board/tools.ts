@@ -69,7 +69,7 @@ const BoardCreateTool = Tool.make("t3_board_create", {
 
 const BoardMoveTool = Tool.make("t3_board_move", {
   description:
-    "Move a kanban Board card to a column. Moving into To do, In progress, Review or QA starts that step's agent once the step before it finished; `rerun: true` runs the column's step again in a new thread. Moving to `blocked` needs a `reason`, shown on the card. A board step's own agent may move only its own card.",
+    "Move a kanban Board card to a column. Moving into To do, In progress, Review or QA starts that step's agent once the step before it finished; `rerun: true` runs the column's step again in a new thread. Moving to `blocked` needs a `reason`, shown on the card: something only the person can decide or do. Their reply in the step's thread moves it back. A board step's own agent may move only its own card.",
   parameters: Schema.Struct({
     cardId: Schema.String,
     column: BoardColumnId,
