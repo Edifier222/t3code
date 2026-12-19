@@ -150,6 +150,11 @@ export const BoardCard = Schema.Struct({
   deletedAt: Schema.optionalKey(Schema.String),
   /** Why the pipeline moved the card to Blocked, shown on the card until it leaves Blocked. */
   blockedReason: Schema.optionalKey(Schema.String),
+  /**
+   * The step turn the card was blocked on, `threadId:runId:activity`, recorded by the server. A
+   * later turn in that thread is the person's reply, and moves the card back to its step.
+   */
+  blockedTurn: Schema.optionalKey(Schema.String),
   /** A request to run the card's column step again (a new thread), even after the same step. */
   rerunAt: Schema.optionalKey(Schema.String),
   /** The LazOS To-do this card delivers. Reaching Done closes it and drafts a "done" message. */
@@ -302,6 +307,12 @@ export function autoMove(
   if (awaitsVerdict(card, thread, judgeSince)) return null;
   const key = `${run.threadId}:${thread.runId ?? ""}:${activity.kind}`;
   if (key === card.autoKey) return null;
+  // Back to the step with no key, so the reply's turn then moves the card on (and gets judged)
+  // like any other turn in that column.
+  if (card.column === "blocked")
+    return repliedSinceBlocked(card, thread)
+      ? { column: ROLE_COLUMN[run.role], autoKey: "" }
+      : null;
   let column: BoardColumnId = card.column;
   if (card.column === ROLE_COLUMN[run.role]) {
     // PM cards end at Review: there's no QA step for a document.
@@ -475,8 +486,38 @@ export function newCardId(isoNow: string, entropy: string): string {
 }
 
 export function withoutBlockedReason(card: BoardCard): BoardCard {
-  const { blockedReason: _reason, ...rest } = card;
+  const { blockedReason: _reason, blockedTurn: _turn, ...rest } = card;
   return rest;
+}
+
+/**
+ * Records the step turn a blocked card waits behind, the first time the server sees it blocked,
+ * and drops it from a card moved out of Blocked some other way (the card editor).
+ */
+export function stampBlockedTurn(card: BoardCard, thread: BoardThreadState | undefined): BoardCard {
+  const run = latestRun(card);
+  if (card.column !== "blocked") {
+    if (card.blockedTurn === undefined) return card;
+    const { blockedTurn: _turn, ...rest } = card;
+    return rest;
+  }
+  if (card.blockedTurn !== undefined) return card;
+  if (run === null || thread?.runId == null) return card;
+  const activity = cardActivity(card, thread).kind;
+  return { ...card, blockedTurn: `${run.threadId}:${thread.runId}:${activity}` };
+}
+
+/**
+ * The person replied in the step's thread since the card was blocked: a newer turn, or an answer
+ * to the question the blocking turn waited on, is now working or finished.
+ */
+function repliedSinceBlocked(card: BoardCard, thread: BoardThreadState): boolean {
+  const run = latestRun(card);
+  const activity = cardActivity(card, thread).kind;
+  if (run === null || card.blockedTurn === undefined || thread.runId === null) return false;
+  if (activity !== "working" && activity !== "finished") return false;
+  const turn = `${run.threadId}:${thread.runId}`;
+  return !card.blockedTurn.startsWith(`${turn}:`) || card.blockedTurn === `${turn}:needs-you`;
 }
 
 /** The person or an agent moves a card. Leaving Blocked clears the reason it was blocked. */
@@ -538,6 +579,7 @@ export function buildAgentBrief(
     const last = role === "qa" || (role === "review" && card.kind === "pm");
     lines.push(
       `- ${last ? "This is the last step: the person reads your summary and decides what's next." : "The board starts the next step as soon as you finish."} Ask the person every open question with your question tool before you end your turn; never end with questions left in your summary.`,
+      `- Use \`blocked\` only when the person must decide or do something before this step can go on, never while work happens elsewhere. When they reply in this thread, the card moves back on its own and you carry on.`,
     );
   }
   if (role === "review" || role === "qa") {

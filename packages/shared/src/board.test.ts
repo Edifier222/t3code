@@ -12,7 +12,9 @@ import {
   type BoardCard,
   emptyBoard,
   mergeBoards,
+  moveCard,
   parseBoardFile,
+  stampBlockedTurn,
   serializeBoardFile,
   threadToOpen,
   type BoardThreadState,
@@ -255,6 +257,58 @@ describe("stopping and restarting steps", () => {
     expect(autoStart(asked, thread("running"))).toBeNull();
     expect(autoStart(asked, thread("completed"))).toBe("review");
     expect(autoStart({ ...asked, column: "backlog" }, thread("completed"))).toBeNull();
+  });
+});
+
+describe("unblocking on the person's reply", () => {
+  const blocked = (patch: Partial<BoardCard> = {}) =>
+    card({ column: "blocked", blockedReason: "Pick one", ...patch });
+
+  it("remembers the turn a card was blocked on, once", () => {
+    const stamped = stampBlockedTurn(blocked(), thread("running"));
+    expect(stamped.blockedTurn).toBe("t1:r1:working");
+    expect(stampBlockedTurn(stamped, thread("running", { runId: "r2" }))).toBe(stamped);
+    expect(stampBlockedTurn(card(), thread("running")).blockedTurn).toBeUndefined();
+    expect(stampBlockedTurn(blocked(), undefined).blockedTurn).toBeUndefined();
+  });
+
+  it("moves the card back to its step when the person's reply starts a new turn", () => {
+    const waiting = stampBlockedTurn(blocked(), thread("completed"));
+    expect(autoMove(waiting, thread("completed"))).toBeNull();
+    expect(autoMove(waiting, thread("running", { runId: "r2" }))?.column).toBe("in_progress");
+  });
+
+  it("moves on through the step when the reply's turn already finished", () => {
+    const waiting = stampBlockedTurn(blocked(), thread("completed"));
+    const replied = thread("completed", { runId: "r2" });
+    const back = autoMove(waiting, replied);
+    expect(back?.column).toBe("in_progress");
+    const inStep = moveCard(waiting, back?.column ?? "blocked", "2026-12-18T00:00:00Z");
+    expect(autoMove({ ...inStep, autoKey: back?.autoKey ?? "" }, replied)?.column).toBe("review");
+  });
+
+  it("moves back when the person answers a question the blocked turn waited on", () => {
+    const asking = stampBlockedTurn(blocked(), thread("running", { needsInput: true }));
+    expect(autoMove(asking, thread("running"))?.column).toBe("in_progress");
+  });
+
+  it("keeps the card blocked while the blocking turn itself carries on or fails", () => {
+    const working = stampBlockedTurn(blocked(), thread("running"));
+    expect(autoMove(working, thread("completed"))).toBeNull();
+    expect(autoMove(blocked(), thread("running", { runId: "r2" }))).toBeNull();
+    const failed = stampBlockedTurn(blocked(), thread("failed"));
+    expect(autoMove(failed, thread("failed", { runId: "r2" }))).toBeNull();
+  });
+
+  it("forgets the blocked turn when the card leaves Blocked", () => {
+    const waiting = stampBlockedTurn(blocked(), thread("completed"));
+    expect(moveCard(waiting, "in_progress", "2026-12-18T00:00:00Z").blockedTurn).toBeUndefined();
+    const edited = { ...waiting, column: "todo" as const };
+    expect(stampBlockedTurn(edited, thread("completed")).blockedTurn).toBeUndefined();
+  });
+
+  it("tells step agents to block only on the person, who unblocks by replying", () => {
+    expect(buildAgentBrief(card(), "build")).toContain("moves back on its own");
   });
 });
 

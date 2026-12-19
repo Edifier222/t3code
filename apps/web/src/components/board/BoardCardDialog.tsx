@@ -52,6 +52,7 @@ export type CardDraft = Omit<
   | "updatedAt"
   | "deletedAt"
   | "blockedReason"
+  | "blockedTurn"
   | "rerunAt"
   | "todoClosedAt"
   | "doneErrandId"
@@ -143,6 +144,7 @@ export function BoardCardDialog(props: {
         updatedAt: _u,
         deletedAt: _d,
         blockedReason: _b,
+        blockedTurn: _bt,
         rerunAt: _r,
         todoClosedAt: _t,
         doneErrandId: _e,
