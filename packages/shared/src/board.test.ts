@@ -14,6 +14,7 @@ import {
   mergeBoards,
   parseBoardFile,
   serializeBoardFile,
+  threadToOpen,
   type BoardThreadState,
 } from "./board.ts";
 
@@ -113,8 +114,18 @@ describe("autoStart", () => {
     expect(autoStart(building, thread("running"))).toBeNull();
   });
 
-  it("stops PM cards after the build step", () => {
-    expect(autoStart(card({ column: "review", kind: "pm" }), thread("completed"))).toBeNull();
+  it("reviews PM cards, then stops in Review without a QA step", () => {
+    expect(autoStart(card({ column: "review", kind: "pm" }), thread("completed"))).toBe("review");
+    const reviewed = card({
+      column: "review",
+      kind: "pm",
+      runs: [
+        { role: "build", environmentId: "env", threadId: "t1", startedAt: "2026-12-16T00:00:00Z" },
+        { role: "review", environmentId: "env", threadId: "t2", startedAt: "2026-12-16T00:01:00Z" },
+      ],
+    });
+    expect(autoMove(reviewed, thread("completed"))).toBeNull();
+    expect(autoStart({ ...reviewed, column: "qa" }, thread("completed"))).toBeNull();
   });
 });
 
@@ -244,6 +255,49 @@ describe("stopping and restarting steps", () => {
     expect(autoStart(asked, thread("running"))).toBeNull();
     expect(autoStart(asked, thread("completed"))).toBe("review");
     expect(autoStart({ ...asked, column: "backlog" }, thread("completed"))).toBeNull();
+  });
+});
+
+describe("clicking a card", () => {
+  const investigation = {
+    role: "investigate" as const,
+    environmentId: "env",
+    threadId: "t0",
+    startedAt: "2026-12-15T00:00:00Z",
+  };
+
+  it("opens the thread that waits on the person", () => {
+    expect(threadToOpen(card(), thread("waiting"))?.threadId).toBe("t1");
+    expect(threadToOpen(card(), thread("running", { needsInput: true }))?.threadId).toBe("t1");
+    expect(threadToOpen(card(), thread("interrupted"))?.threadId).toBe("t1");
+  });
+
+  it("opens a finished investigation, where the agent waits for a reply", () => {
+    const investigating = card({ column: "todo", runs: [investigation] });
+    expect(threadToOpen(investigating, thread("completed"))?.threadId).toBe("t0");
+    const sentOn = card({ column: "in_progress", runs: [investigation] });
+    expect(threadToOpen(sentOn, thread("completed"))).toBeNull();
+    expect(threadToOpen({ ...sentOn, column: "done" }, thread("completed"))).toBeNull();
+  });
+
+  it("opens the step that stopped a blocked card", () => {
+    expect(threadToOpen(card({ column: "blocked" }), thread("failed"))?.threadId).toBe("t1");
+  });
+
+  it("opens the editor when nothing waits on the person in a thread", () => {
+    expect(threadToOpen(card(), thread("running"))).toBeNull();
+    expect(threadToOpen(card(), thread("completed"))).toBeNull();
+    expect(threadToOpen(card({ column: "blocked", runs: [] }), undefined)).toBeNull();
+    expect(threadToOpen(card({ column: "blocked" }), undefined)).toBeNull();
+  });
+
+  it("opens the editor past the build limit, where the choice is where the card goes", () => {
+    const build = card().runs[0]!;
+    const limited = card({
+      column: "blocked",
+      runs: Array.from({ length: MAX_BUILD_ATTEMPTS }, (_, i) => ({ ...build, threadId: `t${i}` })),
+    });
+    expect(threadToOpen(limited, thread("completed"))).toBeNull();
   });
 });
 

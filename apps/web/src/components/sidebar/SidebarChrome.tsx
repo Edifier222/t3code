@@ -10,6 +10,7 @@ import {
   HouseIcon,
   KanbanSquareIcon,
   MailIcon,
+  MessageSquareIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -31,6 +32,7 @@ import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { APP_BASE_NAME } from "../../branding";
 import { LazosMark } from "../LazosWordmark";
+import { useOpenChiefChat } from "../home/useOpenChiefChat";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -267,6 +269,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const chiefChat = useOpenChiefChat();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -314,6 +317,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleAskClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/ask" });
+  };
+  const handleChiefClick = () => {
+    closeMobileSidebar();
+    void chiefChat.open();
   };
   const handleBrainClick = () => {
     closeMobileSidebar();
@@ -386,6 +393,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Ask`}
             onClick={handleAskClick}
           />
+          {chiefChat.available ? (
+            <SidebarUtilityItem
+              icon={<MessageSquareIcon />}
+              label={gt`Chief of staff`}
+              onClick={handleChiefClick}
+            />
+          ) : null}
           <SidebarUtilityItem icon={<BrainIcon />} label={gt`Brain`} onClick={handleBrainClick} />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem

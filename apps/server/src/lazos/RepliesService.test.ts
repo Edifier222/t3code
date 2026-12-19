@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { OUTCOMES_FILE_NAME, parseOutcomes } from "@t3tools/shared/lazosLearning";
+import { LAZOS_CONFIG_FILE_NAME, serializeLazosConfig } from "@t3tools/shared/replies";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -9,8 +10,32 @@ import * as ServerConfig from "../config.ts";
 import * as BrainService from "./BrainService.ts";
 import * as RepliesService from "./RepliesService.ts";
 
+const source = {
+  enabled: true,
+  inboxProjectId: "p-inbox",
+  sendProjectId: "p-send",
+  instanceId: "claudeAgent",
+  draftModel: "claude-sonnet-5-5",
+  sendModel: "claude-sonnet-5-5",
+  intervalMinutes: 5,
+};
+
+/** Gmail and Slack set up: with no source to send through, Send only keeps the draft. */
+const sourcesSetUp = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const config = yield* ServerConfig.ServerConfig;
+    yield* fs.makeDirectory(config.lazosDir, { recursive: true });
+    yield* fs.writeFileString(
+      `${config.lazosDir}/${LAZOS_CONFIG_FILE_NAME}`,
+      serializeLazosConfig({ version: 1, gmail: source, slack: { ...source, userId: "U1" } }),
+    );
+  }),
+);
+
 const layer = RepliesService.layer.pipe(
   Layer.provideMerge(BrainService.layer),
+  Layer.provideMerge(sourcesSetUp),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-replies-test-" })),
   Layer.provideMerge(NodeServices.layer),
 );
@@ -128,5 +153,48 @@ it.effect(
       const [gmail] = yield* replies.claimSends({ sources: ["gmail"], slots: 1, newThreadId });
       expect(gmail?.id).toBe("gmail:b");
       expect((yield* replies.read).replies["slack:C1:1.1"]?.status).toBe("dismissed");
+    }).pipe(Effect.provide(layer)),
+);
+
+it.effect(
+  "never sends a reply approved before its source was set up, and retry needs a source",
+  () =>
+    Effect.gen(function* () {
+      const replies = yield* RepliesService.RepliesService;
+      const fs = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      const configPath = `${config.lazosDir}/${LAZOS_CONFIG_FILE_NAME}`;
+      yield* replies.upsert({
+        id: "gmail:early",
+        source: "gmail",
+        sourceRef: "early",
+        messageId: "m-early",
+        from: { name: "Jordan Patel", address: "jordan@example.com" },
+        where: "Acme",
+        receivedAt: "2026-12-16T09:00:00Z",
+        tab: "vendors",
+        kind: "reply",
+        wants: "A call",
+        body: "Can we talk?",
+        draft: "Thursday works.",
+      });
+      yield* replies.resolveAll(["gmail:early"], { action: "approve" });
+      // Gmail set up after that approval: the reply goes back to a draft instead of sending.
+      yield* fs.writeFileString(
+        configPath,
+        serializeLazosConfig({ version: 1, gmail: { ...source, setUpAt: "2999-01-01T00:00:00Z" } }),
+      );
+      const newThreadId = Effect.succeed("thread-1");
+      expect(yield* replies.claimSends({ sources: ["gmail"], slots: 2, newThreadId })).toEqual([]);
+      const reopened = (yield* replies.read).replies["gmail:early"];
+      expect([reopened?.status, reopened?.approvedAt, reopened?.draft]).toEqual([
+        "open",
+        undefined,
+        "Thursday works.",
+      ]);
+
+      yield* fs.writeFileString(configPath, serializeLazosConfig({ version: 1 }));
+      const { refused } = yield* replies.resolveAll(["gmail:early"], { action: "retry" });
+      expect(refused).toEqual(["gmail:early: Set up Gmail to send this."]);
     }).pipe(Effect.provide(layer)),
 );

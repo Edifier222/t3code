@@ -20,24 +20,34 @@ const requireChief = Effect.gen(function* () {
 });
 
 /**
- * Only the chief's own threads, its scheduled runs and the person's chat with it, write the feed
- * or act: other threads, such as Board steps, may read untrusted text with no Undo shown for what
- * they'd do.
+ * Only the chief's own threads write the feed: its scheduled runs and the person's current chat
+ * with it. Other threads, such as Board steps or a thread someone started in the chief's folder,
+ * may read untrusted text with no Undo shown for what they'd do. Acting alone
+ * (`lazos_chief_act`) is for the scheduled runs only; the chat records work.
  */
-export const requireChiefThread = Effect.gen(function* () {
+export const requireChiefThread = Effect.fn("LazosChief.requireChiefThread")(function* (
+  allowChat: boolean,
+) {
   const chief = yield* requireChief;
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const threadId = scope.thread?.threadId;
-  const shell =
+  const role =
     threadId === undefined
+      ? null
+      : yield* (yield* LazosAgentsService.LazosAgentsService).chiefCaller(threadId);
+  const shell =
+    threadId === undefined || role === null
       ? null
       : yield* (yield* ThreadManagementService.ThreadManagementService)
           .getThreadShell(ThreadId.make(threadId))
           .pipe(Effect.orElseSucceed(() => null));
-  const chiefProjects = yield* (yield* LazosAgentsService.LazosAgentsService).chiefProjectIds;
-  if (shell === null || !chiefProjects.includes(shell.projectId))
+  if (shell === null || role === null)
     return yield* denied("Only the LazOS chief of staff can do this.");
-  return { chief, threadId: threadId as string, shell };
+  if (role === "chat" && !allowChat)
+    return yield* denied(
+      "The chief of staff chat doesn't act alone: file a Board card, propose a To-do, draft an errand or post to the feed instead.",
+    );
+  return { chief, threadId: threadId as string, shell, role };
 });
 
 const toFailure = (error: ChiefService.ChiefError) =>
@@ -61,21 +71,24 @@ const handlers = {
   ),
   lazos_chief_post: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { chief, shell } = yield* requireChiefThread;
+      const { chief, shell, role } = yield* requireChiefThread(true);
       const entry = yield* chief
-        .post({
-          ...input,
-          ...(input.action === undefined
-            ? {}
-            : { action: withAgent(input.action, shell.modelSelection) }),
-        })
+        .post(
+          {
+            ...input,
+            ...(input.action === undefined
+              ? {}
+              : { action: withAgent(input.action, shell.modelSelection) }),
+          },
+          role === "chat" ? "chat" : "chief",
+        )
         .pipe(Effect.mapError(toFailure));
       return { id: entry.id, kind: entry.kind };
     }),
   ),
   lazos_chief_act: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { chief, threadId, shell } = yield* requireChiefThread;
+      const { chief, threadId, shell } = yield* requireChiefThread(false);
       const entry = yield* chief
         .act({ ...input, action: withAgent(input.action, shell.modelSelection) }, threadId)
         .pipe(Effect.mapError(toFailure));

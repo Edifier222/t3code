@@ -58,7 +58,7 @@ const isEditable = (target: EventTarget | null) =>
 export function RepliesPage() {
   const gt = useGT();
   const m = useMessages();
-  const { load, resolve, polish, canResolve, sendingReady } = useReplies();
+  const { load, resolve, polish, canResolve, sendingReady, setUp } = useReplies();
   const navigate = useNavigate();
   const environmentId = usePrimaryEnvironmentId();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -172,18 +172,27 @@ export function RepliesPage() {
     });
   };
 
+  const needsSetUp = (source: Reply["source"]) =>
+    toastManager.add({
+      type: "warning",
+      title: source === "slack" ? gt`Set up Slack to send this.` : gt`Set up Gmail to send this.`,
+    });
   const send = (reply: Reply) =>
-    decide(
-      reply,
-      { action: "approve", draft: draftOf(reply) },
-      sendingReady[reply.source] ? gt`Approved. Sending now.` : gt`Approved.`,
-    );
+    !setUp[reply.source]
+      ? needsSetUp(reply.source)
+      : decide(
+          reply,
+          { action: "approve", draft: draftOf(reply) },
+          sendingReady[reply.source] ? gt`Approved. Sending now.` : gt`Approved.`,
+        );
   const saveAsSlackDraft = (reply: Reply) =>
-    decide(
-      reply,
-      { action: "approve", draft: draftOf(reply), saveAsDraft: true },
-      sendingReady.slack ? gt`Approved. Saving to your Slack drafts.` : gt`Approved.`,
-    );
+    !setUp.slack
+      ? needsSetUp("slack")
+      : decide(
+          reply,
+          { action: "approve", draft: draftOf(reply), saveAsDraft: true },
+          sendingReady.slack ? gt`Approved. Saving to your Slack drafts.` : gt`Approved.`,
+        );
   /** Saves an unsaved edit first, so the agent rewrites what the person sees. */
   const startPolish = async (reply: Reply, request: ReplyPolishRequest) => {
     if (editing?.id === reply.id) {
@@ -490,6 +499,7 @@ export function RepliesPage() {
                     onSaveAsSlackDraft={() => void saveAsSlackDraft(current)}
                     onDraftChange={(text) => setEditing({ id: current.id, text })}
                     onCancelEdit={() => setEditing(null)}
+                    canSend={setUp[current.source]}
                     onSend={() => void send(current)}
                     onToggleEdit={() => toggleEditing(current)}
                     onLaterOpenChange={setLaterOpen}
@@ -681,6 +691,7 @@ function ReplyFocus({
   onSaveAsSlackDraft,
   onDraftChange,
   onCancelEdit,
+  canSend,
   onSend,
   onToggleEdit,
   onLaterOpenChange,
@@ -706,6 +717,7 @@ function ReplyFocus({
   onSaveAsSlackDraft: () => void;
   onDraftChange: (text: string) => void;
   onCancelEdit: () => void;
+  canSend: boolean;
   onSend: () => void;
   onToggleEdit: () => void;
   onLaterOpenChange: (open: boolean) => void;
@@ -884,12 +896,26 @@ function ReplyFocus({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
-          <Button size="sm" disabled={disabled} onClick={onSend}>
+          {canSend ? null : (
+            <p className="basis-full text-xs text-warning-foreground">
+              {reply.source === "slack" ? (
+                <T>Set up Slack to send this. Your draft stays here.</T>
+              ) : (
+                <T>Set up Gmail to send this. Your draft stays here.</T>
+              )}
+            </p>
+          )}
+          <Button size="sm" disabled={disabled || !canSend} onClick={onSend}>
             <T>Send</T>
             <Kbd>↵</Kbd>
           </Button>
           {reply.source === "slack" ? (
-            <Button size="sm" variant="outline" disabled={disabled} onClick={onSaveAsSlackDraft}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={disabled || !canSend}
+              onClick={onSaveAsSlackDraft}
+            >
               <T>Save as Slack draft</T>
             </Button>
           ) : null}

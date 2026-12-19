@@ -601,6 +601,30 @@ export function setupView(config: LazosConfig | null, nowMs: number) {
   return { missing, run, running, unfinished };
 }
 
+/** Nothing is sent through a source that was never set up: its drafts stay drafts. */
+export const sourceSetUp = (config: LazosConfig | null, source: ReplySource) =>
+  config?.[source] !== undefined;
+
+export const noSourceRefusal = (source: ReplySource) =>
+  source === "slack" ? "Set up Slack to send this." : "Set up Gmail to send this.";
+
+/**
+ * An approved reply its source wasn't set up for when the person approved it (an older build
+ * allowed that) goes back to a draft instead of sending once the source is set up.
+ */
+export function approvedBeforeSetUp(reply: Reply, config: LazosConfig | null): boolean {
+  if (reply.status !== "approved") return false;
+  const setUpAt = config?.[reply.source]?.setUpAt;
+  if (setUpAt === undefined) return !sourceSetUp(config, reply.source);
+  return (reply.approvedAt ?? "") < setUpAt;
+}
+
+export const backToDraft = (reply: Reply, now: string): Reply => ({
+  ...withoutState(reply),
+  status: "open",
+  updatedAt: now,
+});
+
 /** A source's replies are sent only while its setup is enabled. */
 export const sendingReady = (config: LazosConfig | null, source: ReplySource) =>
   config?.[source]?.enabled === true;

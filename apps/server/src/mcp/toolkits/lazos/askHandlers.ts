@@ -1,11 +1,10 @@
-import { OrchestratorMcpFailure, ThreadId } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { errandStatus } from "@t3tools/shared/lazosAsk";
 import * as Effect from "effect/Effect";
 
 import * as AskService from "../../../lazos/AskService.ts";
 import * as LazosAgentsService from "../../../lazos/LazosAgentsService.ts";
 import * as RepliesService from "../../../lazos/RepliesService.ts";
-import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
@@ -40,19 +39,15 @@ const requireAskThread = Effect.gen(function* () {
 });
 
 /** Errands may also come from the chief of staff; they wait in Replies for the person's Send. */
-const requireErrandThread = Effect.gen(function* () {
+export const requireErrandThread = Effect.gen(function* () {
   const ask = yield* requireAsk;
   const scope = yield* McpInvocationContext.McpInvocationContext;
-  const agents = yield* LazosAgentsService.LazosAgentsService;
   const threadId = scope.thread?.threadId;
-  const chiefProjects = yield* agents.chiefProjectIds;
-  if (threadId !== undefined && chiefProjects.length > 0) {
-    const shell = yield* (yield* ThreadManagementService.ThreadManagementService)
-      .getThreadShell(ThreadId.make(threadId))
-      .pipe(Effect.orElseSucceed(() => null));
-    if (shell !== null && chiefProjects.includes(shell.projectId))
-      return { ask, threadId: threadId as string };
-  }
+  if (
+    threadId !== undefined &&
+    (yield* (yield* LazosAgentsService.LazosAgentsService).chiefCaller(threadId)) !== null
+  )
+    return { ask, threadId: threadId as string };
   return yield* requireAskThread;
 });
 

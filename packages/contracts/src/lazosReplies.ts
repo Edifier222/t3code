@@ -227,6 +227,8 @@ export const LazosGmailConfig = Schema.Struct({
   sendModel: Schema.String,
   scheduledTaskId: Schema.optionalKey(Schema.String),
   intervalMinutes: Schema.Number,
+  /** When the source was first set up: replies approved before it never send and go back to drafts. */
+  setUpAt: Schema.optionalKey(Schema.String),
 });
 export type LazosGmailConfig = typeof LazosGmailConfig.Type;
 

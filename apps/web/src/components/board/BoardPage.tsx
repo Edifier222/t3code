@@ -5,7 +5,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { itemOf } from "@t3tools/shared/lazosToday";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { KanbanSquareIcon, PlusIcon } from "lucide-react";
+import { KanbanSquareIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useState, type DragEvent } from "react";
 
 import { isElectron } from "~/env";
@@ -30,17 +30,17 @@ import {
 } from "./BoardCardDialog";
 import {
   activeJudgeSince,
+  atBuildLimit,
   BOARD_COLUMNS,
   type BoardCard,
   type BoardColumnId,
   autoStart,
+  awaitsReply,
   awaitsVerdict,
   type BoardRun,
   type BoardThreadState,
-  buildAttempts,
   type CardActivity,
   cardActivity,
-  MAX_BUILD_ATTEMPTS,
   columnRole,
   latestRun,
   liveCards,
@@ -48,6 +48,7 @@ import {
   newCardId,
   resetJudge,
   sortCards,
+  threadToOpen,
 } from "./boardModel";
 import { ROLE_LABEL, useBoardPipeline } from "./BoardPipeline";
 
@@ -354,7 +355,8 @@ export function BoardPage() {
                         projectTitle={projectTitle(card)}
                         pipelineSince={pipelineSince}
                         judgeSince={judgeSince}
-                        onOpen={() => setEditing({ card, column: card.column })}
+                        onOpenRun={openRun}
+                        onEdit={() => setEditing({ card, column: card.column })}
                       />
                     ))}
                   </div>
@@ -435,7 +437,8 @@ function BoardCardView({
   projectTitle,
   pipelineSince,
   judgeSince,
-  onOpen,
+  onOpenRun,
+  onEdit,
 }: {
   card: BoardCard;
   thread: BoardThreadState | undefined;
@@ -443,16 +446,14 @@ function BoardCardView({
   projectTitle: string | null;
   pipelineSince: string;
   judgeSince: string | undefined;
-  onOpen: () => void;
+  onOpenRun: (run: BoardRun) => void;
+  onEdit: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const activity = cardActivity(card, thread);
   const due = autoStart(card, thread, pipelineSince, judgeSince);
-  const atBuildLimit =
-    (card.column === "in_progress" || card.column === "blocked") &&
-    activity.kind !== "working" &&
-    buildAttempts(card) >= MAX_BUILD_ATTEMPTS;
+  const waitingRun = threadToOpen(card, thread);
   const status =
     card.column === "blocked" && card.blockedReason
       ? { text: card.blockedReason, tone: "error" }
@@ -464,7 +465,7 @@ function BoardCardView({
             : { text: gt`Checking the step's goal`, tone: "muted" }
           : due !== null && activity.kind !== "working"
             ? { text: gt`${{ step: m(ROLE_LABEL[due]) }}: waiting for a free agent`, tone: "muted" }
-            : atBuildLimit
+            : atBuildLimit(card, activity)
               ? { text: gt`Build limit reached: your call`, tone: "warning" }
               : activity.kind === "working"
                 ? {
@@ -472,8 +473,8 @@ function BoardCardView({
                     tone: "info",
                   }
                 : activity.kind === "needs-you"
-                  ? { text: gt`Needs you`, tone: "warning" }
-                  : activity.kind === "finished" && activity.role === "investigate"
+                  ? { text: gt`Waiting on you`, tone: "warning" }
+                  : awaitsReply(card, activity)
                     ? { text: gt`Waiting on you`, tone: "warning" }
                     : activity.kind === "finished"
                       ? {
@@ -498,52 +499,74 @@ function BoardCardView({
     muted: "text-muted-foreground",
   } as const;
   return (
-    <button
-      type="button"
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.setData("text/x-board-card", card.id);
-        event.dataTransfer.effectAllowed = "move";
-      }}
-      onClick={onOpen}
-      className="flex w-full flex-col gap-1.5 rounded-md border bg-background p-2.5 text-left hover:border-ring focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <span className="text-sm leading-snug font-medium">{card.title}</span>
-      <span className="flex flex-wrap gap-1">
-        <Badge size="sm" variant={card.kind === "pm" ? "secondary" : "outline"}>
-          {card.kind === "pm" ? gt`PM` : gt`Eng`}
-        </Badge>
-        {card.priority === "high" ? (
-          <Badge size="sm" variant="destructive">
-            <T>High</T>
-          </Badge>
-        ) : null}
-        {card.ticket ? (
-          <Badge size="sm" variant="outline">
-            {card.ticket}
-          </Badge>
-        ) : null}
-        {projectTitle ? (
-          <Badge size="sm" variant="outline">
-            {projectTitle}
-          </Badge>
-        ) : null}
-        {pr ? (
-          <Badge size="sm" variant="info">
-            <T>PR</T>
-          </Badge>
-        ) : null}
-        {card.todoId !== undefined ? (
-          <Badge size="sm" variant="outline">
-            <T>To-do</T>
-          </Badge>
-        ) : null}
-      </span>
-      {status ? (
-        <span className={`text-xs ${toneClass[status.tone as keyof typeof toneClass]}`}>
-          {status.text}
+    <div className="relative">
+      <button
+        type="button"
+        aria-keyshortcuts="E"
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData("text/x-board-card", card.id);
+          event.dataTransfer.effectAllowed = "move";
+        }}
+        onClick={() => (waitingRun === null ? onEdit() : onOpenRun(waitingRun))}
+        onKeyDown={(event) => {
+          if (event.key !== "e" || event.metaKey || event.ctrlKey || event.altKey) return;
+          event.preventDefault();
+          onEdit();
+        }}
+        className="flex w-full flex-col gap-1.5 rounded-md border bg-background p-2.5 text-left hover:border-ring focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <span className={`text-sm leading-snug font-medium ${waitingRun === null ? "" : "pr-6"}`}>
+          {card.title}
         </span>
-      ) : null}
-    </button>
+        <span className="flex flex-wrap gap-1">
+          <Badge size="sm" variant={card.kind === "pm" ? "secondary" : "outline"}>
+            {card.kind === "pm" ? gt`PM` : gt`Eng`}
+          </Badge>
+          {card.priority === "high" ? (
+            <Badge size="sm" variant="destructive">
+              <T>High</T>
+            </Badge>
+          ) : null}
+          {card.ticket ? (
+            <Badge size="sm" variant="outline">
+              {card.ticket}
+            </Badge>
+          ) : null}
+          {projectTitle ? (
+            <Badge size="sm" variant="outline">
+              {projectTitle}
+            </Badge>
+          ) : null}
+          {pr ? (
+            <Badge size="sm" variant="info">
+              <T>PR</T>
+            </Badge>
+          ) : null}
+          {card.todoId !== undefined ? (
+            <Badge size="sm" variant="outline">
+              <T>To-do</T>
+            </Badge>
+          ) : null}
+        </span>
+        {status ? (
+          <span className={`text-xs ${toneClass[status.tone as keyof typeof toneClass]}`}>
+            {status.text}
+          </span>
+        ) : null}
+      </button>
+      {waitingRun === null ? null : (
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          className="absolute top-1.5 right-1.5"
+          aria-label={gt`Edit card (E)`}
+          title={gt`Edit card (E)`}
+          onClick={onEdit}
+        >
+          <PencilIcon />
+        </Button>
+      )}
+    </div>
   );
 }

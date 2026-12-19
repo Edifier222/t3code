@@ -61,6 +61,22 @@ const handlers = {
       const projectId = input.projectId ?? caller?.projectId;
       if (projectId === undefined)
         return yield* invalid("Pass `projectId`: there is no calling thread.");
+      // A LazOS agent reads outside text, so its cards wait in Backlog for the person to start.
+      // A calling thread that can't be looked up counts as one.
+      const fromAgent =
+        callerId !== undefined &&
+        (caller === null || (yield* board.inAgentFolder(caller.projectId)));
+      if (fromAgent && (yield* board.inAgentFolder(projectId)))
+        return yield* invalid(
+          "Cards can't run in a LazOS agent folder. Pass the `projectId` of the project the work belongs to (`t3_project_list`).",
+        );
+      // Its own worktree, never the person's checkout, as the chief's cards get.
+      const baseBranch =
+        input.baseBranch ?? (fromAgent ? yield* board.defaultBaseBranch(projectId) : "");
+      if (baseBranch === null)
+        return yield* invalid(
+          "That project isn't a git repository with a branch to start from, so the card can't get its own worktree.",
+        );
       const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
       const now = yield* DateTime.now;
       const stamp = DateTime.formatIso(now);
@@ -68,7 +84,7 @@ const handlers = {
         id: newCardId(stamp, yield* randomUuidV4),
         title: input.title,
         details: input.details,
-        column: input.column ?? "backlog",
+        column: fromAgent ? "backlog" : (input.column ?? "backlog"),
         kind: input.kind ?? "eng",
         priority: input.priority ?? "normal",
         environmentId,
@@ -79,8 +95,8 @@ const handlers = {
           : null,
         effort: "medium",
         plan: false,
-        baseBranch: input.baseBranch ?? "",
-        runtimeMode: "auto",
+        baseBranch,
+        runtimeMode: fromAgent ? "approval-required" : "auto",
         runs: [],
         autoKey: "",
         createdAt: stamp,
@@ -105,6 +121,9 @@ const handlers = {
       );
       if (stepOf !== undefined && stepOf.id !== card.id)
         return yield* denied("A board step's agent can move only its own card.");
+      const reason = input.reason?.trim() ?? "";
+      if (input.column === "blocked" && reason === "")
+        return yield* invalid("Pass `reason`: say what the person must decide or do.");
       const stamp = DateTime.formatIso(yield* DateTime.now);
       let moved = card;
       yield* board
@@ -114,6 +133,7 @@ const handlers = {
           moved = input.rerun
             ? requestStep(latest, input.column, stamp)
             : moveCard(latest, input.column, stamp);
+          if (input.column === "blocked") moved = { ...moved, blockedReason: reason };
           return { ...current, cards: { ...current.cards, [card.id]: moved } };
         })
         .pipe(Effect.mapError(unavailable));
